@@ -554,7 +554,7 @@ desk("helpers", "Underwriting helpers", 0.7, "Mixing it up: small functions that
  "<p>One function can call another: inside <code>risk_premium</code>, write <code>loading(bmi(weight, height))</code>. Each helper is short and easy to check on its own in the scratchpad.</p>"
  "<p><code>**</code> is power: <code>height ** 2</code>. A BMI of exactly 30 gets the 25% loading.</p>")
 
-# The game is six stages. Get `need` tasks of a stage working, then pass its boss task, to open the next.
+# The game is six stages. Get a stage's core tasks working (or `need` tasks, if it has no groups), then pass its boss, to open the next.
 STAGES = [
  {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "reconcile",
   "groups": [["Loops and running totals", ["billing", "biggest", "avgprem", "bankbal"]],
@@ -585,6 +585,9 @@ STAGES = [
 for st in STAGES:   # a stage's task list is its groups, in order
     if "groups" in st:
         st["tasks"] = [t for _, ts in st["groups"] for t in ts]
+        # the first task of each idea is the core one: all of them must work before the boss opens.
+        # The rest are optional practice. Stages without groups still open on any `need` tasks.
+        st["core"] = [ts[0] for _, ts in st["groups"]]
 
 # Office crises: now and then one hits for a few days and changes some tasks' inbox.
 # A script that can't cope jams, so you patch it. A patched script still works on a normal day.

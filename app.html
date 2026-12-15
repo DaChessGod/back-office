@@ -444,6 +444,17 @@ if (!save.perks2) {
   for (const [id, price] of Object.entries(G.refund_perks || {})) if (save.owned[id]) { save.money += price; delete save.owned[id]; refunded.push([id, price]); }
   save.perks2 = true;
 }
+// When a stage gets core tasks, a save keeps what the old "any N tasks" rule had opened: an open boss stays open
+// and a beaten stage stays beaten, even if some core tasks aren't working yet.
+let coreNew = false; const coreNews = [];
+save.coreSeen = save.coreSeen || {}; save.kept = save.kept || {};
+for (const s of STAGES) if (s.core && !save.coreSeen[s.id]) {
+  const old = s.tasks.filter(t => save.staffed[t]).length >= s.need;
+  if (old && !s.core.every(t => save.staffed[t])) { save.kept[s.id] = true; coreNew = true; }
+  if (old && save.staffed[s.boss]) save.grand[s.id] = true;
+  if (s.tasks.some(t => save.staffed[t])) coreNews.push(s);
+  save.coreSeen[s.id] = true;
+}
 // A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
 if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
@@ -453,8 +464,14 @@ const persist = () => { if (newGame) return; save.at = Date.now(); try { localSt
 // Get enough of a stage's tasks working and its boss opens; beat the boss and the next stage opens.
 const TOOLS = ["numpy", "pandas", "matplotlib", "pytest"];
 const passedIn = k => STAGES[k].tasks.filter(t => save.staffed[t]).length;
-const bossOpen = k => passedIn(k) >= STAGES[k].need || !!save.staffed[STAGES[k].boss] || !!save.grand[STAGES[k].id];
-const stageDone = k => !!save.grand[STAGES[k].id] || (passedIn(k) >= STAGES[k].need && !!save.staffed[STAGES[k].boss]);
+// A grouped stage has one core task per idea, and all of them must work before its boss opens.
+// A stage without groups still opens its boss on any `need` tasks.
+const isCore = id => STAGES.some(s => (s.core || []).includes(id));
+const needIn = k => STAGES[k].core ? STAGES[k].core.length : STAGES[k].need;
+const gotIn = k => STAGES[k].core ? STAGES[k].core.filter(t => save.staffed[t]).length : Math.min(passedIn(k), STAGES[k].need);
+const coreLeft = k => (STAGES[k].core || []).filter(t => !save.staffed[t]);
+const bossOpen = k => gotIn(k) >= needIn(k) || !!save.staffed[STAGES[k].boss] || !!save.grand[STAGES[k].id] || !!(save.kept || {})[STAGES[k].id];
+const stageDone = k => !!save.grand[STAGES[k].id] || (bossOpen(k) && !!save.staffed[STAGES[k].boss]);
 function stageOpen(k) { if (k <= 0) return k === 0; if (k >= STAGES.length) return false; return stageOpen(k - 1) && stageDone(k - 1); }
 const openCount = () => STAGES.filter((_, k) => stageOpen(k)).length;
 const toolSet = () => new Set(STAGES.flatMap((s, k) => stageOpen(k) ? s.tools : []));
@@ -609,7 +626,7 @@ const taskState = id => save.jam[id] ? "jam" : (save.staffed[id] && save.live[id
 function renderSide() {
   let html = "", nextShown = false;
   STAGES.forEach((s, k) => {
-    const open = stageOpen(k), done = stageDone(k) && open, got = Math.min(passedIn(k), s.need);
+    const open = stageOpen(k), done = stageDone(k) && open, got = gotIn(k), need = needIn(k);
     if (!open) {
       const isNext = !nextShown; nextShown = true;
       html += `<div class="stage locked ${isNext ? "next" : ""}"><div class="sh"><span class="n">${k + 1}</span><span class="nm">${esc(s.name)}</span></div>` +
@@ -617,8 +634,8 @@ function renderSide() {
       return;
     }
     const bossDone = !!save.staffed[s.boss] || !!save.grand[s.id];
-    html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg">${got}/${s.need}${bossDone ? " + boss" : ""}</span></div>`;
-    html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (s.need + 1) * 100}%"></i></div><div class="tasks">`;
+    html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg" title="${s.core ? "Core tasks working" : "Tasks working"}">${got}/${need}${s.core ? " core" : ""}${bossDone ? " + boss" : ""}</span></div>`;
+    html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (need + 1) * 100}%"></i></div><div class="tasks">`;
     const groups = s.groups || [["", s.tasks]];
     for (const [gname, gtasks] of groups) {
      const gkey = s.id + ":" + gname, shut = !!(save.shut || {})[gkey] && !gtasks.includes(save.cur);
@@ -630,6 +647,7 @@ function renderSide() {
      for (const id of gtasks) {
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
       const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>`
+        : isCore(id) && !save.staffed[id] ? `<small class="core" title="Needed to open the boss">core</small>`
         : DESKS[id].harder && !save.staffed[id] ? `<small class="hard" title="Optional: trickier, and pays more">harder</small>` : "";
       html += `<button class="task ${gname ? "ing" : ""} ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
      }
@@ -637,7 +655,7 @@ function renderSide() {
     const b = s.boss, bo = bossOpen(k), bst = taskState(b);
     html += bo
       ? `<button class="task boss ${b === save.cur ? "cur" : ""}" data-d="${b}" aria-current="${b === save.cur}"><i class="${bst}" aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (${bst === "on" ? "beaten" : bst === "jam" ? "jammed" : "open"})</span>${!save.staffed[b] ? `<small>open</small>` : ""}${starsHtml(b)}</button>`
-      : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="Opens when ${s.need} tasks above work"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.need} tasks work)</span></button>`;
+      : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="${s.core ? "Opens when every core task above works" : `Opens when ${s.need} tasks above work`}"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.core ? "every core task works" : `${s.need} tasks work`})</span></button>`;
     html += `</div></div>`;
   });
   $("side").innerHTML = html;
@@ -1100,8 +1118,10 @@ function report(res, d, code) {
     } else if (!bossBefore && bossOpen(k) && !save.staffed[s.boss]) {
       html += `<div class="news"><p><b>The stage ${k + 1} boss is open: ${esc(DESKS[s.boss].name.replace(/^Boss: /, ""))}.</b> It takes this stage's ideas to a new, harder problem. Beat it to open ${k + 1 < STAGES.length ? `stage ${k + 2}, ${esc(STAGES[k + 1].name)}` : "the corner office"}.</p><p><button class="go slim" id="goboss">Take on the boss</button></p></div>`;
     } else if (first && !d.boss && !bossOpen(k)) {
-      const left = s.need - passedIn(k);
-      html += `<p><b>${left} more stage ${k + 1} task${left > 1 ? "s" : ""}</b> to open this stage's boss. Pick any from the list on the left.</p>`;
+      const left = needIn(k) - gotIn(k);
+      if (s.core) { const cl = coreLeft(k).map(t => esc(DESKS[t].name));
+        html += `<p><b>${left} more core task${left > 1 ? "s" : ""}</b> to open this stage's boss: ${cl.join(", ")}. They're marked core in the list.${isCore(d.id) ? "" : " This one was optional practice, and it still earns."}</p>`; }
+      else html += `<p><b>${left} more stage ${k + 1} task${left > 1 ? "s" : ""}</b> to open this stage's boss. Pick any from the list on the left.</p>`;
     }
     persist();
     html += `<div class="money-t"><span>Fee for ${num(res.rows)} rows</span><span>${rand2(f)}</span><span>Wages for ${ticksTxt(res.ticks)}</span><span>${rand2(-w)}</span><span class="tot">Profit a day</span><span class="tot">${rand2(f - w)}</span></div>`;
@@ -1529,8 +1549,9 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
       const list = refunded.map(([id, p]) => `${esc(SHOP.find(s => s.id === id).name.replace(/ I$/, ""))} (${rand(p)})`).join(", ");
       say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);
     }
+    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${coreNews.map(s => esc(s.name)).join(" and ")} now has several tasks for each idea, grouped in the list on the left: loops, if/elif/else, functions, dictionaries, sets and text, plus some that mix them.</p><p>The first task in each group is marked <b>core</b>. A new game needs every core task working before the boss opens; the rest are optional practice that still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
-    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get any three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Tasks marked harder are optional. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
+    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Stage 1 is grouped by idea. The first task in each group is marked <b>core</b>: get all the core tasks working to open the boss, then beat the boss to open stage 2. The other tasks in a group are optional practice on the same idea, and the ones marked harder pay more. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   // A new game in another slot skips the tour if any slot has already seen it.

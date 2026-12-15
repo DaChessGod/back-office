@@ -25,11 +25,11 @@ def ticks(d, n, fast):
 
 def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
     rnd = random.Random(seed)
-    order = [(k, t, False) for k, st in enumerate(STAGES) for t in st["tasks"][:st["need"]]] + []
     # play each stage: its needed tasks, then its boss
     plan = []
     for k, st in enumerate(STAGES):
-        plan += [(k, t, False) for t in (st["tasks"] if os.environ.get("ALLTASKS") else st["tasks"][:st["need"]])] + [(k, st["boss"], True)]
+        must = st.get("core") or st["tasks"][:st["need"]]   # core tasks if the stage has groups
+        plan += [(k, t, False) for t in (st["tasks"] if os.environ.get("ALLTASKS") else must)] + [(k, st["boss"], True)]
     money, book, minute, day = E["start_money"], E["start_book"], 0.0, 0
     staffed, fast = [], {}
     log, crises, due, last_crisis_end = [], [], 0, -1e9

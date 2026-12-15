@@ -2517,6 +2517,15 @@
     "polcodes",
     "names",
     "streaks"
+   ],
+   "core": [
+    "billing",
+    "overdue",
+    "loyalty",
+    "premfn",
+    "prodcount",
+    "newclients",
+    "polcodes"
    ]
   },
   {
