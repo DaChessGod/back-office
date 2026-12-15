@@ -3656,7 +3656,8 @@ function expBonus(c) {
 }
 const signFee = c => Math.max(500, Math.round(E.contract_sign_days * expBonus(c) / 100) * 100);
 const monthEndOn = day => !!held().monthsla && day === held().monthsla.next;
-const what = c => c.line ? `${LINES[c.line].toLowerCase()} task` : "month-end rush task";
+const LINE_ONE = {brokers: "broker", group: "group scheme", pensions: "pension", reinsurance: "reinsurance", claims: "claims", collections: "collections"};
+const what = c => c.line ? `${LINE_ONE[c.line] || LINES[c.line].toLowerCase()} task` : "month-end rush task";
 const namesOf = ids => ids.slice(0, 3).map(d => DESKS[d].name).join(", ") + (ids.length > 3 ? ` and ${ids.length - 3} more` : "");
 // Why you can't sign it right now, or "" if you can (money aside).
 function signBlock(c) {
@@ -3767,8 +3768,8 @@ function renderContracts() {
   }
   $("contracts").innerHTML = head + `<ul class="shop">${rows.join("")}</ul>`;
   $("omoney").textContent = rand(save.money);
-  if (contractSlots() && !save.conSeen && otab === "contracts") { save.conSeen = true; persist(); }
-  $("cbadge").textContent = contractSlots() && !save.conSeen ? "new" : "";
+  if (contractSlots() > (+save.conSeen || 0) && otab === "contracts") { save.conSeen = contractSlots(); persist(); }
+  $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
 }
 
 /* ------------------------------------------------------------ editor state */
@@ -4528,7 +4529,7 @@ async function shiftLoop() {
     if (otab === "contracts") renderContracts();
     if (otab) $("omoney").textContent = rand(save.money);
     if (monthEndOn(day + 1)) addLedgerNote(`Tomorrow, day ${num(day + 1)}, is month-end: the month-end rush tasks get five times the rows.`);
-    $("cbadge").textContent = contractSlots() && !save.conSeen ? "new" : "";
+    $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
     addLedger(day, net, lines);
     const jammed = lines.filter(l => save.jam[l.id] && l.amt < 0);
     if (jammed.length) say("A task jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true);
@@ -4817,13 +4818,13 @@ $("side").addEventListener("click", e => {
 });
 $("cdismiss").onclick = () => { const l = (save.eventLog || []).slice(-1)[0]; if (l) { l.seen = true; persist(); } renderCrisis(); };
 $("cmore").onclick = () => openOffice("events");
-$("shopb").onclick = () => toggleOffice("shop");
+$("shopb").onclick = () => otab === "shop" || otab === "contracts" ? closeOffice() : openOffice($("cbadge").textContent ? "contracts" : "shop");
 $("eventsb").onclick = () => toggleOffice("events");
 $("oclose").onclick = closeOffice;
 for (const b of document.querySelectorAll("[data-otab]")) b.onclick = () => openOffice(b.dataset.otab);
 $("shop").addEventListener("click", e => { const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy); });
 $("contracts").addEventListener("click", e => { const b = e.target.closest("button[data-sign],button[data-cancel]"); if (!b) return; if (b.dataset.sign) sign(b.dataset.sign); else cancelContract(b.dataset.cancel); });
-$("cbadge").textContent = contractSlots() && !save.conSeen ? "new" : "";
+$("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
 $("tries").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { $("scr").value = TRIES[save.cur][+b.dataset.i]; scratch(); } });
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showLeft(b.dataset.tab);
 for (const b of document.querySelectorAll("[data-rtab]")) b.onclick = () => showRight(b.dataset.rtab);
