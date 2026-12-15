@@ -896,7 +896,7 @@ function renderSide() {
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
       const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>`
         : !s.core && isCore(id) && !save.staffed[id] ? `<small class="core" title="Needed to open the boss">core</small>`
-        : DESKS[id].harder && !save.staffed[id] ? `<small class="hard" title="Optional: trickier, and pays more">harder</small>` : "";
+        : DESKS[id].harder && !save.staffed[id] && !(s.core || []).includes(id) ? `<small class="hard" title="Optional: trickier, and pays more">harder</small>` : "";
       return `<button class="task ${gname ? "ing" : ""} ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"${idea ? ` title="${esc(idea)}"` : ""}><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
     };
     const groupList = (groups, keyPre) => {
@@ -926,14 +926,13 @@ function renderSide() {
       // Required to progress: one task per idea, then the boss. Extra practice: the rest, grouped by idea, then the super boss.
       const groups = s.groups || [["", s.tasks]];
       const ideaOf = id => (groups.find(g => g[1].includes(id)) || [""])[0];
-      const coreW = s.core.filter(t => save.staffed[t]).length;
-      html += `<div class="sec req"><span>Required to progress</span><span class="gc">${coreW}/${s.core.length}${bossDone ? " + boss" : ""}</span></div>`;
+      html += `<div class="sec req">Required to progress</div>`;
       for (const id of s.core) html += taskBtn(id, "", ideaOf(id));
       html += bossHtml;
       const extras = groups.map(([g, ts]) => [g, ts.filter(t => !s.core.includes(t))]).filter(g => g[1].length);
       const ex = extras.flatMap(g => g[1]), exW = ex.filter(t => save.staffed[t]).length;
       if (ex.length || superHtml) {
-        html += `<div class="sec opt"><span>Extra practice</span><span class="gc" title="Optional. Still earns, and harder ones pay more">${exW}/${ex.length} optional</span></div>`;
+        html += `<div class="sec opt"><span>Extra practice</span><span class="gc" title="Optional extras working. They still earn, and harder ones pay more">${exW}/${ex.length}</span></div>`;
         groupList(extras, "");
         html += superHtml;
       }
