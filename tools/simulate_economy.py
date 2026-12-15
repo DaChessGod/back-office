@@ -11,6 +11,7 @@ E, SHOP, STAGES = G["econ"], G["shop"], G["stages"]
 DESK = {d["id"]: d for d in G["desks"]}
 BOOKS = sorted({300} | {it["book"] for it in SHOP if it["kind"] == "book"})
 
+rewards = []   # (stage, task, boss?, first-pass reward, income a minute just before it)
 VOL = {}   # line -> volume factor from acquisitions (set ACQ=1 to buy them)
 
 def rows(d, n):
@@ -35,6 +36,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
     for k, st in enumerate(STAGES):
         must = st.get("core") or st["tasks"][:st["need"]]   # core tasks if the stage has groups
         plan += [(k, t, False) for t in (st["tasks"] if os.environ.get("ALLTASKS") else must)] + [(k, st["boss"], True)]
+        if os.environ.get("SUPERS") and st.get("super"): plan.append((k, st["super"], False))
     VOL.clear()
     money, book, minute, day = E["start_money"], E["start_book"], 0.0, 0
     staffed, fast = [], {}
@@ -71,6 +73,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             el = DESK[d].get("eff_lin"); tk += max(0, t - (el[0] + el[1] * r)) if el else t
         return f - w, min(E["max_day_ms"], E["day_ms"] * perk("day") + tk * E["ms_per_tick"]) / 60000
     shop_times = {}
+    rewards.clear()
     for (k, d, boss) in plan:
         work = (boss_min if boss else task_min) * rnd.uniform(0.7, 1.3)
         # the shift runs while you work; buy books as soon as they open and you can afford them
@@ -128,7 +131,15 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             medal_days = E["star_days"] * (2 + (1 if is_fast or (k == 0 and upgrade) else 0))
         else:                  # old medals: silver and gold only for whole-array scripts
             medal_days = (E["silver_days"] + E["gold_days"]) if is_fast else 0
-        money += daily * (E["bonus_days"] + medal_days)
+        bdays = E["super_bonus_days"] if DESK[d].get("super") else E["bonus_days"]
+        pm_now = (lambda nd: nd[0] / nd[1])(income_day()) if staffed else 0
+        # the first pass pays at least a few minutes of what the whole office earns, so it keeps up with passive income
+        ob = E.get("first_pass_minutes", {})
+        first = max(daily * bdays, max(0, pm_now) * ob.get("super" if DESK[d].get("super") else "boss" if boss else "task", 0))
+        stars = round(medal_days / E["star_days"]) if "star_days" in E else 0
+        medals = max(daily * medal_days, stars * max(0, pm_now) * ob.get("star", 0))
+        rewards.append((k + 1, d, boss or DESK[d].get("super", False), round(first + medals), round(pm_now)))
+        money += first + medals
         if k >= 1 or (boss and k == 0):
             due += 1 if k >= 1 else 0
         if boss:

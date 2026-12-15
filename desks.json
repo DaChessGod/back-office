@@ -6039,6 +6039,12 @@
   "bonus_days": 5,
   "star_days": 1.5,
   "super_bonus_days": 40,
+  "first_pass_minutes": {
+   "task": 0.5,
+   "boss": 4,
+   "super": 10,
+   "star": 0.25
+  },
   "crisis_start_stage": 2,
   "crisis_every": 3,
   "crisis_gap_min": 5,

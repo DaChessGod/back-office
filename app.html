@@ -635,6 +635,23 @@ const needsText = it => {
 };
 const peekPrice = d => { const m = perk("peek", 1); return Math.max(Math.round(E.peek_min * m), Math.round(E.peek_days * dayFee(d) * m / 100) * 100); };
 const BONUS_DAYS = E.bonus_days || 5;
+const FPM = E.first_pass_minutes || {};
+// What the rest of the office earns in a real minute: each working task's fee less wages at its best run,
+// over the shift-day length those runs make. Bonuses lean on this so they keep up with passive income.
+function officePerMin(skip) {
+  let net = 0, ticks = 0;
+  for (const id of staffedList()) {
+    if (id === skip) continue;
+    const d = DESKS[id], r = rowsFor(id, save.book), t = save.best[id] || 0;
+    net += fee(id, r) - t * wage();
+    ticks += d.eff_lin ? Math.max(0, t - (d.eff_lin[0] + d.eff_lin[1] * r)) : t;
+  }
+  return Math.max(0, net) / (Math.min(E.max_day_ms, dayBase() + ticks * E.ms_per_tick) / 60000);
+}
+const kindOf = d => d.super ? "super" : d.boss ? "boss" : "task";
+const firstPassPay = (d, daily) => Math.round(Math.max((d.super ? E.super_bonus_days : BONUS_DAYS) * daily, officePerMin(d.id) * (FPM[kindOf(d)] || 0)));
+const starPayFor = (d, daily) => Math.round(Math.max(E.star_days * daily, officePerMin(d.id) * (FPM.star || 0)));
+const minsTxt = m => m >= 1 ? `${m} minute${m === 1 ? "" : "s"}` : `${Math.round(m * 60)} seconds`;
 
 /* ------------------------------------------------------------ client contracts */
 // A contract pays a bonus on each shift day its standard holds: a share of what the tasks it covers earned
@@ -899,13 +916,13 @@ function renderDeskState() {
   $("dpill").textContent = st === "jam" ? "Jammed" : st === "on" ? "Working" : "Not working yet";
   if (st === "jam") { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
   else if (st === "on") { el.className = "deskstate"; el.innerHTML = `<b>Working.</b> The shift runs the last version that passed${save.best[d.id] != null ? `, best so far ${ticksTxt(save.best[d.id])} a day` : ""}. ${base}`; }
-  else { el.className = "deskstate"; el.innerHTML = `<b>Not working yet.</b> Pass a test to put it on the floor. The first pass also pays a bonus of ${BONUS_DAYS} days' fees. ${base}`; }
-  const t = (save.stars || {})[d.id] || {}, sd = E.star_days;
+  else { el.className = "deskstate"; el.innerHTML = `<b>Not working yet.</b> Pass a test to put it on the floor. The first pass also pays a bonus of ${rand(firstPassPay(d, fee(d.id, rows)))}: ${d.super || d.boss ? `about ${minsTxt(FPM[kindOf(d)])} of what the rest of the office earns, or more` : `${BONUS_DAYS} days' fees or ${minsTxt(FPM.task)} of the office's income, whichever is more`}. ${base}`; }
+  const t = (save.stars || {})[d.id] || {}, sd = E.star_days, sp = starPayFor(d, fee(d.id, rows));
   const line = (k, txt) => `<div><span class="st ${t[k] ? "on" : ""}" aria-hidden="true">&#9733;</span><span><b>${STAR[k]}${t[k] ? " (earned)" : ""}.</b> ${txt}</span></div>`;
   el.innerHTML += `<div class="starrow" aria-label="Stars for this task">` +
-    line("u", save.peeked[d.id] && !t.u ? `Pass without "Show one way". You've seen the answer here, so this one's gone.` : `Pass without "Show one way". +${sd} days' fees.`) +
-    line("e", `${num(effLimit(d, rows))} ticks or fewer${plainTier(d) ? " in plain Python. Once numpy opens, the bar drops and you can go for it again" : ""}. +${sd} days' fees.${canImprove(d.id) ? " <b>Can improve:</b> you earned it in plain Python, and numpy can now do it in a few ticks for another bonus." : ""}`) +
-    line("s", `Also passes three days you haven't seen, one of them a tiny book of 30 policies. +${sd} days' fees.`) + `</div>`;
+    line("u", save.peeked[d.id] && !t.u ? `Pass without "Show one way". You've seen the answer here, so this one's gone.` : `Pass without "Show one way". +${rand(sp)}.`) +
+    line("e", `${num(effLimit(d, rows))} ticks or fewer${plainTier(d) ? " in plain Python. Once numpy opens, the bar drops and you can go for it again" : ""}. +${rand(sp)}.${canImprove(d.id) ? " <b>Can improve:</b> you earned it in plain Python, and numpy can now do it in a few ticks for another bonus." : ""}`) +
+    line("s", `Also passes three days you haven't seen, one of them a tiny book of 30 policies. +${rand(sp)}.`) + `</div>`;
 }
 
 function renderBrief() {
@@ -1521,8 +1538,8 @@ function report(res, d, code) {
       if (save.crisisDue === E.crisis_every) save.dueDay = save.day;
     }
     if (prev == null || res.ticks < prev) save.best[d.id] = res.ticks;
-    const daily = dayFee(d.id), bonus = first ? Math.round((d.super ? E.super_bonus_days : BONUS_DAYS) * daily) : 0;
-    const t = starOf(d.id), got = [], starPay = Math.round(E.star_days * daily);
+    const daily = dayFee(d.id), bonus = first ? firstPassPay(d, daily) : 0;
+    const t = starOf(d.id), got = [], starPay = starPayFor(d, daily);
     if (!t.u && !save.peeked[d.id]) { t.u = true; got.push("Unaided"); }
     const tier = plainTier(d) ? "plain" : "full";
     if (res.ticks <= effLimit(d, res.rows) && (!t.e || (t.e === "plain" && tier === "full"))) { got.push(t.e ? "Efficient again, now with numpy" : "Efficient"); t.e = tier; }
@@ -1533,7 +1550,7 @@ function report(res, d, code) {
     V.className = "verdict ok";
     V.textContent = d.super && first ? "Super boss beaten" : d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
     if (bonus) html += `<p><b>${d.super ? "Super boss bonus" : "First pass bonus"}: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
-    if (d.boss && !d.super && first && s.super) html += `<p><b>This stage's super boss is open too: ${esc(DESKS[s.super].name.replace(/^Super boss: /, ""))}.</b> It's optional and much harder, and it pays ${E.super_bonus_days} days' fees the first time it works. It's at the bottom of this stage's list.</p>`;
+    if (d.boss && !d.super && first && s.super) html += `<p><b>This stage's super boss is open too: ${esc(DESKS[s.super].name.replace(/^Super boss: /, ""))}.</b> It's optional and much harder, and the first time it works it pays at least ${minsTxt(FPM.super || 10)} of the whole office's income. It's at the bottom of this stage's list.</p>`;
     else html += `<p>Each shift day, this script runs on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${ticksTxt(prev)}.` : ""}</p>`;
     if (got.length) html += `<p><span class="stars" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
     else html += `<p class="small">${starCount(d.id)} of 3 stars on this task.</p>`;

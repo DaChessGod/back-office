@@ -9,7 +9,11 @@ Tasks in HARDER are optional stretch tasks (shown as "harder") and pay more; the
 OLD_BOSSES lets saves that beat an old boss keep that stage done.
 
 - Stars: Unaided (no "Show one way"), Efficient (close to the best ticks with the tools open now; plain
-  Python in stage 1 before numpy, from eff_plain) and Sturdy (passes 3 unseen days, one tiny). 1.5 days' fees each.
+  Python in stage 1 before numpy, from eff_plain) and Sturdy (passes 3 unseen days, one tiny). 1.5 days' fees each, or a quarter
+  of a real minute of the rest of the office's income, whichever is more.
+- First-pass bonus: 5 days' fees (super boss 40), or at least first_pass_minutes of what the rest of the
+  office earns a real minute (task 0.5, boss 4, super 10), so bosses keep up with passive income.
+  SUPERS=1 tools/simulate_economy.py logs each reward in seconds of idle income.
 - Shop: books, staff, speed, crisis protection, bonuses and office items (SHOP, SHOP_CATS), opened by stage,
   in a drawer from the header with Events. Upgrades come in tiers ("after" names the tier before); early
   tiers are 5-10%. Saves that owned an old one-step upgrade get its price back once (REFUND_PERKS, save.perks2).

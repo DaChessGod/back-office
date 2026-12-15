@@ -1301,6 +1301,9 @@ SHOP_CATS = [["books", "Insurer takeovers"], ["acq", "Acquisitions"], ["staff", 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
         "bonus_days": 5, "star_days": 1.5, "super_bonus_days": 40,
+        # a first pass (and each star) pays at least this many real minutes of what the whole office already earns,
+        # so bosses keep up with passive income late in the game
+        "first_pass_minutes": {"task": 0.5, "boss": 4, "super": 10, "star": 0.25},
         # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
         "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5,
         # client contracts: a signing fee of so many days of the expected bonus, a wait before signing one
