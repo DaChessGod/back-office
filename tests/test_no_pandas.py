@@ -28,3 +28,6 @@ import subprocess
 out = subprocess.run([sys.executable, os.path.join(here, "test_lessons.py")], env={**os.environ, "NOPANDAS": "1"},
                      capture_output=True, text=True).stdout.strip()
 print("lessons without pandas:", out[-300:])
+out = subprocess.run([sys.executable, os.path.join(here, "test_tries.py")], env={**os.environ, "NOPANDAS": "1"},
+                     capture_output=True, text=True).stdout.strip()
+print("scratchpad suggestions without pandas:", out[-300:])

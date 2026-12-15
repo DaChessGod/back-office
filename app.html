@@ -728,7 +728,7 @@ function renderDesk() {
   $("sol").hidden = true;
   setCode(save.code[d.id] ?? d.starter);
   renderPeek(); renderDeskState(); renderSide(); renderTries(); renderLesson(true);
-  $("scr").placeholder = "Try: " + TRIES[d.id][0];
+  $("scr").placeholder = "Try: " + ((TRIES[d.id] || [])[0] || (d.inbox[0] || ["premiums"])[0]);
   $("log").innerHTML = "";
   if (cm) for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline");
 }
@@ -757,6 +757,31 @@ const TRIES = {
   agents: ["sales.head()", "sales['product'].value_counts()", "sales.groupby('agent')['premium'].sum().head()", "sales.groupby('agent')['premium'].sum().idxmax()"],
   experience: ["policies.head()", "table.head()", "policies.merge(table, on='age').head()", "(policies['age'] // 10 * 10).value_counts()"],
   cleanup: ["raw.head(10)", "raw.duplicated().sum()", "raw['smoker'].value_counts()", "raw['birth_date'].isna().sum()"],
+  avgprem: ["premiums[:5]", "len(premiums)", "sum(premiums[:3]) / 3", "min(premiums)"],
+  bankbal: ["opening", "flows[:5]", "opening + flows[0]", "len([f for f in flows if f < 0])"],
+  agebands: ["ages[:10]", "len(ages)", "[a for a in ages[:20] if a < 30]", "min(ages), max(ages)"],
+  excess: ["claims[:5]", "max(claims[0] - 1000, 0)", "min(80000, 50000)", "len([c for c in claims if c > 1000])"],
+  loyalty: ["years[:5], claims_made[:5]", "premiums[:5]", "list(zip(years[:3], claims_made[:3], premiums[:3]))", "len([y for y in years if y >= 5])"],
+  claimq: ["reserve", "queue[:5]", "sum(queue[:3])", "reserve - queue[0]"],
+  premfn: ["ages[:5], covers[:5]", "def rate(age):\n    return 1.2 if age < 40 else 2.5\nrate(35), rate(50)", "covers[0] / 1000", "list(zip(ages[:3], covers[:3]))"],
+  instalfn: ["annual[:5], frequency[:5]", "def per(x, n=12):\n    return x / n\nper(1200), per(1200, 4)", "set(frequency)", "annual[0] / frequency[0]"],
+  commfn: ["premiums[:5]", "min(7000, 5000), max(7000 - 5000, 0)", "def double(x):\n    return 2 * x\n[double(p) for p in premiums[:3]]", "max(premiums)"],
+  lapsefn: ["history[:3]", "'MMM' in history[0]", "def has_m(h):\n    return 'M' in h\n[has_m(h) for h in history[:5]]", "premiums[:3]"],
+  helpers: ["base[:3], weight[:3], height[:3]", "weight[0] / height[0] ** 2", "def square(x):\n    return x * x\nsquare(1.8)", "len(base)"],
+  prodcount: ["products[:10]", "set(products)", "counts = {}\ncounts['Life'] = counts.get('Life', 0) + 1\ncounts", "products.count('Life')"],
+  ratecard: ["rates", "product[:5], cover[:5]", "rates[product[0]]", "rates[product[0]] * cover[0] / 1000"],
+  brokers: ["broker[:5], premiums[:5]", "set(broker)", "totals = {}\ntotals[broker[0]] = totals.get(broker[0], 0) + premiums[0]\ntotals", "len(set(broker))"],
+  newclients: ["yesterday[:5]", "today[:5]", "len(set(today) - set(yesterday))", "{1, 2, 3} & {2, 3, 4}"],
+  crosssell: ["life[:5], funeral[:5]", "len(life), len(funeral)", "{1, 2, 3} | {3, 4}", "{1, 2, 3} - {2}"],
+  doublepay: ["refs[:5], amounts[:5]", "len(refs), len(set(refs))", "seen = set()\nrefs[0] in seen", "refs.count(refs[0])"],
+  polcodes: ["codes[:5]", "codes[0].split('-')", "codes[0].split('-')[0]", "codes[0][3:6]"],
+  names: ["names[:10]", "names[0].strip()", "' '.join(names[0].split()).title()", "len(set(names))"],
+  streaks: ["history[:3]", "history[0].count('M')", "'MMM' in history[0]", "history[0][:6]"],
+  reconcile: ["list(billed.items())[:3]", "statement[:5]", "len(billed), len(statement)", "type(statement[0])"],
+  outliers: ["amount[:5]", "amount.mean(), amount.std()", "np.median(amount)", "(amount > amount.mean() + 3 * amount.std()).sum()"],
+  debitrun: ["premium[:5], arrears[:5]", "bounced[:10]", "debit_day[:10]", "(premium + arrears)[:5]"],
+  groupcover: ["age[:5], grade[:5]", "multiple", "rate", "caps"],
+  bordereau: ["policies.head()", "claims.head()", "claims.dtypes", "claims.merge(policies, on='policy_id').head()"],
   risk: ["seed, sims, len(age)", "rng = np.random.default_rng(seed)\nrng.random((2, 5))", "np.quantile(np.arange(1, 201), 0.995)", "(np.ones((3, 4)) * np.arange(4)).sum(axis=1)"],
   monthend: ["premiums[:5]", "days_late[:5]", "list(zip(premiums[:3], days_late[:3]))", "len([d for d in days_late if d > 30])"],
   renewals: ["age[:5], premium[:5]", "(months_unpaid < 3).sum()", "np.where(smoker, 1.10, 1.0)[:5]", "np.where(age < 60, 1.06, 1.03)[:5]"],
