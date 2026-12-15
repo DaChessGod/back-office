@@ -1,0 +1,352 @@
+"""Writes desks.json: the desks, the shop and the economy. Edit here, not in the JSON."""
+import json, math, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests"))
+from solutions import FAST, PLAIN
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lessons import LESSONS, INTROS
+import engine
+
+D = []
+def desk(id, name, rate, teaches, brief, inbox, produce, starter, hint):
+    d = dict(id=id, name=name, rate=rate, teaches=teaches, brief=brief, inbox=inbox,
+             produce=produce, starter=starter, hint=hint, solution=FAST[id])
+    if id in PLAIN:
+        d["plain"] = PLAIN[id]
+    D.append(d)
+
+desk("billing", "Billing", 0.5, "Lists, loops, then numpy's sum",
+ "<p>Every morning the bank sends over the premiums it collected yesterday, one number per policy. Add them up so the books balance.</p>"
+ "<p>Your starter script already works: it walks the list one premium at a time. Start a shift and watch it earn. Then notice what each tick costs you in wages.</p>",
+ [["premiums", "a plain Python list of today's premiums, in rand"]],
+ [["total", "the sum of every premium"]],
+ "# premiums is a list of numbers, one per policy.\ntotal = 0\nfor p in premiums:\n    total = total + p\n",
+ "<p>A <code>for</code> loop costs a tick per line per policy. Python's own <code>sum(premiums)</code> is shorter, but the office still charges it one tick per item, because it walks the list too.</p>"
+ "<p>Once numpy opens at stage 2, <code>np.sum(premiums)</code> hands the whole list to fast C code in one go: one line, one tick.</p>")
+
+desk("underwriting", "New business", 1.0, "Boolean masks: & | ~",
+ "<p>Applications come in all day. Accept or decline each one using the house rules:</p>"
+ "<ul><li>Decline anyone older than 65.</li><li>Decline smokers asking for more than R2 million.</li><li>Decline anyone asking for more than R8 million.</li><li>Accept everyone else.</li></ul>"
+ "<p>Accepting a bad risk costs the company, so a wrong answer earns a fine instead of a fee.</p>",
+ [["age", "numpy array of ages"], ["smoker", "numpy array of True/False"], ["sum_assured", "numpy array of cover asked for, in rand"]],
+ [["accept", "one True/False per application, in the same order"]],
+ "# One True/False per application, in the same order.\naccept = []\nfor i in range(len(age)):\n    ok = True\n    # decline if older than 65\n    # decline smokers asking for more than R2 million\n    # decline anyone asking for more than R8 million\n    accept.append(ok)\n",
+ "<p>Comparing a whole array gives a whole array of True/False: <code>age &gt; 65</code> is a <em>mask</em>, one answer per applicant, in one tick.</p>"
+ "<p>Combine masks with <code>&amp;</code> (and), <code>|</code> (or) and <code>~</code> (not). Wrap each comparison in brackets, because <code>&amp;</code> binds tighter than <code>&gt;</code>: <code>smoker &amp; (sum_assured &gt; 2_000_000)</code>.</p>")
+
+desk("claims", "Claims", 2.0, "Masks as filters: arr[mask]",
+ "<p>Claims arrive with the policy they're made on. Pay a claim only if both are true:</p>"
+ "<ul><li>the policy has been in force for at least 6 months, and</li><li>the amount claimed isn't more than the sum assured.</li></ul>"
+ "<p>Then work out how much money goes out today.</p>",
+ [["claim_amount", "numpy array: what each claimant asks for"], ["sum_assured", "numpy array: the cover on that policy"], ["months_in_force", "numpy array: how long the policy has run"]],
+ [["pay", "one True/False per claim"], ["total_paid", "the total of the claims you pay"]],
+ "pay = []\ntotal_paid = 0\nfor i in range(len(claim_amount)):\n    ok = ...   # in force 6+ months and not claiming more than the cover\n    pay.append(ok)\n    if ok:\n        total_paid = total_paid + claim_amount[i]\n",
+ "<p>Build <code>pay</code> as a mask from two comparisons joined with <code>&amp;</code>.</p>"
+ "<p>A mask can also <em>filter</em>: <code>claim_amount[pay]</code> keeps only the claims where <code>pay</code> is True. Add <code>.sum()</code> on the end.</p>")
+
+desk("valuation", "Valuation", 0.8, "Lookup by index: qx[age]",
+ "<p>The actuaries want next year's expected death claims for the in-force book: for each policy, the chance the life dies this year times the sum assured, all added up.</p>"
+ "<p><code>qx</code> is the mortality table: <code>qx[40]</code> is the chance a 40-year-old dies within a year.</p>",
+ [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "numpy array, 121 entries, indexed by age 0 to 120"]],
+ [["expected_claims", "the sum over policies of qx at their age times sum assured"]],
+ "# qx[a] is the chance someone aged a dies this year.\nexpected_claims = 0\nfor i in range(len(age)):\n    expected_claims = expected_claims + ...\n",
+ "<p>You can index an array with another array. <code>qx[age]</code> looks up every policy's rate at once and gives back an array as long as <code>age</code>. That's the numpy version of a lookup table.</p>"
+ "<p>Then it's arrays times arrays, and <code>.sum()</code>.</p>")
+
+desk("quotes", "Quotes", 4.0, "Broadcasting: age[:, None] + np.arange(10)",
+ "<p>Brokers want a 10-year term quote for each applicant, and pricing starts with the chance they survive the whole 10 years:</p>"
+ "<p><code>p10 = (1 - qx[age]) &times; (1 - qx[age+1]) &times; &hellip; &times; (1 - qx[age+9])</code></p>",
+ [["age", "numpy array of applicant ages"], ["qx", "the mortality table, indexed by age"]],
+ [["p10", "one survival probability per applicant"]],
+ "# p10[i] = chance applicant i survives the next 10 years\np10 = []\nfor a in age:\n    p = 1.0\n    for k in range(10):\n        p = p * ...\n    p10.append(p)\n",
+ "<p>Make a grid: one row per applicant, one column per year. <code>age[:, None]</code> turns ages into a column, <code>np.arange(10)</code> is a row of 0 to 9, and adding them <em>broadcasts</em> into a table of every age each applicant passes through.</p>"
+ "<p>Look the grid up in <code>qx</code>, take <code>1 - </code> that, and multiply along each row with <code>.prod(axis=1)</code>.</p>")
+
+desk("reports", "Regional report", 1.0, "DataFrames and groupby",
+ "<p>Head office wants today's premium income split by region, and which region brought in the most.</p>"
+ "<p>This inbox is a pandas <b>DataFrame</b>, a table with named columns. Try <code>policies.head()</code> and <code>policies.dtypes</code> in the scratchpad first; it's free.</p>",
+ [["policies", "DataFrame: policy_id, region, age, smoker, premium, sum_assured"]],
+ [["premium_by_region", "total premium per region (a Series, or a dict)"], ["top_region", "the name of the region with the most premium"]],
+ "# policies is a DataFrame. Look at it in the scratchpad first.\npremium_by_region = ...\ntop_region = ...\n",
+ "<p><code>policies.groupby(\"region\")[\"premium\"].sum()</code> reads as: split the rows by region, take the premium column, add up each group. You get a Series with one total per region.</p>"
+ "<p>A Series knows where its biggest value is: <code>.idxmax()</code>.</p>")
+
+desk("experience", "Experience study", 1.5, "merge, new columns and A/E",
+ "<p>Every quarter the actuaries compare deaths that actually happened with the deaths the table expected: the <b>A/E ratio</b>.</p>"
+ "<ul><li>Expected deaths for a policy = its exposure (fraction of a year observed) times qx at its age.</li><li>Group by 10-year age band: 20, 30, 40, &hellip; (that's <code>age // 10 * 10</code>).</li><li>A/E for a band = actual deaths over expected deaths.</li></ul>",
+ [["policies", "DataFrame: policy_id, age, exposure, died (0 or 1)"], ["table", "DataFrame: age, qx"]],
+ [["ae", "A/E per age band (a Series indexed by band)"], ["overall_ae", "A/E for the whole book"]],
+ "# Bring qx onto each policy, work out expected deaths, then group.\nae = ...\noverall_ae = ...\n",
+ "<p><code>df = policies.merge(table, on=\"age\")</code> brings each policy's qx across, like a VLOOKUP. New columns are just assignments: <code>df[\"expected\"] = df[\"exposure\"] * df[\"qx\"]</code>.</p>"
+ "<p>Add a band column the same way, then <code>df.groupby(\"band\")[[\"died\", \"expected\"]].sum()</code> and divide one column by the other.</p>")
+
+desk("cleanup", "Data clean-up", 5.0, "Cleaning: duplicates, missing values, .str",
+ "<p>A broker sends a spreadsheet that's a mess:</p>"
+ "<ul><li>some rows appear twice;</li><li>some birth dates are missing (empty or None): drop those rows;</li><li>dates come as 1980-04-17 or 17/04/1980;</li><li>sums assured come as <code>R1 250 000</code> or <code>1250000.0</code>;</li><li>smoker is written Y, yes, Yes, YES, N, no and so on.</li></ul>",
+ [["raw", "DataFrame of text: policy_id, birth_date, sum_assured, smoker"]],
+ [["n_clean", "rows left after dropping duplicates and missing birth dates"], ["smoker_sa", "total sum assured of the smokers left"], ["mean_birth_year", "average birth year of the rows left"]],
+ "# Have a look first: raw.head(20) and raw.sample(10) in the scratchpad.\nn_clean = ...\nsmoker_sa = ...\nmean_birth_year = ...\n",
+ "<p><code>raw.drop_duplicates()</code> drops repeated rows. To drop missing dates, keep rows where <code>df[\"birth_date\"].fillna(\"\") != \"\"</code>.</p>"
+ "<p>Text columns have a <code>.str</code> toolkit that works on every row at once: <code>.str.replace(\"R\", \"\")</code>, <code>.str.upper()</code>, <code>.str.startswith(\"Y\")</code>. <code>.astype(float)</code> turns cleaned text into numbers. For the year, <code>.str.extract(r\"(\\d{4})\")</code> pulls out the first four digits in a row.</p>")
+
+desk("risk", "Risk", 10.0, "Seeded Monte Carlo in 2D arrays",
+ "<p>The regulator wants to know how bad a really bad year could be. Simulate <code>sims</code> possible years for the book: in each one, every life dies with probability <code>qx[age]</code>.</p>"
+ "<p>To match the regulator's numbers, draw exactly like this: <code>rng = np.random.default_rng(seed)</code>, then <code>rng.random((sims, len(age))) &lt; qx[age]</code>, one row per simulated year.</p>"
+ "<p>Report the total claims in each year, and the 1-in-200 year: the 99.5th percentile of those totals.</p>",
+ [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "the mortality table"], ["seed", "today's random seed"], ["sims", "how many years to simulate"]],
+ [["claims", "total claims in each simulated year (one number per year)"], ["var995", "the 99.5th percentile of claims"]],
+ "rng = np.random.default_rng(seed)\ndied = rng.random((sims, len(age))) < qx[age]   # True where a life dies in that year\nclaims = ...      # total claims in each simulated year\nvar995 = ...      # the 99.5th percentile of claims\n",
+ "<p><code>died</code> is a table of True/False with one row per year and one column per life. Multiplying by <code>sum_assured</code> broadcasts the cover across every row, and <code>.sum(axis=1)</code> adds along each row.</p>"
+ "<p><code>np.quantile(claims, 0.995)</code> gives the 1-in-200 year.</p>")
+
+
+desk("overdue", "Arrears", 0.3, "Counting with if, and keeping a running max",
+ "<p>Collections wants to know who's behind on payments. Each number is how many days late a policy's premium is (0 means paid on time).</p>"
+ "<ul><li>Count the policies more than 30 days late.</li><li>Find the worst case: the most days any policy is late.</li></ul>",
+ [["days_late", "a plain Python list of whole numbers, one per policy"]],
+ [["n_overdue", "how many policies are more than 30 days late"], ["worst", "the largest number of days late"]],
+ "n_overdue = 0\nworst = 0\nfor d in days_late:\n    # count d if it's more than 30\n    # keep worst as the biggest d seen so far\n    ...\n",
+ "<p>Inside the loop you need two <code>if</code> lines: one that adds 1 to <code>n_overdue</code>, and one that replaces <code>worst</code> when <code>d</code> is bigger.</p>"
+ "<p><code>max(days_late)</code> also works for the worst case. In stage 2, <code>(d &gt; 30).sum()</code> counts in one tick.</p>")
+
+desk("biggest", "Big policies", 0.3, "Positions in a list: range(len(...)) and .index",
+ "<p>Head office wants to phone the policyholder paying the biggest premium today. Find the premium, and its position in the list so the call centre can look it up.</p>"
+ "<p>Positions count from 0: the first premium is at position 0.</p>",
+ [["premiums", "a plain Python list of today's premiums"]],
+ [["top_premium", "the biggest premium"], ["top_index", "its position in the list, counting from 0"]],
+ "top_premium = premiums[0]\ntop_index = 0\nfor i in range(len(premiums)):\n    # if premiums[i] beats top_premium, remember it and i\n    ...\n",
+ "<p><code>for i in range(len(premiums))</code> walks the positions 0, 1, 2, and so on, and <code>premiums[i]</code> is the premium at each one.</p>"
+ "<p>Shortcut: <code>max(premiums)</code> gives the value, and a list's <code>.index(value)</code> tells you where it first appears.</p>")
+
+desk("commission", "Broker commission", 0.6, "if / else inside a loop",
+ "<p>Brokers earn commission on each premium they bring in:</p>"
+ "<ul><li>10% of the first R5 000 of the premium, and</li><li>5% of whatever is above R5 000.</li></ul>"
+ "<p>So a R2 000 premium earns R200, and a R9 000 premium earns R500 + R200 = R700. Work out the total commission for today.</p>",
+ [["premiums", "a plain Python list of today's premiums"]],
+ [["commission", "total commission on all premiums"]],
+ "commission = 0\nfor p in premiums:\n    if p <= 5000:\n        commission = commission + ...\n    else:\n        commission = commission + ...\n",
+ "<p>Under R5 000 it's just <code>0.10 * p</code>. Above it, the first R5 000 always earns R500, plus <code>0.05 * (p - 5000)</code>.</p>"
+ "<p>With numpy later: <code>np.minimum(a, 5000)</code> and <code>np.maximum(a - 5000, 0)</code> split every premium at once.</p>")
+
+desk("indexation", "Annual increase", 0.8, "Choosing per item: np.where",
+ "<p>Every year premiums go up. The rule this year:</p>"
+ "<ul><li>policyholders under 60 go up 6%;</li><li>everyone 60 or older goes up 3%.</li></ul>"
+ "<p>Work out each new premium, and how much extra income the increase brings in altogether.</p>",
+ [["age", "numpy array of ages"], ["premium", "numpy array of current premiums"]],
+ [["new_premium", "each policy's premium after the increase"], ["extra_income", "total of new minus old premiums"]],
+ "new_premium = []\nextra_income = 0\nfor i in range(len(age)):\n    ...\n",
+ "<p><code>np.where(condition, a, b)</code> picks <code>a</code> where the condition is True and <code>b</code> where it's False, item by item. "
+ "So <code>np.where(age &lt; 60, 1.06, 1.03)</code> is everyone's increase factor in one line.</p>")
+
+desk("lapses", "Lapses", 0.6, "Counting and averaging with masks",
+ "<p>A policy <b>lapses</b> (stops) once it has 3 or more months of premiums unpaid. Head office wants:</p>"
+ "<ul><li>how many policies lapsed,</li><li>the lapse rate: the fraction of all policies that lapsed,</li><li>the monthly premium income lost with them.</li></ul>",
+ [["months_unpaid", "numpy array: months of premiums each policy owes"], ["premium", "numpy array of monthly premiums"]],
+ [["n_lapsed", "number of lapsed policies"], ["lapse_rate", "lapsed divided by all policies"], ["lost_premium", "total premium of the lapsed policies"]],
+ "n_lapsed = ...\nlapse_rate = ...\nlost_premium = ...\n",
+ "<p>Make one mask, <code>lapsed = months_unpaid &gt;= 3</code>, and reuse it. <code>.sum()</code> counts Trues, and <code>.mean()</code> gives the fraction that are True.</p>"
+ "<p>The lost premium is the filter trick: <code>premium[lapsed].sum()</code>.</p>")
+
+desk("rating", "Pricing", 1.0, "Looking up a rate table by a worked-out index",
+ "<p>New business is priced from a rate table: a rate per R1 000 of cover for each age band. "
+ "<code>rate_per_1000[3]</code> is the rate for people in their 30s, <code>rate_per_1000[4]</code> for their 40s, and so on.</p>"
+ "<p>Premium = rate for their band &times; sum assured / 1000. Work out every applicant's premium and the total.</p>",
+ [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["rate_per_1000", "numpy array of rates, one per decade of age"]],
+ [["premium", "each applicant's premium"], ["total_premium", "all premiums added up"]],
+ "premium = []\nfor i in range(len(age)):\n    band = ...\n    premium.append(...)\ntotal_premium = ...\n",
+ "<p><code>age // 10</code> is the band number for every applicant at once: 47 becomes 4. Then look them all up in one go: <code>rate_per_1000[age // 10]</code>.</p>")
+
+desk("agents", "Sales league", 1.0, "value_counts and groupby again",
+ "<p>The sales manager wants two things from today's sales:</p>"
+ "<ul><li>how many policies were sold of each product, and</li><li>which agent brought in the most premium in total.</li></ul>",
+ [["sales", "DataFrame: sale_id, agent, product, premium"]],
+ [["sales_by_product", "number of sales per product (a Series, or a dict)"], ["top_agent", "the agent with the most premium in total"]],
+ "sales_by_product = ...\ntop_agent = ...\n",
+ "<p><code>sales[\"product\"].value_counts()</code> counts how often each value appears in a column.</p>"
+ "<p>For the agent, group by agent, add up premium, then <code>.idxmax()</code>.</p>")
+
+desk("catastrophe", "Claims count", 8.0, "Simulating counts: rng.poisson",
+ "<p>Reinsurers want to know how likely a bad year is. The number of claims in a year is random, averaging <code>expected_claims</code>, and actuaries model it with a <b>Poisson</b> distribution.</p>"
+ "<p>Simulate <code>sims</code> years with <code>np.random.default_rng(seed).poisson(expected_claims, sims)</code>, exactly like that so your numbers match the reinsurer's. "
+ "Then work out the chance that a year has more than <code>threshold</code> claims.</p>",
+ [["expected_claims", "the average number of claims a year"], ["threshold", "what counts as a bad year"], ["seed", "today's random seed"], ["sims", "how many years to simulate"]],
+ [["counts", "the number of claims in each simulated year"], ["p_over", "the fraction of years with more than threshold claims"]],
+ "rng = np.random.default_rng(seed)\ncounts = ...\np_over = ...\n",
+ "<p>One call makes all the years: <code>rng.poisson(expected_claims, sims)</code>. Then it's a mask and <code>.mean()</code>.</p>")
+
+# ---- boss tasks: one at the end of each stage, mixing everything so far
+desk("monthend", "Boss: Month-end close", 2.0, "Boss task: lists, loops, if and zip together",
+ "<p><b>Boss task.</b> It's month end, and the finance director wants three numbers before anyone goes home. Two lists arrive, one entry per policy and in the same order: what each policy was billed, and how many days late its payment is.</p>"
+ "<ul><li><code>total_billed</code>: everything billed this month.</li><li><code>n_overdue</code>: how many policies are more than 30 days late.</li><li><code>overdue_premium</code>: the total billed on those overdue policies.</li></ul>"
+ "<p><code>zip(premiums, days_late)</code> walks both lists side by side. Pass this to open stage 2.</p>",
+ [["premiums", "a list: what each policy was billed"], ["days_late", "a list: days late, same order"]],
+ [["total_billed", "the sum of all premiums"], ["n_overdue", "policies more than 30 days late"], ["overdue_premium", "premiums on those overdue policies"]],
+ "total_billed = 0\nn_overdue = 0\noverdue_premium = 0\nfor p, d in zip(premiums, days_late):\n    # add p to the total, and handle the overdue ones\n    ...\n",
+ "<p>Inside the loop: always add <code>p</code> to <code>total_billed</code>. Then <code>if d &gt; 30:</code> add 1 to <code>n_overdue</code> and <code>p</code> to <code>overdue_premium</code>.</p>"
+ "<p>With numpy later, turn both lists into arrays and use the mask <code>d &gt; 30</code> to pick out the premiums.</p>")
+
+desk("renewals", "Boss: Renewal run", 4.0, "Boss task: masks, np.where and filtering together",
+ "<p><b>Boss task.</b> The yearly renewal run. For every policy:</p>"
+ "<ul><li>Drop it if it has 3 or more months unpaid: it has lapsed and won't renew.</li><li>Otherwise its new premium is 6% higher if the holder is under 60, or 3% higher if 60 or older.</li><li>Smokers pay a further 10% on top of that.</li></ul>"
+ "<p>Report how many policies renew and the total of their new premiums. Pass this to open stage 3.</p>",
+ [["age", "numpy array of ages"], ["smoker", "numpy array of True/False"], ["premium", "numpy array of this year's premiums"], ["months_unpaid", "numpy array of months unpaid"]],
+ [["n_renewed", "how many policies renew"], ["renewal_premium", "the total of their new premiums"]],
+ "keep = ...        # mask: True for policies that renew\nnew = ...         # every policy's new premium\nn_renewed = ...\nrenewal_premium = ...\n",
+ "<p>Build the increase with <code>np.where(age &lt; 60, 1.06, 1.03)</code> and the smoker loading with <code>np.where(smoker, 1.10, 1.0)</code>; multiply them into <code>premium</code>.</p>"
+ "<p>Then filter: <code>new[keep].sum()</code>, and <code>keep.sum()</code> counts the renewals.</p>")
+
+desk("fullval", "Boss: Five-year valuation", 4.0, "Boss task: lookups, broadcasting and cumprod together",
+ "<p><b>Boss task.</b> The actuaries want expected death claims for each of the next five years, not just one. A life can only die in year 2 if it survived year 1, so each year's expected claim is:</p>"
+ "<p>chance of being alive at the start of year t &times; <code>qx</code> at age + t &times; sum assured</p>"
+ "<p>Year 0 starts with everyone alive. Add up over policies to get <code>by_year</code>, five numbers, and their <code>total</code>. Pass this to open stage 4.</p>",
+ [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "the mortality table, indexed by age"]],
+ [["by_year", "5 numbers: expected claims in years 0 to 4"], ["total", "their sum"]],
+ "q = ...        # one row per policy, one column per year: qx at age + t\nalive = ...    # chance each life is alive at the start of each year\nby_year = ...\ntotal = ...\n",
+ "<p><code>q = qx[age[:, None] + np.arange(5)]</code> is the table of rates. Survival to the end of each year is <code>np.cumprod(1 - q, axis=1)</code>; to get survival to the <i>start</i> of each year, divide that by <code>(1 - q)</code>.</p>"
+ "<p>Then <code>(alive * q * sum_assured[:, None]).sum(axis=0)</code> adds down the policies, leaving one number per year.</p>")
+
+desk("boardpack", "Boss: Board pack", 4.0, "Boss task: merge, groupby and ratios together",
+ "<p><b>Boss task.</b> The board wants a loss ratio for each region: claims paid divided by premium collected. Premiums live in <code>policies</code>, claims in <code>claims</code>, and the only link between them is <code>policy_id</code>.</p>"
+ "<p>Report <code>loss_ratio</code> as a Series by region, and the region with the worst (highest) one. Pass this to open stage 5.</p>",
+ [["policies", "DataFrame: policy_id, region, premium"], ["claims", "DataFrame: claim_id, policy_id, amount"]],
+ [["loss_ratio", "Series: claims / premium, one per region"], ["worst_region", "the region with the highest loss ratio"]],
+ "df = ...        # claims with each policy's region attached\npaid = ...      # claims by region\nprem = ...      # premium by region\nloss_ratio = ...\nworst_region = ...\n",
+ "<p><code>claims.merge(policies, on=\"policy_id\")</code> gives every claim its region. Group that by region for claims paid, and group <code>policies</code> by region for premium.</p>"
+ "<p>Dividing one Series by another lines them up by label, so <code>paid / prem</code> just works. Then <code>.idxmax()</code>.</p>")
+
+# ---- stage 5: classes, charts and tests
+desk("products", "Product range", 1.5, "Classes and dataclasses",
+ "<p>The pricing team wants products to be proper objects rather than loose numbers. Write a class <code>Product</code> with a <code>name</code> and a <code>rate</code> (rand per R1 000 of cover), and a method <code>premium(sum_assured)</code> that returns <code>rate &times; sum_assured / 1000</code>.</p>"
+ "<p>Then build <code>products</code>, a dict from each name in <code>rates</code> to its <code>Product</code>, and use it to work out the total premium on today's sales.</p>",
+ [["rates", "dict: product name to rate per R1 000"], ["sale_product", "numpy array: which product each sale is"], ["sale_sa", "numpy array: each sale's sum assured"]],
+ [["Product", "your class"], ["products", "dict: name to Product"], ["total_premium", "total premium on today's sales"]],
+ "from dataclasses import dataclass\n\n@dataclass\nclass Product:\n    name: str\n    rate: float\n\n    def premium(self, sum_assured):\n        ...\n\nproducts = ...\ntotal_premium = ...\n",
+ "<p>A dict comprehension builds the products: <code>{name: Product(name, rate) for name, rate in rates.items()}</code>.</p>"
+ "<p>A loop over the sales calling <code>products[name].premium(sa)</code> works. For gold, look up every sale's rate at once with <code>pd.Series(rates)[sale_product].values</code>.</p>")
+
+desk("office", "Cash forecast", 1.0, "Objects that change: methods and self",
+ "<p>Finance wants a little simulator of the company's cash. Write a class <code>Office</code>:</p>"
+ "<ul><li><code>Office(cash)</code> starts with that much cash and an empty <code>history</code> list.</li>"
+ "<li><code>step(income, claims)</code> adds the day's income, takes off its claims, appends the new cash to <code>history</code>, and returns it.</li></ul>"
+ "<p>Then run <code>office = Office(start_cash)</code> through all the days and report the final cash and the lowest it ever got.</p>",
+ [["start_cash", "cash at the start, in rand"], ["daily_income", "numpy array: income each day"], ["daily_claims", "numpy array: claims paid each day"]],
+ [["Office", "your class"], ["final_cash", "cash after the last day"], ["lowest", "the lowest cash at the end of any day"]],
+ "class Office:\n    def __init__(self, cash):\n        self.cash = cash\n        self.history = []\n\n    def step(self, income, claims):\n        ...\n\noffice = Office(start_cash)\n# step it through every day\nfinal_cash = ...\nlowest = ...\n",
+ "<p>Inside <code>step</code>, change <code>self.cash</code>, then <code>self.history.append(self.cash)</code> and <code>return self.cash</code>.</p>"
+ "<p>Drive it with <code>for inc, cl in zip(daily_income, daily_claims): office.step(inc, cl)</code>. Then <code>min(office.history)</code>.</p>")
+
+desk("wallchart", "Wall chart", 6.0, "Charts with matplotlib",
+ "<p>The CEO likes a chart on the wall. Total today's claims by month (1 to 12), then draw them as a bar chart with a title. A passing chart gets hung on the office wall, on the floor tab.</p>",
+ [["claim_month", "numpy array: the month of each claim, 1 to 12"], ["claim_amount", "numpy array: each claim's amount"]],
+ [["monthly", "12 numbers: total claims in January to December"], ["fig", "your matplotlib figure, with 12 bars and a title"]],
+ "monthly = ...\n\nfig, ax = plt.subplots()\n# draw the bars and give it a title\n",
+ "<p><code>np.bincount(claim_month, weights=claim_amount, minlength=13)</code> adds up the amounts for each month number. Position 0 is empty because months start at 1, so slice it off with <code>[1:]</code>.</p>"
+ "<p><code>ax.bar(np.arange(1, 13), monthly)</code> draws the bars and <code>ax.set_title(\"...\")</code> names the chart.</p>")
+
+desk("codereview", "Code review", 2.0, "Testing with assert and pytest.raises",
+ "<p>A colleague wrote <code>instalment(annual, frequency)</code>, and every day a different version lands on your desk. The spec says it should:</p>"
+ "<ul><li>split an annual premium into <code>frequency</code> equal payments, rounded to cents: <code>instalment(1000, 12)</code> is <code>83.33</code>;</li>"
+ "<li>only accept a frequency of 1, 2, 4 or 12, and raise <code>ValueError</code> for anything else.</li></ul>"
+ "<p>Write test functions (names starting <code>test_</code>) that pass on a correct version and catch broken ones. Don't call them yourself; the reviewer runs them against a correct version and several broken ones.</p>",
+ [["instalment", "today's version of the colleague's function (usually broken)"], ["pytest", "pytest.raises(...) for checking errors"]],
+ [["test_...", "your test functions, each using assert"]],
+ "def test_monthly():\n    assert instalment(1200, 12) == 100\n\n# more tests: rounding, quarterly, a bad frequency...\n",
+ "<p>Each test pins down one rule. Try a value that doesn't divide evenly, like <code>instalment(1000, 12) == 83.33</code>, and each allowed frequency.</p>"
+ "<p>For the error rule: <code>with pytest.raises(ValueError):</code> then <code>instalment(1000, 3)</code> indented under it. Try your tests in the scratchpad on today's version to see which bug it has.</p>")
+
+desk("launch", "Boss: Product launch", 5.0, "Boss task: classes, pandas and a chart together",
+ "<p><b>Boss task.</b> Marketing is launching the range. Build the <code>Product</code> class and the <code>products</code> dict as on the Product range task, then work out the premium income by product from today's <code>sales</code> table, and chart it as bars with a title.</p>"
+ "<p>Pass this to open the last stage.</p>",
+ [["rates", "dict: product name to rate per R1 000"], ["sales", "DataFrame: sale_id, product, sum_assured"]],
+ [["Product", "your class"], ["products", "dict: name to Product"], ["income_by_product", "Series: premium income per product"], ["fig", "a bar chart of that income, with a title"]],
+ "from dataclasses import dataclass\n\n@dataclass\nclass Product:\n    ...\n\nproducts = ...\nincome_by_product = ...\nfig, ax = plt.subplots()\n",
+ "<p>A new column does most of the work: <code>sales[\"product\"].map(rates)</code> gives each sale its rate. Times <code>sum_assured / 1000</code> is its premium; then <code>groupby(\"product\")</code>.</p>"
+ "<p><code>ax.bar(income_by_product.index, income_by_product.values)</code> draws one bar per product.</p>")
+
+desk("orsa", "Boss: Capital model", 12.0, "Boss task: seeded simulation, catastrophes and quantiles",
+ "<p><b>The final boss.</b> The regulator wants the company's capital requirement. Simulate <code>sims</code> years. In each year, every life dies with probability <code>qx[age]</code>, and on top of that a random number of catastrophes happens, averaging <code>cat_rate</code> a year, each costing <code>cat_size</code>.</p>"
+ "<p>To match the regulator, use one generator <code>rng = np.random.default_rng(seed)</code>, draw the deaths first with <code>rng.random((sims, len(age)))</code>, then the catastrophes with <code>rng.poisson(cat_rate, sims)</code>.</p>"
+ "<p>Report each year's loss, the mean loss, the 1-in-200 loss (99.5th percentile), and the capital: the 1-in-200 loss minus the mean. Pass this to win the corner office.</p>",
+ [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "the mortality table"], ["seed", "today's seed"], ["sims", "years to simulate"], ["cat_rate", "average catastrophes a year"], ["cat_size", "cost of one catastrophe"]],
+ [["losses", "one total loss per simulated year"], ["mean_loss", "their average"], ["var995", "the 99.5th percentile"], ["capital", "var995 minus mean_loss"]],
+ "rng = np.random.default_rng(seed)\ndied = ...\ncats = ...\nlosses = ...\nmean_loss = ...\nvar995 = ...\ncapital = ...\n",
+ "<p>It's the Risk task plus one line: <code>cats = rng.poisson(cat_rate, sims)</code>, drawn <i>after</i> the deaths. Add <code>cats * cat_size</code> to each year's death claims.</p>"
+ "<p><code>np.quantile(losses, 0.995)</code> gives the 1-in-200 year.</p>")
+
+# The game is six stages. Get `need` tasks of a stage working, then pass its boss task, to open the next.
+STAGES = [
+ {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "monthend",
+  "tasks": ["billing", "overdue", "biggest", "commission"],
+  "blurb": "Lists, loops and if. Every line costs a tick, so loops are slow, but they work."},
+ {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "renewals",
+  "tasks": ["underwriting", "claims", "indexation", "lapses"],
+  "blurb": "numpy opens: whole arrays at once, masks and np.where. Go back and speed up stage 1 too."},
+ {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "fullval",
+  "tasks": ["valuation", "rating", "quotes"],
+  "blurb": "Index one array with another, and stretch columns and rows into tables."},
+ {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "pandas"], "boss": "boardpack",
+  "tasks": ["reports", "agents", "experience", "cleanup"],
+  "blurb": "pandas opens: DataFrames, groupby, merge and cleaning messy text."},
+ {"id": "oop", "name": "Classes, charts and tests", "need": 3, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "launch",
+  "tasks": ["products", "office", "wallchart", "codereview"],
+  "blurb": "Your own classes, matplotlib charts for the office wall, and tests that catch a colleague's bugs."},
+ {"id": "sim", "name": "Simulation", "need": 2, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "orsa",
+  "tasks": ["risk", "catastrophe"],
+  "blurb": "Seeded random numbers and Monte Carlo. Beat the capital model to win the corner office."},
+]
+
+# Office crises: now and then one hits for a few days and changes some tasks' inbox.
+# A script that can't cope jams, so you patch it. A patched script still works on a normal day.
+EVENTS = [
+ {"id": "glitch", "name": "The bank's feed is glitching", "days": 3,
+  "blurb": "Some numbers in the lists arrive as None instead of a number.",
+  "fix": "Skip the missing ones, for example [p for p in premiums if p is not None]. The books ignore them too."},
+ {"id": "pandemic", "name": "A pandemic hits", "days": 3,
+  "blurb": "Mortality is 50% higher while it lasts, so these tasks get shock = 1.5 (it's 1.0 on a normal day).",
+  "fix": "Use np.minimum(qx * shock, 1) wherever your script uses qx."},
+ {"id": "duplicates", "name": "The system sent rows twice", "days": 3,
+  "blurb": "Some rows in today's tables appear twice.",
+  "fix": "Drop the copies first with .drop_duplicates()."},
+ {"id": "rush", "name": "Month-end rush", "days": 2,
+  "blurb": "Five times the usual rows land on most tasks, and they pay five times the fee.",
+  "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
+]
+for ev in EVENTS:
+    ev["desks"] = list(engine.EVENT_DESKS[ev["id"]])
+
+# Money buys bigger books (more income, and loops get slower) and "Show one way" peeks.
+# "needs": "stage:N" means stage N (counting from 1) must be open.
+SHOP = [
+ {"id": "book3000", "kind": "book", "name": "Grow the book to 3 000 policies", "price": 15000, "needs": "stage:3", "book": 3000,
+  "blurb": "Every task earns ten times more, and every loop takes ten times longer."},
+ {"id": "book30000", "kind": "book", "name": "Grow the book to 30 000 policies", "price": 250000, "needs": "stage:4", "book": 30000,
+  "blurb": "Ten times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
+]
+
+ECON = {"wage": 0.10, "day_ms": 2000, "ms_per_tick": 0.15, "max_day_ms": 25000,
+        "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
+        "bonus_days": 5, "silver_days": 2, "gold_days": 3, "event_chance": 0.15, "event_first_day": 6}
+
+# Every task gets the `shock` variable if a pandemic can reach it.
+for d in D:
+    if d["id"] in engine.SHOCKED:
+        d["inbox"].append(["shock", "mortality multiplier: 1.0 on a normal day, higher in a pandemic"])
+
+# Medals: gold for about as few ticks as the reference answer, silver for one pass over the data.
+for d in D:
+    r = json.loads(engine.run_day(d["id"], 1, 300, FAST[d["id"]], "numpy,pandas,matplotlib,pytest", False))
+    assert r["correct"], d["id"]
+    d["gold"] = max(r["ticks"] + 2, math.ceil(r["ticks"] * 1.5))
+    if d["id"] == "codereview":
+        d["gold"] = 60    # more tests shouldn't cost a medal
+    d["rows_kind"] = "fifth" if d["id"] in engine.ROWS_FIFTH else "cap" if d["id"] in engine.ROWS_CAP else "all"
+
+here = os.path.dirname(os.path.abspath(__file__))
+order = [t for st in STAGES for t in st["tasks"] + [st["boss"]]]
+assert sorted(order) == sorted(d["id"] for d in D), "every task in exactly one stage"
+D.sort(key=lambda d: order.index(d["id"]))
+for d in D:
+    d["stage"] = next(i for i, st in enumerate(STAGES) if d["id"] in st["tasks"] + [st["boss"]])
+    if any(st["boss"] == d["id"] for st in STAGES):
+        d["boss"] = True
+json.dump({"desks": D, "stages": STAGES, "shop": SHOP, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+print("desks.json:", len(D), "desks,", len(SHOP), "shop items")

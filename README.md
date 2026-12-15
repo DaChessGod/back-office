@@ -1,12 +1,29 @@
-# Back Office
+# Back Office (v4: bosses, medals, crises, a classes/charts/tests stage, a tour)
 
-A browser game for getting comfortable with numpy and pandas. You run an insurer's back office:
-each desk gets a fresh random inbox every day, your Python script has to handle it, correct work
-earns fees, wrong work earns fines, and every tick your clerks spend costs wages.
+A browser game for practising numpy and pandas. Each desk gets a fresh random inbox every day;
+a correct script earns its fee, a wrong one is fined and the desk jams. Every tick costs clerk wages.
+27 tasks sit in six stages (STAGES in make_desks.py): plain Python, numpy, lookups, pandas,
+classes/charts/tests, simulation. Getting `need` tasks of a stage working opens its boss (a task that
+mixes the stage's skills); beating the boss opens the next stage. The first pass pays a 5-day bonus.
 
-Python runs in the browser via [Pyodide](https://pyodide.org), so there's nothing to install.
-The policyholders, premiums and mortality table are made up.
+- Medals: bronze for working, silver and gold for lean scripts (gold threshold from the FAST tick count).
+  Upgrading a medal pays a small bonus.
+- Crises (EVENTS in make_desks.py, EVENT_DESKS in engine.py): data glitch (None values), pandemic
+  (shock = 1.5 on mortality desks), duplicate rows, rush (5x rows). They start at random from day 6
+  and last 2 to 3 days; scripts that don't handle them fail on the floor.
+- Stage 5: Product dataclass, Office class with step(), matplotlib chart (shown on the office wall),
+  pytest desk where the player's tests must catch four mutant versions of instalment().
+- Tour: 7 steps, shown on the first visit, after New game and after an old save is upgraded; Tour button replays it.
+- Saves: localStorage "backoffice.v2", now v4. v2 and v3 saves migrate; stages already open stay open.
 
-Play it at https://dachessgod.github.io/back-office/
+Files:
+- engine.py: the Python engine (runs in Pyodide and locally): daily inboxes, events, tick counting, checks, scratchpad, charts.
+- make_desks.py: the desks, stages, events and economy. Run it to write desks.json.
+- lessons.py: the lesson steps for each desk. tests/test_lessons.py runs every example, answer and check.
+- app.html: the page template. build.py inlines engine.py + desks.json into index.html.
+- tests/solutions.py: loop, fast, wrong, plain and crisis-proof scripts for every task. tests/test_desks.py checks them all.
+- v1/, v2.1/, v3/: earlier versions, kept for reference.
+- Browser test (jsdom): /home/user/jt/run5.mjs, not kept in this folder.
 
-Everything runs in your browser. Python loads the first time you open the page, which can take a few seconds.
+Rebuild: python make_desks.py && python build.py && python tests/test_desks.py && python tests/test_lessons.py
+Live at https://dachessgod.github.io/back-office/ (repo DaChessGod/back-office, index.html copied in).

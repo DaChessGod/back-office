@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back Office</title>
+<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through six stages (plain Python, numpy arrays and masks, lookups and broadcasting, pandas tables, classes with charts and tests, and simulation), each with a few tasks to pick from and a boss task that mixes everything. Office crises break scripts until you patch them, and lean scripts earn bronze, silver and gold medals. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e1);--soft:light-dark(#5d5850,#a9a297);
+--panel:light-dark(#ffffff,#221f1c);--line:light-dark(#cfcac2,#3a3530);--brick:light-dark(#c8371e,#e5553a);
+--brick-ink:#fff;--tile:light-dark(#d9d4cc,#34302b);--good:light-dark(#2f6b3a,#7ccf8a);--code:light-dark(#f4f2ee,#1b1916);
+--band:light-dark(#141210,#0e0d0b);--band-ink:#ece8e1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.88em}
+code{background:var(--code);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);border-radius:8px;padding:12px 14px;margin:8px 0;font-size:14px;line-height:1.5}
+pre code{background:none;padding:0}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);min-height:40px;padding:0 14px;font-weight:600}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--brick);border-color:var(--brick);color:var(--brick-ink)}
+button.slim{min-height:34px;padding:0 12px;font-size:14px;border-width:1px}
+button.link{border:0;background:none;padding:0;min-height:0;color:var(--brick);text-decoration:underline;font-weight:600}
+
+/* header: one compact band */
+header{background:var(--band);color:var(--band-ink)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;padding:10px 18px;max-width:1500px;margin:0 auto}
+.brand{display:flex;flex-direction:column;gap:2px}
+.brand b{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.status{font-size:13px;color:#cfc8bb;display:flex;align-items:center;gap:7px}
+.dot{width:9px;height:9px;border-radius:50%;background:#e0a33a;flex:none}
+.dot.on{background:#6fcf7f}.dot.bad{background:var(--brick)}
+.stats{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;flex:1}
+.stats div{display:flex;flex-direction:column}
+.stats .lab{font-size:12px;color:#b9b2a6}
+.stats .val{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.stats .money{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.stats .gain{color:#9fdcaa}.stats .gain.neg{color:#ff9b86}
+.acts{display:flex;gap:8px}
+#shift{min-width:150px}
+#newgame,#tourb{background:transparent;color:var(--band-ink);border-color:#8a8378}
+.crisis{background:light-dark(#f6ddd6,#4a2420);color:var(--ink);border-bottom:1px solid var(--brick)}
+.crisis div{max-width:1500px;margin:0 auto;padding:8px 18px;font-size:14.5px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.crisis b{color:var(--brick)}
+.evnote{border-left:4px solid var(--brick);background:light-dark(#f6ddd6,#4a2420);border-radius:0 8px 8px 0;padding:8px 12px;margin:0 0 10px;font-size:14.5px}
+.evnote p{margin:0 0 4px}.evnote p:last-child{margin:0}
+.medal{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10.5px;font-weight:800;color:#2a2116;flex:none}
+.medal.m1{background:#c98a55}.medal.m2{background:#c4c7cc}.medal.m3{background:#e6bf3c}
+.task .medal{margin-left:auto}.task small+.medal{margin-left:6px}
+.task.boss{font-weight:700}.task.boss::before{content:"";width:0}
+.task.boss i{border-radius:2px;transform:rotate(45deg);width:8px;height:8px}
+.task.lockd{color:var(--soft);cursor:default;font-weight:500}.task.lockd:hover{background:none}
+.medals{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px;margin:8px 0 0}
+.medals span{display:flex;align-items:center;gap:6px}
+.medals .off{opacity:.45}
+.wall{margin:0 0 10px;background:light-dark(#efe9df,#2b2723);border:6px solid light-dark(#8b6a45,#5a4632);border-radius:4px;padding:6px;text-align:center}
+.wall img{max-width:100%;max-height:220px;background:#fff;display:block;margin:0 auto}
+.wall figcaption{font-size:12.5px;color:var(--soft);margin-top:4px}
+.res-chart{max-width:100%;border-radius:8px;background:#fff;margin:6px 0}
+.log img{display:block;max-width:100%;background:#fff;border-radius:6px;margin:4px 0}
+.tourback{position:fixed;inset:0;background:rgba(10,8,6,.55);z-index:900}
+.tourlit{position:relative;z-index:950!important;box-shadow:0 0 0 4px var(--brick),0 0 0 9999px rgba(10,8,6,.0);border-radius:12px}
+.tourcard{position:fixed;z-index:1000;background:var(--panel);color:var(--ink);border-radius:14px;padding:16px 18px;width:min(380px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.35);border:1.5px solid var(--ink)}
+.tourcard h3{margin:0 0 6px;font-size:19px}.tourcard p{margin:0 0 8px;font-size:15px}
+.tourcard .row{justify-content:flex-end;margin-top:10px}
+.tourcard .step{font-size:12.5px;color:var(--soft);margin-right:auto}
+
+/* three columns on wide screens: task list | lesson and task | editor and result */
+.app{display:grid;gap:14px;padding:14px 18px 30px;max-width:1500px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.app{grid-template-columns:220px minmax(0,1fr)}.right{grid-column:2}}
+@media(min-width:1260px){
+ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ .app{flex:1;min-height:0;width:100%;grid-template-columns:230px minmax(0,1fr) minmax(0,1.08fr);padding-bottom:14px}
+ .right{grid-column:auto}
+ .side,.pane{overflow:auto;min-height:0}
+ .pane{display:flex;flex-direction:column}
+ .right .ed{flex:none}
+ .CodeMirror{height:min(42vh,420px)}
+ footer{display:none}
+}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+
+/* task list */
+.side{display:grid;gap:10px;align-content:start}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px}
+.stage.locked{background:transparent;border-style:dashed;padding:8px 10px}
+.sh{display:flex;align-items:baseline;gap:8px;font-weight:700;font-size:14.5px;line-height:1.25}
+.sh .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--panel);font-size:12px;align-self:center}
+.stage.done .sh .n{background:var(--good)}
+.stage.locked .sh .n{background:var(--tile);color:var(--soft)}
+.sh .nm{flex:1}
+.sh .pg{font-size:12.5px;color:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}
+.stage.locked .sh{color:var(--soft);font-weight:600}
+.need{font-size:12.5px;color:var(--soft);margin:3px 0 0 30px;line-height:1.35}
+.meter{height:5px;border-radius:3px;background:var(--tile);margin:7px 0 6px}
+.meter i{display:block;height:100%;border-radius:3px;background:var(--good);transition:width .4s}
+.tasks{display:grid;gap:2px}
+.task{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:none;min-height:36px;padding:0 8px;font-weight:500;font-size:14.5px}
+.task:hover{background:var(--code)}
+.task.cur{background:var(--code);font-weight:700;box-shadow:inset 3px 0 0 var(--brick)}
+.task i{width:9px;height:9px;border-radius:50%;background:var(--tile);flex:none;border:1.5px solid var(--soft)}
+.task i.on{background:var(--good);border-color:var(--good)}.task i.jam{background:var(--brick);border-color:var(--brick)}
+.task small{margin-left:auto;font-size:11.5px;color:var(--brick);font-weight:700}
+@media(max-width:899px){
+ .side{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+ .stage.locked{display:none}.stage.locked.next{display:block}
+}
+
+/* panes and tabs */
+.kicker{font-size:13.5px;color:var(--soft);margin:0}
+h2{font-size:clamp(24px,2.6vw,30px);line-height:1.1;margin:2px 0 0;font-weight:800;letter-spacing:-.01em}
+h3{font-size:19px;margin:0 0 8px;font-weight:800}
+.thead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pill{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--code);color:var(--soft)}
+.pill.on{background:light-dark(#dcefdc,#1f3a23);color:var(--good)}.pill.jam{background:light-dark(#f6ddd6,#4a2420);color:var(--brick)}
+.seg{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin:12px 0 14px;overflow-x:auto;scrollbar-width:none;flex:none}
+.seg button{border:0;border-radius:0;background:none;min-height:38px;padding:0 12px;font-weight:600;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1.5px;white-space:nowrap}
+.seg button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--brick)}
+.seg button .bd{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--brick);color:#fff;font-size:11px;padding:0 5px;margin-left:5px;vertical-align:1px}
+.seg button .bd:empty{display:none}
+.brief p{margin:0 0 10px}.brief ul{margin:0 0 10px;padding-left:20px}.brief li{margin:3px 0}
+.io{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0 4px}
+@media(min-width:620px){.io{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.io>div{border-left:4px solid var(--brick);padding:4px 0 4px 12px;font-size:14.5px}
+.io>div.out{border-color:var(--ink)}
+.io b{display:block;font-size:13px;color:var(--soft);font-weight:600;margin-bottom:2px}
+.io p{margin:2px 0}
+.deskstate{font-size:14px;margin:12px 0 0;padding:8px 12px;border-radius:8px;background:var(--code)}
+.deskstate.jam{background:light-dark(#f6ddd6,#4a2420)}
+.note{margin-top:12px;background:var(--code);border-radius:10px;padding:12px 14px;font-size:15px}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+
+/* editor */
+.ed{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code)}
+.CodeMirror{height:320px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14.5px;background:var(--code);color:var(--ink)}
+.CodeMirror-gutters{background:var(--code);border-right:1px solid var(--line)}
+.CodeMirror-linenumber{color:var(--soft)}
+.CodeMirror-cursor{border-left:2px solid var(--brick)}
+.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:light-dark(#f0d9d2,#4a2a22)!important}
+.cm-s-default .cm-keyword{color:var(--brick);font-weight:600}.cm-s-default .cm-comment{color:var(--soft);font-style:italic}
+.cm-s-default .cm-string{color:light-dark(#2f6b3a,#8fd49a)}.cm-s-default .cm-number{color:light-dark(#0b4f8a,#8ab8e8)}
+.cm-s-default .cm-variable,.cm-s-default .cm-property{color:var(--ink)}.cm-s-default .cm-builtin{color:light-dark(#7a3c99,#cf9be6)}
+.cm-s-default .cm-def{color:light-dark(#0b4f8a,#8ab8e8)}
+.CodeMirror-gutter.costs{width:46px}.cost{font-size:11px;color:var(--brick);font-weight:600;padding-left:4px;white-space:nowrap}
+.errline{background:light-dark(#f6ddd6,#4a2420)}
+textarea.code{display:block;width:100%;border:0;background:var(--code);color:var(--ink);font:14.5px/1.5 "JetBrains Mono",monospace;padding:10px;resize:vertical}
+#fallback{height:320px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.row .grow{flex:1}
+.small{font-size:14px;color:var(--soft)}
+
+/* scratchpad and lesson logs */
+.log{background:var(--code);border-radius:10px;padding:8px 12px;max-height:280px;overflow:auto;font:13.5px/1.45 "JetBrains Mono",monospace;white-space:pre;margin-top:8px}
+#log:empty::before{content:"Output shows up here.";color:var(--soft);font-family:"Schibsted Grotesk",system-ui,sans-serif}
+#llog:empty{display:none}
+.log .in{color:var(--soft)}.log .err{color:var(--brick)}
+.log .entry{padding:4px 0;border-top:1px dashed var(--line)}.log .entry:first-child{border-top:0}
+.box{margin-top:8px;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+#scr{height:70px}
+.chipsrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipsrow button{min-height:32px;padding:0 10px;font:13px "JetBrains Mono",monospace;border-width:1px;border-radius:999px}
+
+/* lesson */
+.lprog{display:flex;gap:4px;margin:0 0 10px}
+.lprog i{flex:1;height:4px;border-radius:2px;background:var(--tile)}
+.lprog i.d{background:var(--good)}.lprog i.c{background:var(--brick)}
+.turn{margin-top:14px;border-left:4px solid var(--brick);padding:2px 0 2px 12px}
+.turn>b{display:block;font-size:15px}
+.turn p{margin:4px 0}
+#lin{height:78px}
+#lmark{font-weight:700;font-size:15px}#lmark.y{color:var(--good)}#lmark.n{color:var(--brick)}
+
+/* floor and result */
+.floor{position:relative}
+canvas{display:block;width:100%;height:auto;border-radius:10px}
+.dayline{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--soft);margin-top:6px}
+.ledger{list-style:none;margin:10px 0 0;padding:0;font-size:14px;max-height:170px;overflow:auto}
+.ledger li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ledger li:first-child{border-top:0}
+.ledger .neg{color:var(--brick)}.ledger .pos{color:var(--good)}
+.verdict{font-size:22px;font-weight:800;line-height:1.15;margin:0 0 6px}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--brick)}
+#rbody p{margin:0 0 8px}
+.checks{list-style:none;padding:0;margin:8px 0}
+.checks li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.checks li:first-child{border-top:0}
+.mark{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;background:var(--brick);margin-top:1px}
+.mark.y{background:var(--good)}
+.money-t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;font-size:15px;margin:10px 0;font-variant-numeric:tabular-nums}
+.money-t span:nth-child(even){text-align:right}
+.money-t .tot{font-weight:800;border-top:1.5px solid var(--ink);padding-top:4px}
+.costs{margin:10px 0}
+.costs div{display:grid;grid-template-columns:4.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.costs em{font-style:normal;height:10px;border-radius:5px;background:var(--brick);display:block;min-width:3px}
+.costs span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.out{max-height:200px}
+.news{border-radius:10px;padding:12px 14px;margin:10px 0;background:light-dark(#dcefdc,#1f3a23)}
+.news p{margin:0 0 6px}.news p:last-child{margin:0}
+.win{background:var(--brick);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.win h3{font-size:21px;margin-bottom:4px}
+
+/* shop */
+.shop{list-style:none;margin:0;padding:0}
+.shop li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.shop li:first-child{border-top:0}
+.shop .nm{font-weight:700}.shop .bl{font-size:14px;color:var(--soft);grid-column:1}
+.shop .pr{font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft)}
+.shop li.owned .nm::after{content:" \2713";color:var(--good)}
+.shop li.owned{opacity:.6}
+.shop li.later{opacity:.5}
+.shop .side2{grid-row:1/3;grid-column:2;text-align:right}
+footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <div class="brand"><b>Back Office</b><span class="status"><span class="dot" id="dot"></span><span id="status">Opening the office: loading Python</span></span></div>
+  <div class="stats">
+   <div><span class="lab">Bank</span><span class="money" id="money">R0</span></div>
+   <div><span class="lab">Stage</span><span class="val" id="hstage">1 of 6</span></div>
+   <div><span class="lab">Day</span><span class="val" id="hday">0</span></div>
+   <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
+   <div><span class="lab">Last day</span><span class="val" id="hlast">none yet</span></div>
+  </div>
+  <div class="acts"><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim">New game</button><button class="go" id="shift">Start the shift</button></div>
+ </div>
+</header>
+<div class="crisis" id="crisis" role="status" hidden><div><b id="cname"></b><span id="cblurb"></span></div></div>
+
+<main class="app">
+ <nav class="side" id="side" aria-label="Stages and tasks"></nav>
+
+ <section class="pane left" aria-labelledby="dname">
+  <div class="thead"><div><p class="kicker" id="dteach"></p><h2 id="dname">Billing</h2></div><span class="pill" id="dpill"></span></div>
+  <div class="seg" role="tablist" aria-label="About this task">
+   <button role="tab" id="t-lesson" aria-controls="p-lesson" data-tab="lesson">Lesson<span class="bd" id="lbadge"></span></button>
+   <button role="tab" id="t-task" aria-controls="p-task" data-tab="task">The task</button>
+   <button role="tab" id="t-scratch" aria-controls="p-scratch" data-tab="scratch">Scratchpad</button>
+   <button role="tab" id="t-shop" aria-controls="p-shop" data-tab="shop">Shop</button>
+  </div>
+
+  <div role="tabpanel" id="p-lesson" aria-labelledby="t-lesson">
+   <div class="lprog" id="lprog" aria-hidden="true"></div>
+   <p class="kicker" id="lkick"></p>
+   <h3 id="lhead"></h3>
+   <div class="brief" id="lbody"></div>
+   <pre><code id="lex"></code></pre>
+   <div class="row"><button id="lrun" class="slim">Run the example</button><span class="small">Runs on a sample inbox. Free.</span></div>
+   <div class="log" id="llog" aria-live="polite"></div>
+   <div class="turn" id="lturn">
+    <b>Your turn</b><div id="ltask"></div>
+    <div class="box"><textarea class="code" id="lin" spellcheck="false" aria-label="Your answer"></textarea></div>
+    <div class="row"><button class="go slim" id="lcheck">Check</button><button class="slim" id="lshow">Show me</button><span id="lmark" aria-live="polite"></span></div>
+   </div>
+   <div class="row"><button id="lback" class="slim">Back</button><button id="lnext" class="slim">Next</button><span class="grow"></span><span class="small" id="lcount"></span></div>
+  </div>
+
+  <div role="tabpanel" id="p-task" aria-labelledby="t-task" hidden>
+   <div class="brief" id="brief"></div>
+   <div class="io"><div><b>Today's inbox</b><div id="inbox"></div></div><div class="out"><b>Your script must set</b><div id="produce"></div></div></div>
+   <div class="deskstate" id="dstate"></div>
+   <div class="note" id="hint" hidden></div>
+   <div class="note" id="sol" hidden></div>
+  </div>
+
+  <div role="tabpanel" id="p-scratch" aria-labelledby="t-scratch" hidden>
+   <p class="small" style="margin:0">Free, and costs no ticks. It runs on this task's inbox for today and remembers your variables. Shift + Enter runs.</p>
+   <div class="chipsrow" id="tries"></div>
+   <div class="log" id="log" aria-live="polite"></div>
+   <div class="box"><textarea class="code" id="scr" spellcheck="false" aria-label="Scratchpad code"></textarea></div>
+   <div class="row"><button id="scrrun" class="slim">Run</button><button id="scrclear" class="slim">Start fresh</button></div>
+  </div>
+
+  <div role="tabpanel" id="p-shop" aria-labelledby="t-shop" hidden>
+   <p class="small" style="margin:0 0 6px" id="wagenote"></p>
+   <ul class="shop" id="shop"></ul>
+  </div>
+ </section>
+
+ <section class="pane right" aria-label="Your script">
+  <div class="ed" id="ed"></div>
+  <div class="row">
+   <button class="go" id="test">Test on today's inbox</button>
+   <button id="hintb" class="slim">Hint</button>
+   <button id="peek" class="slim">Show one way</button>
+   <button id="reset" class="slim">Reset code</button>
+   <span class="grow"></span>
+   <span class="small">Ctrl or Cmd + Enter tests</span>
+  </div>
+  <div class="seg" role="tablist" aria-label="Results">
+   <button role="tab" id="t-result" aria-controls="p-result" data-rtab="result" aria-selected="true">Result<span class="bd" id="rbadge"></span></button>
+   <button role="tab" id="t-floor" aria-controls="p-floor" data-rtab="floor">The floor</button>
+  </div>
+  <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
+   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital model. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for gold medals on any task that still loops.</p></div>
+   <p class="verdict" id="verdict">Ready when you are</p>
+   <div id="rbody" class="small">Press Test to try this task's script on today's inbox.</div>
+  </div>
+  <div role="tabpanel" id="p-floor" aria-labelledby="t-floor" hidden>
+   <figure class="wall" id="wall" hidden><img id="wallimg" alt="The latest chart from your Wall chart or Product launch task"><figcaption id="wallcap">On the office wall</figcaption></figure>
+   <div class="floor"><canvas id="floor" aria-label="The office floor, one strip per working task"></canvas></div>
+   <div class="dayline"><span id="dayinfo">Get a task working, then start the shift.</span><span id="daylen"></span></div>
+   <ul class="ledger" id="ledger" aria-live="polite"></ul>
+  </div>
+ </section>
+</main>
+<div id="tourroot"></div>
+<footer>The policyholders, premiums and mortality table are made up for the game. Your progress and code stay in this browser.</footer>
+
+<script type="application/json" id="game">{{GAME}}</script>
+<script type="text/x-python" id="engine">{{ENGINE}}</script>
+<script>
+{
+const G = JSON.parse(document.getElementById("game").textContent);
+const DESKS = Object.fromEntries(G.desks.map(d => [d.id, d]));
+const ORDER = G.desks.map(d => d.id);
+const STAGES = G.stages, SHOP = G.shop, E = G.econ, LESSONS = G.lessons || {}, INTROS = G.intros || {};
+const INTRO_OF = Object.fromEntries(Object.entries(INTROS).map(([sid, x]) => [x.desk, x.steps]));
+const INTRO_DESK = Object.fromEntries(Object.entries(INTROS).map(([sid, x]) => [sid, x.desk]));
+const $ = id => document.getElementById(id);
+const KEY = "backoffice.v2";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const num = n => Math.round(n).toLocaleString("en-ZA").replace(/[ ,  ]/g, " ");
+const rand = n => (n < 0 ? "-R" : "R") + num(Math.abs(n));
+const rand2 = n => (n < 0 ? "-R" : "R") + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ticked = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const ticksTxt = n => num(n) + (Math.round(n) === 1 ? " tick" : " ticks");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ------------------------------------------------------------ saved state */
+const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, ldone: {}, lpass: {}, tab: "lesson",
+  medal: {}, event: null, lastEvent: 0, toured: false, chart: null, chartFrom: "", grand: {}});
+let save = fresh(), migrated = false, migrated3 = false;
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (s && s.v === 2) {
+    // The game used to sell desks and tools in a shop. Now stages open them, so keep the work and drop the old purchases.
+    s.v = 3; s.lstep = {}; s.ldone = {}; s.won = false; delete s.lopen;
+    s.owned = Object.fromEntries(Object.entries(s.owned || {}).filter(([k]) => k.startsWith("book")));
+    migrated = true;
+  }
+  if (s && s.v === 3) {
+    // Stages used to open on task count alone. Now each ends with a boss, so stages that were already open stay open.
+    const OLD = [["python", 3, ["billing", "overdue", "biggest", "commission"]], ["numpy", 3, ["underwriting", "claims", "indexation", "lapses"]],
+                 ["lookups", 2, ["valuation", "rating", "quotes"]], ["pandas", 3, ["reports", "agents", "experience", "cleanup"]]];
+    s.grand = {};
+    for (const [id, need, tasks] of OLD) { if (tasks.filter(t => s.staffed && s.staffed[t]).length >= need) s.grand[id] = true; else break; }
+    s.v = 4; s.won = false; s.toured = false; migrated3 = true;
+  }
+  if (s && s.v === 4) save = Object.assign(fresh(), s);
+} catch (e) {}
+let newGame = false;
+const persist = () => { if (newGame) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+
+/* ------------------------------------------------------------ stages */
+// Get enough of a stage's tasks working and its boss opens; beat the boss and the next stage opens.
+const TOOLS = ["numpy", "pandas", "matplotlib", "pytest"];
+const passedIn = k => STAGES[k].tasks.filter(t => save.staffed[t]).length;
+const bossOpen = k => passedIn(k) >= STAGES[k].need || !!save.staffed[STAGES[k].boss] || !!save.grand[STAGES[k].id];
+const stageDone = k => !!save.grand[STAGES[k].id] || (passedIn(k) >= STAGES[k].need && !!save.staffed[STAGES[k].boss]);
+function stageOpen(k) { if (k <= 0) return k === 0; if (k >= STAGES.length) return false; return stageOpen(k - 1) && stageDone(k - 1); }
+const openCount = () => STAGES.filter((_, k) => stageOpen(k)).length;
+const toolSet = () => new Set(STAGES.flatMap((s, k) => stageOpen(k) ? s.tools : []));
+const owns = id => DESKS[id] ? stageOpen(DESKS[id].stage) && (!DESKS[id].boss || bossOpen(DESKS[id].stage)) : TOOLS.includes(id) ? toolSet().has(id) : !!save.owned[id];
+const tools = () => TOOLS.filter(t => toolSet().has(t)).join(",");
+const allDone = () => stageDone(STAGES.length - 1) && stageOpen(STAGES.length - 1);
+if (!owns(save.cur)) save.cur = "billing";
+if (allDone()) save.won = true;
+
+const staffedList = () => ORDER.filter(d => owns(d) && save.staffed[d] && save.live[d] != null && !save.jam[d]);
+const EVMAP = Object.fromEntries((G.events || []).map(e => [e.id, e]));
+function rowsFor(d, n, ev) {
+  const k = DESKS[d].rows_kind;
+  let m = k === "fifth" ? Math.max(60, Math.floor(n / 5)) : k === "cap" ? Math.min(n, 2000) : n;
+  if (ev === "rush" && EVMAP.rush.desks.includes(d)) m *= 5;
+  return m;
+}
+/* office crises: one at a time, for a few shift days */
+const eventOn = day => save.event && day >= save.event.start && day <= save.event.until ? save.event.id : "";
+const evFor = (d, day) => { const e = eventOn(day); return e && EVMAP[e] && EVMAP[e].desks.includes(d) ? e : ""; };
+function maybeEvent(day) {
+  if (save.event && day > save.event.until) save.event = null;
+  if (save.event || day < E.event_first_day || day - (save.lastEvent || 0) < 6 || Math.random() >= E.event_chance) return null;
+  const on = staffedList(), pool = (G.events || []).filter(e => e.desks.some(d => on.includes(d)));
+  if (!pool.length) return null;
+  const e = pool[Math.floor(Math.random() * pool.length)];
+  save.event = {id: e.id, start: day, until: day + e.days - 1}; save.lastEvent = day;
+  return e;
+}
+/* medals: bronze for passing, silver for one pass over the data, gold for about as few ticks as a whole-array answer */
+const MEDAL = ["", "Bronze", "Silver", "Gold"];
+const medalOf = (d, res) => res.ticks <= d.gold ? 3 : res.ticks <= res.rows + d.gold ? 2 : 1;
+const medalHtml = m => m ? `<span class="medal m${m}" role="img" aria-label="${MEDAL[m]} medal" title="${MEDAL[m]} medal">${MEDAL[m][0]}</span>` : "";
+const fee = (d, rows) => DESKS[d].rate * rows;
+const dayFee = d => fee(d, rowsFor(d, save.book));
+const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
+const unlocked = it => { const k = stageNeed(it); return k == null || stageOpen(k); };
+const needsText = it => { const k = stageNeed(it); return k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens`; };
+const peekPrice = d => Math.max(E.peek_min, Math.round(E.peek_days * dayFee(d) / 100) * 100);
+const BONUS_DAYS = E.bonus_days || 5;
+
+/* ------------------------------------------------------------ editor state */
+let cm = null, ta = null, py = null, busy = false, shiftOn = false;
+let stage = "loading Python", loadError = null, pendingTest = false;
+const getCode = () => cm ? cm.getValue() : ta ? ta.value : (save.code[save.cur] ?? D().starter);
+const setCode = v => { if (cm) { cm.setValue(v); cm.clearGutter("costs"); } else if (ta) ta.value = v; };
+const D = () => DESKS[save.cur];
+
+/* ------------------------------------------------------------ tabs */
+function showLeft(tab) {
+  if (tab === "lesson" && !lsteps(save.cur).length) tab = "task";
+  save.tab = tab; persist();
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    const on = b.dataset.tab === tab;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    $("p-" + b.dataset.tab).hidden = !on;
+  }
+  if (tab === "shop") renderShop();
+}
+let rtab = "result";
+function showRight(tab) {
+  rtab = tab;
+  for (const b of document.querySelectorAll("[data-rtab]")) {
+    const on = b.dataset.rtab === tab;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    $("p-" + b.dataset.rtab).hidden = !on;
+  }
+  if (tab === "result") $("rbadge").textContent = "";
+  if (tab === "floor" && !busy && !shiftOn) floor.layout();
+}
+
+function say(verdict, html, bad) {
+  $("verdict").className = "verdict" + (bad ? " no" : "");
+  $("verdict").textContent = verdict;
+  $("rbody").className = "small";
+  $("rbody").innerHTML = html;
+  if (rtab !== "result") $("rbadge").textContent = "1";
+}
+const fixme = m => `<pre class="out">${esc(String(m).slice(0, 800))}</pre><p>Copy this to Claude and it can fix it.</p>`;
+addEventListener("error", e => { if (!py || loadError) say("The page hit an error", fixme((e.message || "unknown error") + (e.lineno ? " (line " + e.lineno + ")" : "")), true); });
+addEventListener("unhandledrejection", e => { const m = e.reason && (e.reason.message || e.reason); if (!py) say("The page hit an error", fixme(m), true); });
+
+function setStatus(text, state) { $("status").textContent = text; $("dot").className = "dot" + (state ? " " + state : ""); }
+
+/* ------------------------------------------------------------ rendering */
+function renderHud(last) {
+  $("money").textContent = rand(save.money);
+  $("hday").textContent = num(save.day);
+  $("hbook").textContent = num(save.book) + " policies";
+  $("hstage").textContent = save.won ? "All done" : `${openCount()} of ${STAGES.length}`;
+  if (last != null) { $("hlast").textContent = (last >= 0 ? "+" : "") + rand(last); $("hlast").className = "val gain" + (last < 0 ? " neg" : ""); }
+}
+
+const taskState = id => save.jam[id] ? "jam" : (save.staffed[id] && save.live[id] != null) ? "on" : "";
+function renderSide() {
+  let html = "", nextShown = false;
+  STAGES.forEach((s, k) => {
+    const open = stageOpen(k), done = stageDone(k) && open, got = Math.min(passedIn(k), s.need);
+    if (!open) {
+      const isNext = !nextShown; nextShown = true;
+      html += `<div class="stage locked ${isNext ? "next" : ""}"><div class="sh"><span class="n">${k + 1}</span><span class="nm">${esc(s.name)}</span></div>` +
+        (isNext ? `<p class="need">Opens when you beat the stage ${k} boss.</p>` : "") + `</div>`;
+      return;
+    }
+    const bossDone = !!save.staffed[s.boss] || !!save.grand[s.id];
+    html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg">${got}/${s.need}${bossDone ? " + boss" : ""}</span></div>`;
+    html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (s.need + 1) * 100}%"></i></div><div class="tasks">`;
+    for (const id of s.tasks) {
+      const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
+      const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>` : "";
+      html += `<button class="task ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${medalHtml(save.medal[id])}</button>`;
+    }
+    const b = s.boss, bo = bossOpen(k), bst = taskState(b);
+    html += bo
+      ? `<button class="task boss ${b === save.cur ? "cur" : ""}" data-d="${b}" aria-current="${b === save.cur}"><i class="${bst}" aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (${bst === "on" ? "beaten" : bst === "jam" ? "jammed" : "open"})</span>${!save.staffed[b] ? `<small>open</small>` : ""}${medalHtml(save.medal[b])}</button>`
+      : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="Opens when ${s.need} tasks above work"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.need} tasks work)</span></button>`;
+    html += `</div></div>`;
+  });
+  $("side").innerHTML = html;
+}
+
+function renderDeskState() {
+  const d = D(), el = $("dstate"), st = taskState(d.id);
+  const rows = rowsFor(d.id, save.book);
+  const base = `This task gets <b>${num(rows)}</b> rows a day and earns <b>${rand(fee(d.id, rows))}</b> a day while it works, minus wages of ${rand2(E.wage)} a tick.`;
+  $("dpill").className = "pill " + st;
+  $("dpill").textContent = st === "jam" ? "Jammed" : st === "on" ? "Working" : "Not working yet";
+  if (st === "jam") { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
+  else if (st === "on") { el.className = "deskstate"; el.innerHTML = `<b>Working.</b> The shift runs the last version that passed${save.best[d.id] != null ? `, best so far ${ticksTxt(save.best[d.id])} a day` : ""}. ${base}`; }
+  else { el.className = "deskstate"; el.innerHTML = `<b>Not working yet.</b> Pass a test to put it on the floor. The first pass also pays a bonus of ${BONUS_DAYS} days' fees. ${base}`; }
+  const md = save.medal[d.id] || 0;
+  el.innerHTML += `<div class="medals" aria-label="Medals for this task"><span class="${md >= 1 ? "" : "off"}">${medalHtml(1)} pass</span>` +
+    `<span class="${md >= 2 ? "" : "off"}">${medalHtml(2)} ${num(rows + d.gold)} ticks or fewer (+${E.silver_days} days' fees)</span>` +
+    `<span class="${md >= 3 ? "" : "off"}">${medalHtml(3)} ${num(d.gold)} ticks or fewer (+${E.gold_days} more)</span></div>`;
+}
+
+function renderBrief() {
+  const d = D(), ev = evFor(d.id, save.day + 1), e = EVMAP[ev];
+  $("brief").innerHTML = (e ? `<div class="evnote"><p><b>Crisis: ${esc(e.name)}.</b> ${esc(e.blurb)}</p><p><b>To patch:</b> ${esc(e.fix)}</p></div>` : "") +
+    `<p class="small" style="margin:0 0 8px">${esc(d.teaches)}</p>` + d.brief;
+}
+function renderCrisis() {
+  const day = save.day + 1, id = eventOn(day), e = EVMAP[id];
+  $("crisis").hidden = !e;
+  if (!e) return;
+  const hit = e.desks.filter(owns).map(x => DESKS[x].name);
+  $("cname").textContent = `Crisis: ${e.name}`;
+  $("cblurb").textContent = `${e.blurb} Lasts until day ${num(save.event.until)}. ${hit.length ? "Hits " + hit.join(", ") + "." : ""} ${e.fix}`;
+}
+function renderWall() {
+  $("wall").hidden = !save.chart;
+  if (!save.chart) return;
+  $("wallimg").src = save.chart;
+  $("wallcap").textContent = `On the office wall: ${save.chartFrom || "your chart"}`;
+}
+
+function renderDesk() {
+  const d = D(), s = STAGES[d.stage];
+  $("dteach").textContent = `Stage ${d.stage + 1}: ${s.name}`;
+  $("dname").textContent = d.name;
+  renderBrief();
+  $("inbox").innerHTML = d.inbox.map(([v, t]) => `<p><code>${esc(v)}</code> ${esc(t)}</p>`).join("");
+  $("produce").innerHTML = d.produce.map(([v, t]) => `<p><code>${esc(v)}</code> ${esc(t)}</p>`).join("");
+  $("hint").hidden = true; $("hint").innerHTML = d.hint;
+  $("sol").hidden = true;
+  setCode(save.code[d.id] ?? d.starter);
+  renderPeek(); renderDeskState(); renderSide(); renderTries(); renderLesson(true);
+  $("scr").placeholder = "Try: " + TRIES[d.id][0];
+  $("log").innerHTML = "";
+  if (cm) for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline");
+}
+
+const solutionFor = d => (!owns("numpy") && d.plain) ? d.plain : d.solution;
+function renderPeek() {
+  const d = D(), p = save.peeked[d.id];
+  $("peek").textContent = p ? "Show one way" : `Show one way (${rand(peekPrice(d.id))})`;
+  $("peek").disabled = !p && save.money < peekPrice(d.id);
+  $("peek").title = p ? "" : save.money < peekPrice(d.id) ? "Earn a bit more on the shift first" : "";
+}
+
+const TRIES = {
+  billing: ["premiums[:5]", "len(premiums)", "type(premiums)", "max(premiums)"],
+  overdue: ["days_late[:10]", "len(days_late)", "max(days_late)", "[d for d in days_late[:20] if d > 30]"],
+  biggest: ["premiums[:5]", "max(premiums)", "premiums.index(max(premiums))", "sorted(premiums)[-3:]"],
+  commission: ["premiums[:5]", "min(12000, 5000)", "max(3000 - 5000, 0)", "len([p for p in premiums if p > 5000])"],
+  underwriting: ["age[:10]", "age > 65", "(age > 65).sum()", "smoker & (sum_assured > 2_000_000)"],
+  claims: ["claim_amount[:5]", "claim_amount > sum_assured", "months_in_force < 6", "(claim_amount > sum_assured).sum()"],
+  indexation: ["age[:5], premium[:5]", "age < 60", "np.where(age < 60, 1.06, 1.03)[:5]", "(premium * 1.06)[:5]"],
+  lapses: ["months_unpaid[:20]", "months_unpaid >= 3", "(months_unpaid >= 3).sum()", "premium[months_unpaid >= 3][:5]"],
+  valuation: ["qx[40]", "qx[age][:5]", "age.shape, qx.shape", "(qx[age] * sum_assured)[:5]"],
+  rating: ["age[:5]", "age[:5] // 10", "rate_per_1000", "rate_per_1000[age[:5] // 10]"],
+  quotes: ["age[:5]", "age[:, None].shape", "np.arange(10)", "age[:3, None] + np.arange(10)"],
+  reports: ["policies.head()", "policies.dtypes", "policies['region'].value_counts()", "policies.groupby('region')['premium'].mean()"],
+  agents: ["sales.head()", "sales['product'].value_counts()", "sales.groupby('agent')['premium'].sum().head()", "sales.groupby('agent')['premium'].sum().idxmax()"],
+  experience: ["policies.head()", "table.head()", "policies.merge(table, on='age').head()", "(policies['age'] // 10 * 10).value_counts()"],
+  cleanup: ["raw.head(10)", "raw.duplicated().sum()", "raw['smoker'].value_counts()", "raw['birth_date'].isna().sum()"],
+  risk: ["seed, sims, len(age)", "rng = np.random.default_rng(seed)\nrng.random((2, 5))", "np.quantile(np.arange(1, 201), 0.995)", "(np.ones((3, 4)) * np.arange(4)).sum(axis=1)"],
+  monthend: ["premiums[:5]", "days_late[:5]", "list(zip(premiums[:3], days_late[:3]))", "len([d for d in days_late if d > 30])"],
+  renewals: ["age[:5], premium[:5]", "(months_unpaid < 3).sum()", "np.where(smoker, 1.10, 1.0)[:5]", "np.where(age < 60, 1.06, 1.03)[:5]"],
+  fullval: ["age[:3, None] + np.arange(5)", "qx[age[:3, None] + np.arange(5)]", "np.cumprod([0.9, 0.9, 0.9])", "np.cumprod(1 - qx[age[:2, None] + np.arange(5)], axis=1)"],
+  boardpack: ["policies.head()", "claims.head()", "claims.merge(policies, on='policy_id').head()", "policies.groupby('region')['premium'].sum()"],
+  products: ["rates", "sale_product[:5]", "pd.Series(rates)[sale_product[:5]].values", "rates['Life'] * sale_sa[:5] / 1000"],
+  office: ["start_cash", "daily_income[:5]", "daily_claims[:5]", "start_cash + np.cumsum(daily_income - daily_claims)"],
+  wallchart: ["claim_month[:10]", "np.bincount(claim_month)", "np.bincount(claim_month, minlength=13)[1:]", "fig, ax = plt.subplots(figsize=(4, 2.5))\nax.bar(np.arange(1, 13), np.bincount(claim_month, minlength=13)[1:])\nfig"],
+  codereview: ["instalment(1000, 12)", "instalment(1000, 4)", "instalment(1200, 12)", "instalment(1000, 3)"],
+  launch: ["sales.head()", "rates", "sales['product'].map(rates).head()", "sales.groupby('product')['sum_assured'].sum()"],
+  orsa: ["seed, sims, cat_rate, cat_size", "np.random.default_rng(seed).poisson(cat_rate, 10)", "len(age), (qx[age] * sum_assured).sum()", "np.quantile(np.arange(1, 201), 0.995)"],
+  catastrophe: ["expected_claims, threshold, seed, sims", "rng = np.random.default_rng(seed)\nrng.poisson(expected_claims, 5)", "np.random.default_rng(1).poisson(30, 10)", "(np.arange(10) > 6).mean()"],
+};
+function renderTries() { $("tries").innerHTML = (TRIES[save.cur] || []).map((t, i) => `<button data-i="${i}" title="Run this in the scratchpad">${esc(t.split("\n").pop())}</button>`).join(""); }
+
+function renderShop() {
+  const rows = [];
+  for (const it of SHOP) {
+    const owned = owns(it.id), open = unlocked(it);
+    const short = it.price - save.money;
+    let side;
+    if (owned) side = `<span class="pr">done</span>`;
+    else if (open) side = `<button class="slim ${short <= 0 ? "go" : ""}" data-buy="${it.id}" ${short > 0 ? "disabled" : ""}>Buy for ${rand(it.price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}`;
+    else side = `<span class="pr">${rand(it.price)}</span>`;
+    const needs = !owned && !open ? ` Opens when ${esc(needsText(it))}.` : "";
+    rows.push(`<li class="${owned ? "owned" : open ? "" : "later"}"><span class="nm">${esc(it.name)}</span><div class="side2">${side}</div><span class="bl">${esc(it.blurb)}${needs}</span></li>`);
+  }
+  rows.push(`<li><span class="nm">Show one way</span><div class="side2"><span class="pr">from ${rand(E.peek_min)}</span></div><span class="bl">Each task's "Show one way" button reveals a worked answer. It costs about ${E.peek_days} days of that task's fees, and stays free after that.</span></li>`);
+  $("shop").innerHTML = rows.join("");
+  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(E.wage)} a tick in wages. A shift day takes about ${(E.day_ms / 1000).toFixed(0)} seconds, plus the time your scripts spend.`;
+  renderPeek();
+}
+
+function buy(id) {
+  const it = SHOP.find(s => s.id === id);
+  if (!it || owns(id) || save.money < it.price || !unlocked(it)) return;
+  save.money -= it.price; save.owned[id] = true;
+  if (it.kind === "book") save.book = it.book;
+  persist(); renderHud(); renderShop(); renderDeskState(); renderPeek();
+  if (!shiftOn) floor.layout();
+  say(`The book is now ${num(it.book)} policies`, `<p>Every task's inbox is ten times bigger from the next day, so fees are ten times bigger. So is the time any loop takes, and its wages. A script that can't finish before closing time (${num(100000)} ticks) jams its task.</p>`);
+  showRight("result");
+}
+
+function switchDesk(id, tab) {
+  if (!owns(id) || busy) return;
+  save.cur = id; persist(); renderDesk();
+  showLeft(tab || (lsteps(id).length && !save.ldone[id] && !save.staffed[id] ? "lesson" : "task"));
+  if (!shiftOn) { floor.layout(); say("Ready when you are", `Press Test to try this task's script on today's inbox. A correct script goes onto the floor and earns every day of the shift.`); }
+}
+
+/* ------------------------------------------------------------ the floor */
+const floor = (() => {
+  const cv = $("floor"), ctx = cv.getContext("2d");
+  let W = 500, lastW = 0, cols = 30, tile = 10, gap = 2, bands = [], H = 0;
+  const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
+  const css = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const LAB = 22;
+  function layout(list) {
+    W = cv.clientWidth || lastW || 500; if (cv.clientWidth) lastW = cv.clientWidth;
+    cols = W < 420 ? 20 : W < 640 ? 28 : 36;
+    gap = W < 420 ? 2 : 3;
+    tile = (W - gap * (cols - 1)) / cols;
+    const ids = list || (staffedList().length ? staffedList() : [save.cur]);
+    const rowsEach = ids.length === 1 ? 6 : ids.length <= 3 ? 3 : 2;
+    bands = ids.map(id => {
+      const n = rowsFor(id, save.book), cells = cols * rowsEach;
+      const per = Math.max(1, Math.ceil(n / cells));
+      return {id, rows: rowsEach, per, used: Math.min(cells, Math.ceil(n / per)), heat: new Float32Array(cells), kind: new Uint8Array(cells), cursor: -1, acc: 0, note: "", jam: false};
+    });
+    H = bands.reduce((s, b) => s + LAB + b.rows * (tile + gap), 0) + 2;
+    const d = devicePixelRatio || 1;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.height = H + "px";
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    draw();
+  }
+  function rr(x, y, a, b) { const k = Math.min(3, a / 4); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, a, b, k) : ctx.rect(x, y, a, b); ctx.fill(); }
+  function draw() {
+    const base = css("--tile"), hot = css("--brick"), ink = css("--ink"), bg = css("--panel"), soft = css("--soft"), good = css("--good");
+    ctx.clearRect(0, 0, W, H);
+    let y0 = 0;
+    for (const b of bands) {
+      ctx.globalAlpha = 1;
+      ctx.font = "600 13px 'Schibsted Grotesk', system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = b.jam ? hot : ink;
+      ctx.fillText(DESKS[b.id].name + (b.per > 1 ? `  (${num(b.per)} rows a tile)` : ""), 0, y0 + LAB / 2);
+      if (b.note) { ctx.fillStyle = b.jam ? hot : b.note[0] === "+" ? good : soft; ctx.textAlign = "right"; ctx.fillText(b.note, W, y0 + LAB / 2); ctx.textAlign = "left"; }
+      y0 += LAB;
+      for (let i = 0; i < cols * b.rows; i++) {
+        const c = i % cols, r = Math.floor(i / cols), x = c * (tile + gap), y = y0 + r * (tile + gap);
+        ctx.globalAlpha = 1; ctx.fillStyle = i < b.used ? base : bg; rr(x, y, tile, tile);
+        if (b.heat[i] > 0.01) { ctx.globalAlpha = Math.min(1, b.heat[i]); ctx.fillStyle = b.kind[i] ? ink : hot; rr(x, y, tile, tile); }
+      }
+      if (b.cursor >= 0) {
+        const c = b.cursor % cols, r = Math.floor(b.cursor / cols);
+        ctx.globalAlpha = 1; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+        ctx.strokeRect(c * (tile + gap) - 1, y0 + r * (tile + gap) - 1, tile + 2, tile + 2);
+      }
+      y0 += b.rows * (tile + gap);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const band = id => bands.find(b => b.id === id);
+  function crawl(b, k) {
+    b.acc += k;
+    const steps = Math.floor(b.acc / b.per); b.acc -= steps * b.per;
+    for (let s = 0; s < Math.min(steps, b.used); s++) { b.cursor = (b.cursor + 1) % b.used; b.heat[b.cursor] = 1; b.kind[b.cursor] = 0; }
+  }
+  function sweep(b, frac) {
+    const upto = Math.ceil(cols * Math.min(1, frac));
+    for (let c = 0; c < upto; c++) for (let r = 0; r < b.rows; r++) { const i = r * cols + c; if (i < b.used && b.heat[i] < 0.6) { b.heat[i] = 1; b.kind[i] = 1; } }
+  }
+  function decay(f) { for (const b of bands) for (let i = 0; i < b.heat.length; i++) b.heat[i] *= f; }
+  function clear() { for (const b of bands) { b.heat.fill(0); b.cursor = -1; b.acc = 0; b.note = ""; b.jam = false; } draw(); }
+  return {layout, draw, band, crawl, sweep, decay, clear};
+})();
+new ResizeObserver(() => { if (!busy && !shiftOn) floor.layout(); }).observe($("floor"));
+
+const VEC = /\bnp\.|\bpd\.|\.\w+\s*\(|\[/;
+// Turn a run into animation steps: crawl k rows, or one fast sweep for a vectorised line.
+function plan(res, src) {
+  const lines = src.split("\n"), counts = {};
+  for (const [ln, c] of res.hist) counts[ln] = c;
+  const acts = []; let seen = 0;
+  const push = (t, k) => { const last = acts[acts.length - 1]; if (t === "crawl" && last && last.t === "crawl") last.k += k; else acts.push({t, k}); };
+  for (const [ln, k, kd] of res.events) {
+    seen += k;
+    if (kd === 1) push("crawl", k);
+    else if ((counts[ln] || 0) > 1) push("crawl", 1);
+    else if (VEC.test(lines[ln - 1] || "")) push("flash", 1);
+    else push("blip", 1);
+  }
+  if (res.ticks > seen) push("crawl", res.ticks - seen);
+  return acts;
+}
+
+const skip = {now: false};
+// Animate one desk's run on its strip over about ms milliseconds.
+function animateRun(b, res, src, ms, onTick) {
+  return new Promise(done => {
+    if (!b) { done(); return; }
+    const acts = plan(res, src);
+    const crawlTotal = acts.filter(a => a.t === "crawl").reduce((s, a) => s + a.k, 0);
+    const flashes = acts.filter(a => a.t !== "crawl").length;
+    const crawlMs = crawlTotal ? Math.max(300, ms - flashes * 60) : 0;
+    const perTick = crawlTotal ? crawlMs / crawlTotal : 1;
+    const LEN = {flash: Math.min(320, Math.max(120, ms / Math.max(1, flashes))), blip: 50};
+    if (reduce || !acts.length) { onTick && onTick(res.ticks); setTimeout(done, reduce ? 0 : Math.min(ms, 300)); return; }
+    let i = 0, shown = 0, carry = 0, last = performance.now();
+    function frame() {
+      const now = performance.now(), dt = Math.max(0, Math.min(100, now - last)); last = now; carry += dt;
+      floor.decay(Math.pow(0.9, dt / 16));
+      while (i < acts.length && !skip.now) {
+        const a = acts[i];
+        if (a.t === "crawl") {
+          a.done = a.done || 0;
+          const can = Math.min(a.k - a.done, Math.floor(carry / perTick));
+          if (can <= 0) break;
+          floor.crawl(b, can); a.done += can; shown += can; carry -= can * perTick;
+          if (a.done >= a.k) i++;
+        } else {
+          a.e = a.e || 0;
+          const use = Math.min(carry, LEN[a.t] - a.e); a.e += use; carry -= use;
+          if (a.t === "flash") floor.sweep(b, a.e / (LEN.flash * 0.7));
+          if (a.e >= LEN[a.t]) { shown += 1; i++; } else break;
+        }
+      }
+      if (skip.now) { i = acts.length; shown = res.ticks; }
+      onTick && onTick(Math.min(shown, res.ticks));
+      floor.draw();
+      if (i < acts.length) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+/* ------------------------------------------------------------ python */
+function loadScript(src) {
+  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("couldn't load " + src)); document.body.appendChild(s); });
+}
+async function bootPython() {
+  const slow = setTimeout(() => { if (!py && !loadError) setStatus(`Still ${stage}. This can take a minute on a slow connection`); }, 40000);
+  try {
+    stage = "loading Python";
+    await loadScript("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js");
+    stage = "starting Python"; setStatus("Opening the office: starting Python");
+    const p = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
+    stage = "loading numpy"; setStatus("Opening the office: loading numpy");
+    await p.loadPackage(["numpy"], {messageCallback: () => {}, errorCallback: m => { loadError = String(m); }});
+    stage = "starting the engine";
+    p.runPython(document.getElementById("engine").textContent);
+    py = p; clearTimeout(slow);
+    setStatus("Office open", "on");
+    for (const t of ["pandas", "matplotlib"]) if (owns(t)) loadPkg(t);
+    if (pendingTest) { pendingTest = false; test(); }
+  } catch (e) {
+    clearTimeout(slow);
+    loadError = (e && (e.message || String(e))) || "unknown error";
+    setStatus("Python didn't load", "bad");
+    say("Python didn't load", `<p>It stopped while ${esc(stage)}. The browser said:</p>` + fixme(loadError), true);
+  }
+}
+const pkgs = {};
+function loadPkg(name) {
+  if (!pkgs[name]) pkgs[name] = py.loadPackage([name], {messageCallback: () => {}}).then(() => true, e => { delete pkgs[name]; setStatus(name + " didn't load: " + (e.message || e), "bad"); return false; });
+  return pkgs[name];
+}
+async function ready() {
+  if (!py) return false;
+  const want = ["pandas", "matplotlib"].filter(owns);
+  if (!want.length) return true;
+  const t = setTimeout(() => setStatus("Waiting for " + want.join(" and ") + " to arrive"), 200);
+  const oks = await Promise.all(want.map(loadPkg)); clearTimeout(t);
+  const ok = oks.every(Boolean);
+  if (ok) setStatus("Office open", "on");
+  return ok;
+}
+const pyRun = (desk, day, code, events) => JSON.parse(py.globals.get("run_day")(desk, day, save.book, code, tools(), events, evFor(desk, day)));
+
+/* ------------------------------------------------------------ testing a task */
+async function test() {
+  if (busy) return;
+  if (shiftOn) { say("The shift is running", "<p>Pause the shift first, then test. The floor keeps using each task's last tested script until then.</p>"); showRight("result"); return; }
+  if (!py) {
+    showRight("result");
+    if (loadError) { say("Python didn't load", `<p>It stopped while ${esc(stage)}. The browser said:</p>` + fixme(loadError), true); return; }
+    pendingTest = true;
+    say("Python's still on its way", `<p>The office is ${esc(stage)}. Your test will run by itself as soon as it's ready.</p>`);
+    return;
+  }
+  const d = D(), code = getCode(), day = save.day + 1;
+  busy = true; $("test").disabled = true; $("shift").disabled = true;
+  if (cm) { cm.clearGutter("costs"); for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline"); }
+  showRight("floor");
+  try {
+    if (!(await ready())) throw new Error("A Python package didn't load");
+    await sleep(30);
+    const res = pyRun(d.id, day, code, true);
+    if (cm) markCosts(res);
+    floor.layout([d.id]); floor.clear();
+    const b = floor.band(d.id);
+    skip.now = false;
+    await animateRun(b, res, code, Math.min(4200, Math.max(600, res.ticks * 2.2)), t => { b.note = ticksTxt(t); });
+    b.note = ticksTxt(res.ticks); floor.draw();
+    showRight("result");
+    report(res, d, code);
+  } catch (e) {
+    showRight("result");
+    say("Something broke in the office", fixme(e && e.message || e), true);
+  }
+  busy = false; $("test").disabled = false; $("shift").disabled = false;
+}
+
+function markCosts(res) {
+  for (const [ln, c] of res.hist) {
+    if (ln < 1 || ln > cm.lineCount()) continue;
+    const el = document.createElement("div"); el.className = "cost";
+    el.textContent = c >= 10000 ? Math.round(c / 1000) + "k" : c >= 1000 ? (c / 1000).toFixed(1) + "k" : String(c);
+    cm.setGutterMarker(ln - 1, "costs", el);
+  }
+  if (res.errline) cm.addLineClass(res.errline - 1, "background", "errline");
+}
+
+function report(res, d, code) {
+  const V = $("verdict"), B = $("rbody");
+  B.className = "";
+  const stays = save.staffed[d.id] && save.live[d.id] != null && !save.jam[d.id];
+  let html = "";
+  if (res.error) {
+    V.className = "verdict no";
+    V.textContent = res.capped ? "Closing time" : "Your clerk got stuck";
+    html += `<pre class="out">${esc(res.error)}</pre>`;
+    if (res.capped) html += `<p>A clerk's day is ${num(res.closing)} ticks. That usually means a loop over every row, or a loop that never ends. ${owns("numpy") ? "Hand the whole column to numpy or pandas in one line." : ""}</p>`;
+    html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."}</p>`;
+  } else if (res.correct) {
+    const f = fee(d.id, res.rows), w = res.ticks * E.wage, prev = save.best[d.id], first = !save.staffed[d.id];
+    const k = d.stage, s = STAGES[k], opensBefore = openCount(), bossBefore = bossOpen(k);
+    save.live[d.id] = code; save.staffed[d.id] = true; delete save.jam[d.id];
+    if (prev == null || res.ticks < prev) save.best[d.id] = res.ticks;
+    const daily = dayFee(d.id), bonus = first ? Math.round(BONUS_DAYS * daily) : 0;
+    const m = medalOf(d, res), had = save.medal[d.id] || 0;
+    let mbonus = 0;
+    for (let lv = Math.max(had, 1) + 1; lv <= m; lv++) mbonus += Math.round((lv === 2 ? E.silver_days : E.gold_days) * daily);
+    if (m > had) save.medal[d.id] = m;
+    save.money += bonus + mbonus;
+    V.className = "verdict ok";
+    V.textContent = d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
+    if (bonus) html += `<p><b>First pass bonus: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
+    else html += `<p>Each shift day, this script runs on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${ticksTxt(prev)}.` : ""}</p>`;
+    if (m > had) html += `<p>${medalHtml(m)} <b>${MEDAL[m]} medal${mbonus ? `: +${rand(mbonus)}` : ""}.</b> ${m < 3 ? `Gold needs ${ticksTxt(d.gold)} or fewer${m < 2 ? `, silver ${ticksTxt(res.rows + d.gold)} or fewer` : ""}.` : "As lean as it gets."}</p>`;
+    else if (had < 3) html += `<p class="small">${medalHtml(had)} You hold ${MEDAL[had].toLowerCase()}. Gold needs ${ticksTxt(d.gold)} or fewer.</p>`;
+    if (res.chart) { save.chart = res.chart; save.chartFrom = `${d.name}, day ${num(save.day + 1)}`; renderWall(); html += `<img class="res-chart" src="${res.chart}" alt="Your chart, now on the office wall">`; }
+    // Did this pass open the boss, a stage, or finish the game?
+    if (openCount() > opensBefore) {
+      const nk = openCount() - 1, ns = STAGES[nk];
+      html += `<div class="news"><p><b>Stage ${nk + 1} is open: ${esc(ns.name)}.</b> ${esc(ns.blurb)}</p><p><button class="go slim" id="gostage">Start stage ${nk + 1}</button></p></div>`;
+    } else if (!save.won && allDone()) {
+      save.won = true; $("win").hidden = false;
+      html += `<div class="news"><p><b>That was the final boss.</b> The whole back office runs itself now, and the corner office is yours.</p></div>`;
+    } else if (!bossBefore && bossOpen(k) && !save.staffed[s.boss]) {
+      html += `<div class="news"><p><b>The stage ${k + 1} boss is open: ${esc(DESKS[s.boss].name.replace(/^Boss: /, ""))}.</b> It mixes everything from this stage. Beat it to open ${k + 1 < STAGES.length ? `stage ${k + 2}, ${esc(STAGES[k + 1].name)}` : "the corner office"}.</p><p><button class="go slim" id="goboss">Take on the boss</button></p></div>`;
+    } else if (first && !d.boss && !bossOpen(k)) {
+      const left = s.need - passedIn(k);
+      html += `<p><b>${left} more stage ${k + 1} task${left > 1 ? "s" : ""}</b> to open this stage's boss. Pick any from the list on the left.</p>`;
+    }
+    persist();
+    html += `<div class="money-t"><span>Fee for ${num(res.rows)} rows</span><span>${rand2(f)}</span><span>Wages for ${ticksTxt(res.ticks)}</span><span>${rand2(-w)}</span><span class="tot">Profit a day</span><span class="tot">${rand2(f - w)}</span></div>`;
+    if (res.ticks >= res.rows) html += `<p><b>Your clerk touched every row one at a time.</b> ${owns("numpy") ? "There's a way to do the whole inbox in a line or two, for a tick each. The hint shows how." : "That's fine for now. numpy opens at stage 2, and then this whole task is one tick."}${save.book < 30000 ? " Loops also get ten times slower each time the book grows." : ""}</p>`;
+    else if (res.ticks <= 8) html += `<p>That's lean: hardly any wages, and a short day.</p>`;
+    if (!shiftOn && staffedList().length === 1 && first) html += `<div class="row"><button class="slim" id="goshift">Start the shift</button><span class="small">Or keep going: there are more tasks on the left.</span></div>`;
+  } else {
+    V.className = "verdict no";
+    V.textContent = "The books don't balance";
+    if (res.chart) html += `<img class="res-chart" src="${res.chart}" alt="Your chart so far">`;
+    html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."} The checks never show the right answer, so try your ideas in the scratchpad.</p>`;
+  }
+  if (res.checks && res.checks.length) html += `<ul class="checks">${res.checks.map(c => `<li><span class="mark ${c.ok ? "y" : ""}">${c.ok ? "&#10003;" : "&#10005;"}</span><span>${ticked(c.msg)}</span></li>`).join("")}</ul>`;
+  const top = res.hist.slice().sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (top.length && res.ticks > 0) {
+    const mx = top[0][1];
+    html += `<details><summary>Where the ticks went</summary><div class="costs">${top.map(([ln, c]) => `<div><span>line ${ln}</span><em style="width:${Math.max(1, c / mx * 100)}%"></em><span>${num(c)}</span></div>`).join("")}</div></details>`;
+  }
+  if (res.out) html += `<details ${res.out.length < 400 ? "open" : ""}><summary>Printed output</summary><pre class="out">${esc(res.out)}</pre></details>`;
+  B.innerHTML = html;
+  const gs = $("goshift"); if (gs) gs.onclick = startShift;
+  const go = $("gostage"); if (go) go.onclick = () => { const sid = STAGES[openCount() - 1].id; switchDesk(INTRO_DESK[sid] || STAGES[openCount() - 1].tasks[0], "lesson"); };
+  const gb = $("goboss"); if (gb) gb.onclick = () => switchDesk(STAGES[d.stage].boss, "task");
+  renderHud(); renderSide(); renderDeskState(); renderPeek();
+}
+
+/* ------------------------------------------------------------ the shift */
+async function shiftLoop() {
+  while (shiftOn) {
+    const ids = staffedList();
+    if (!ids.length) { stopShift("Nothing is on the floor. Pass a test on a task to put it there."); break; }
+    if (!(await ready())) { stopShift("A Python package didn't load, so the shift stopped."); return; }
+    if (!shiftOn) break;
+    const day = save.day + 1;
+    const started = maybeEvent(day);
+    if (started) {
+      const hit = started.desks.filter(x => ids.includes(x)).map(x => DESKS[x].name);
+      addLedgerNote(`Crisis from day ${num(day)}: ${started.name.toLowerCase()}.`);
+      say(`Crisis: ${started.name}`, `<p>${esc(started.blurb)} It lasts ${started.days} days, until day ${num(save.event.until)}.</p><p>Working tasks it hits: ${esc(hit.join(", "))}. Scripts that can't cope will jam and be fined. Pause the shift to patch them, or ride it out.</p><p><b>To patch:</b> ${esc(started.fix)}</p>`, true);
+    }
+    renderCrisis(); renderBrief();
+    floor.layout(ids); floor.clear();
+    await sleep(20);
+    const runs = [];
+    for (const id of ids) {
+      let res;
+      try { res = pyRun(id, day, save.live[id], true); }
+      catch (e) { res = {ticks: 0, rows: rowsFor(id, save.book), error: "The office crashed: " + (e.message || e), checks: [], correct: false, hist: [], events: []}; }
+      runs.push({id, res});
+    }
+    let net = 0, totalTicks = 0;
+    const lines = [];
+    for (const {id, res} of runs) {
+      const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * E.wage;
+      totalTicks += res.ticks;
+      if (res.error || !res.correct) {
+        const ev = EVMAP[evFor(id, day)];
+        const why = (res.error ? (res.capped ? "Closing time: the script didn't finish." : res.error) : "Wrong answer on that day's inbox. " + (res.checks.find(c => !c.ok) || {msg: ""}).msg) + (ev ? ` (Crisis: ${ev.name.toLowerCase()}. ${ev.fix})` : "");
+        const fine = Math.max(50, f);
+        net -= fine + w;
+        save.jam[id] = `Day ${num(day)}: ${why}`;
+        lines.push({id, amt: -(fine + w), text: `${d.name} jammed, fined ${rand(fine)}`});
+      } else {
+        net += f - w;
+        if (save.best[id] == null || res.ticks < save.best[id]) save.best[id] = res.ticks;
+        lines.push({id, amt: f - w, text: `${d.name} ${ticksTxt(res.ticks)}`});
+      }
+    }
+    const dayMs = Math.min(E.max_day_ms, E.day_ms + totalTicks * E.ms_per_tick);
+    $("dayinfo").textContent = `Day ${num(day)} on the floor`;
+    $("daylen").textContent = `${(dayMs / 1000).toFixed(1)} s a day`;
+    const t0 = performance.now();
+    skip.now = false;
+    const work = Math.max(400, dayMs - E.day_ms * 0.5);
+    for (const {id, res} of runs) {
+      const b = floor.band(id), share = totalTicks ? res.ticks / totalTicks : 1 / runs.length;
+      const ln = lines.find(l => l.id === id);
+      await animateRun(b, res, save.live[id] || "", Math.max(200, work * share), null);
+      if (b) { b.note = (ln.amt >= 0 ? "+" : "") + rand(ln.amt); b.jam = !!save.jam[id]; floor.draw(); }
+    }
+    const left = dayMs - (performance.now() - t0);
+    if (left > 0) await sleep(left);
+    save.money += net; save.day = day;
+    if (save.event && save.day >= save.event.until) { save.event = null; addLedgerNote("The crisis is over."); }
+    persist();
+    renderHud(net); renderSide(); renderDeskState(); renderPeek(); renderCrisis(); renderBrief();
+    if (!$("p-shop").hidden) renderShop();
+    addLedger(day, net, lines);
+    const jammed = lines.filter(l => save.jam[l.id] && l.amt < 0);
+    if (jammed.length) say("A task jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true);
+  }
+}
+function addLedgerNote(text) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span><b>${esc(text)}</b></span><span></span>`;
+  $("ledger").prepend(li);
+}
+function addLedger(day, net, lines) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span>Day ${num(day)}: ${esc(lines.map(l => l.text).join(", "))}</span><span class="${net < 0 ? "neg" : "pos"}">${net >= 0 ? "+" : ""}${rand(net)}</span>`;
+  const L = $("ledger"); L.prepend(li);
+  while (L.children.length > 30) L.lastChild.remove();
+}
+function startShift() {
+  if (shiftOn || busy) return;
+  if (!py) { say("Python's still on its way", `<p>The office is ${esc(stage)}. Try again in a moment.</p>`); showRight("result"); return; }
+  if (!staffedList().length) { say("Nothing's on the floor yet", "<p>Pass a test on a task first. A correct script goes onto the floor and works every day of the shift.</p>"); showRight("result"); return; }
+  shiftOn = true; $("shift").textContent = "Pause the shift"; $("test").disabled = true;
+  showRight("floor");
+  shiftLoop().catch(e => stopShift("The shift stopped: " + (e.message || e)));
+}
+function stopShift(msg) {
+  shiftOn = false; $("shift").textContent = "Start the shift"; $("test").disabled = false;
+  $("dayinfo").textContent = msg || `Paused after day ${num(save.day)}.`;
+  $("daylen").textContent = "";
+}
+
+/* ------------------------------------------------------------ scratchpad */
+// slot "pad" is the scratchpad (today's inbox); slot "lesson" uses a fixed sample inbox (day 0) so its variables survive the shift.
+function pyScratch(code, slot, fresh) {
+  const day = slot === "lesson" ? 0 : save.day + 1;
+  try { return JSON.parse(py.globals.get("scratch")(save.cur, day, save.book, code, tools(), !!fresh, slot, slot === "lesson" ? "" : evFor(save.cur, day))); }
+  catch (e) { return {out: "", value: null, error: String(e.message || e)}; }
+}
+const notReady = () => loadError ? "Python didn't load, so this can't run." : "Python is still loading. Try again in a moment.";
+async function scratch() {
+  const code = $("scr").value;
+  if (!code.trim()) return;
+  if (!py) { logEntry(code, "", notReady()); return; }
+  if (!(await ready())) return;
+  const r = pyScratch(code, "pad");
+  logEntry(code, (r.out || "") + (r.value != null ? r.value : ""), r.error, null, r.image);
+  $("scr").value = "";
+}
+
+/* ------------------------------------------------------------ lessons */
+// A stage's intro lesson sits in front of its first task's own lesson.
+const lsteps = d => [...(INTRO_OF[d] || []), ...(LESSONS[d] || [])].filter(s => !s.tool || owns(s.tool));
+const lkey = (d, s) => d + ":" + s.title;
+const lcur = d => { const st = lsteps(d); return Math.min(Math.max(0, save.lstep[d] || 0), st.length - 1); };
+function renderLesson(reset) {
+  const d = save.cur, st = lsteps(d);
+  $("t-lesson").hidden = !st.length;
+  $("lbadge").textContent = "";
+  if (!st.length) return;
+  const i = lcur(d), s = st[i];
+  const left = st.filter(x => x.task && !save.lpass[lkey(d, x)]).length;
+  if (!save.ldone[d] && left) $("lbadge").textContent = String(left);
+  const stepDone = (x, j) => x.task ? !!save.lpass[lkey(d, x)] : j < i;
+  $("lprog").innerHTML = st.map((x, j) => `<i class="${j === i ? "c" : stepDone(x, j) ? "d" : ""}"></i>`).join("");
+  const intro = INTRO_OF[d] && i < INTRO_OF[d].length;
+  $("lkick").textContent = `${intro ? `Stage ${D().stage + 1} intro` : "Lesson"}: step ${i + 1} of ${st.length}`;
+  $("lhead").textContent = s.title;
+  $("lbody").innerHTML = s.body;
+  $("lex").textContent = s.example.replace(/\n$/, "");
+  $("lturn").hidden = !s.task;
+  if (s.task) $("ltask").innerHTML = s.task;
+  if (reset) { $("llog").innerHTML = ""; $("lin").value = ""; $("lmark").textContent = ""; $("lmark").className = ""; }
+  const passed = !s.task || save.lpass[lkey(d, s)];
+  if (passed && s.task && reset) { $("lmark").textContent = "✓ Done before"; $("lmark").className = "y"; }
+  $("lback").disabled = i === 0;
+  const last = i === st.length - 1;
+  $("lnext").textContent = last ? "On to the task" : passed ? "Next" : "Skip this one";
+  $("lnext").className = "slim" + (passed ? " go" : "");
+  $("lcount").textContent = s.task && !passed ? "Try it, or skip ahead" : "";
+}
+function lessonGo(k) {
+  const d = save.cur, st = lsteps(d), i = lcur(d);
+  if (i + k >= st.length) {
+    save.ldone[d] = true; persist(); renderLesson(true);
+    showLeft("task");
+    if (cm) cm.focus();
+    return;
+  }
+  save.lstep[d] = Math.max(0, i + k); persist(); renderLesson(true);
+  $("p-lesson").closest(".pane").scrollTop = 0;
+}
+async function lessonRun(code, check) {
+  if (!py) { logEntry(code, "", notReady(), $("llog")); return null; }
+  if (!(await ready())) return null;
+  let r = {out: "", value: null, error: null};
+  if (code.trim()) { r = pyScratch(code, "lesson"); logEntry(code, (r.out || "") + (r.value != null ? r.value : ""), r.error, $("llog"), r.image); }
+  if (check == null || r.error) return r.error ? false : null;
+  const c = pyScratch("bool(" + check + ")", "lesson");
+  return {ok: c.value === "True", error: c.error};
+}
+async function lessonCheck() {
+  const d = save.cur, st = lsteps(d), s = st[lcur(d)];
+  if (!s || !s.task) return;
+  const res = await lessonRun($("lin").value, s.check);
+  if (res == null) return;
+  const m = $("lmark");
+  if (res === false) { m.textContent = "Fix the error above and check again."; m.className = "n"; return; }
+  if (res.ok) {
+    save.lpass[lkey(d, s)] = true; persist();
+    m.textContent = "✓ Spot on"; m.className = "y";
+    renderLesson(false);
+  } else {
+    const nm = res.error && /NameError: name '(\w+)'/.exec(res.error);
+    m.textContent = nm ? `Not yet: there's no ${nm[1]} yet. Name your answer exactly that.` : "Not quite. Have another look, or press Show me.";
+    m.className = "n";
+  }
+}
+
+function logEntry(code, out, err, target, img) {
+  const div = document.createElement("div"); div.className = "entry";
+  div.innerHTML = (code ? `<div class="in">${esc(code.split("\n").map((l, i) => (i ? "... " : ">>> ") + l).join("\n"))}</div>` : "") +
+    (out ? `<div>${esc(out.replace(/\n$/, ""))}</div>` : "") + (err ? `<div class="err">${esc(err)}</div>` : "") +
+    (img && /^data:image\/png;base64,/.test(img) ? `<img src="${img}" alt="Your chart">` : "");
+  const L = target || $("log");
+  L.appendChild(div); L.scrollTop = L.scrollHeight;
+}
+
+/* ------------------------------------------------------------ tour */
+const TOUR = [
+  {t: "Welcome to the back office", b: "You run the admin of a small life insurer. Each task is a job your Python script does every day, on a fresh, random inbox, so it has to work on any day's data."},
+  {t: "Stages, tasks and bosses", el: "#side", b: "Six stages, each bringing new tools: plain Python, numpy, lookups, pandas, classes and charts, then simulation. Get enough of a stage's tasks working to open its boss task, and beat the boss to open the next stage."},
+  {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit."},
+  {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
+  {t: "Ticks, wages and medals", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Passing earns bronze, one pass over the data earns silver, and a whole-array answer in a few ticks earns gold. Each new medal pays extra."},
+  {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. Now and then a crisis hits, like a glitchy feed, a pandemic, duplicate rows or a month-end rush, and scripts jam until you patch them."},
+  {t: "The goal", b: "Clear all six stages and beat the capital model to win the corner office. You can replay this tour any time from the Tour button at the top."},
+];
+let tourEl = null;
+function tour(i) {
+  if (tourEl) { tourEl.classList.remove("tourlit"); tourEl = null; }
+  const root = $("tourroot");
+  if (i < 0 || i >= TOUR.length) { root.innerHTML = ""; save.toured = true; persist(); return; }
+  const st = TOUR[i], last = i === TOUR.length - 1;
+  root.innerHTML = `<div class="tourback"></div><div class="tourcard" role="dialog" aria-modal="true" aria-labelledby="tourh"><h3 id="tourh">${esc(st.t)}</h3><p>${esc(st.b)}</p>` +
+    `<div class="row"><span class="step">${i + 1} of ${TOUR.length}</span>${last ? "" : `<button class="slim" id="tskip">Skip the tour</button>`}${i ? `<button class="slim" id="tback">Back</button>` : ""}<button class="go slim" id="tnext">${last ? "Let's go" : "Next"}</button></div></div>`;
+  const card = root.querySelector(".tourcard"), el = st.el ? document.querySelector(st.el) : null;
+  if (el && el.getClientRects().length) {
+    tourEl = el; el.classList.add("tourlit");
+    if (el.scrollIntoView) el.scrollIntoView({block: "nearest"});
+    placeCard(card, el.getBoundingClientRect());
+  } else { card.style.left = "50%"; card.style.top = "50%"; card.style.transform = "translate(-50%, -50%)"; }
+  $("tnext").onclick = () => tour(i + 1);
+  if ($("tskip")) $("tskip").onclick = () => tour(-1);
+  if ($("tback")) $("tback").onclick = () => tour(i - 1);
+  $("tnext").focus();
+}
+function placeCard(card, r) {
+  const W = innerWidth, H = innerHeight, cw = card.offsetWidth || 380, ch = card.offsetHeight || 200, gap = 14;
+  let left, top;
+  if (r.right + gap + cw <= W) { left = r.right + gap; top = r.top; }
+  else if (r.left - gap - cw >= 0) { left = r.left - gap - cw; top = r.top; }
+  else if (r.bottom + gap + ch <= H) { left = r.left; top = r.bottom + gap; }
+  else { left = r.left; top = r.top - gap - ch; }
+  card.style.left = Math.max(12, Math.min(left, W - cw - 12)) + "px";
+  card.style.top = Math.max(12, Math.min(top, H - ch - 12)) + "px";
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && $("tourroot").firstChild) tour(-1); });
+
+/* ------------------------------------------------------------ editor */
+async function bootEditor() {
+  let t;
+  const keep = () => { clearTimeout(t); t = setTimeout(() => { save.code[save.cur] = getCode(); persist(); }, 400); };
+  try {
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js");
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js");
+    cm = CodeMirror($("ed"), {
+      mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
+      gutters: ["CodeMirror-linenumbers", "costs"], viewportMargin: Infinity,
+      extraKeys: {
+        Tab: c => c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("    ", "end"),
+        "Shift-Tab": c => c.indentSelection("subtract"),
+        "Ctrl-Enter": () => test(), "Cmd-Enter": () => test()
+      }
+    });
+    cm.on("change", keep);
+  } catch (e) {
+    ta = document.createElement("textarea");
+    ta.id = "fallback"; ta.className = "code"; ta.spellcheck = false; ta.setAttribute("aria-label", "Your script");
+    $("ed").appendChild(ta);
+    ta.addEventListener("input", keep);
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Tab") { e.preventDefault(); ta.setRangeText("    ", ta.selectionStart, ta.selectionEnd, "end"); keep(); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); test(); }
+    });
+  }
+}
+
+$("test").onclick = test;
+$("tourb").onclick = () => tour(0);
+$("shift").onclick = () => shiftOn ? stopShift() : startShift();
+$("hintb").onclick = () => { showLeft("task"); $("hint").hidden = !$("hint").hidden; if (!$("hint").hidden) $("hint").scrollIntoView({block: "nearest"}); };
+$("peek").onclick = () => {
+  const d = D();
+  if (!save.peeked[d.id]) {
+    const p = peekPrice(d.id);
+    if (save.money < p) return;
+    save.money -= p; save.peeked[d.id] = true; persist(); renderHud();
+  }
+  showLeft("task");
+  $("sol").innerHTML = `<p><b>One way.</b> Read it, then try typing it yourself rather than pasting it.</p><pre><code>${esc(solutionFor(d))}</code></pre>`;
+  $("sol").hidden = false; $("sol").scrollIntoView({block: "nearest"});
+  renderPeek();
+};
+$("newgame").onclick = () => {
+  if (busy) return;
+  if (!confirm("Start a new game? This wipes your money, stages, lesson progress and saved code in this browser. It can't be undone.")) return;
+  if (shiftOn) stopShift();
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  save = fresh(); newGame = true;
+  location.reload();
+};
+$("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
+$("side").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d); });
+$("shop").addEventListener("click", e => { const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy); });
+$("tries").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { $("scr").value = TRIES[save.cur][+b.dataset.i]; scratch(); } });
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showLeft(b.dataset.tab);
+for (const b of document.querySelectorAll("[data-rtab]")) b.onclick = () => showRight(b.dataset.rtab);
+for (const list of document.querySelectorAll("[role=tablist]")) list.addEventListener("keydown", e => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = [...list.querySelectorAll("[role=tab]")].filter(t => !t.hidden), i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const t = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; t.focus(); t.click();
+});
+$("scrrun").onclick = scratch;
+$("lrun").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s) lessonRun(s.example, null); };
+$("lcheck").onclick = lessonCheck;
+$("lshow").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s && s.answer) $("lin").value = s.answer; };
+$("lback").onclick = () => lessonGo(-1);
+$("lnext").onclick = () => lessonGo(1);
+$("lin").addEventListener("keydown", e => {
+  if (e.key === "Tab") { e.preventDefault(); $("lin").setRangeText("    ", $("lin").selectionStart, $("lin").selectionEnd, "end"); }
+  if (e.key === "Enter" && (e.shiftKey || e.ctrlKey || e.metaKey)) { e.preventDefault(); lessonCheck(); }
+});
+$("scrclear").onclick = () => {
+  $("log").innerHTML = "";
+  if (py) { try { py.globals.get("scratch")(save.cur, save.day + 1, save.book, "None", tools(), true, "pad", evFor(save.cur, save.day + 1)); } catch (e) {} }
+  logEntry("", "Fresh start: today's inbox is reloaded and your variables are gone.");
+};
+$("scr").addEventListener("keydown", e => { if (e.key === "Enter" && (e.shiftKey || e.ctrlKey || e.metaKey)) { e.preventDefault(); scratch(); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => floor.draw());
+new MutationObserver(() => floor.draw()).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+
+(async () => {
+  bootPython();
+  try { await bootEditor(); } catch (e) {}
+  try {
+    renderHud(); renderDesk(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
+    if (save.won) $("win").hidden = false;
+    if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Lean scripts earn bronze, silver and gold medals, and office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
+    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
+    else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
+  } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
+  if (!save.toured) tour(0);
+})();
+}
+</script>
+</body>
+</html>
