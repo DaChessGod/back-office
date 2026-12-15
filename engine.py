@@ -18,6 +18,26 @@ import traceback
 
 import numpy as np
 
+# The browser runs 32-bit numpy, where np.repeat and np.bincount refuse the int64 arrays that
+# rng.poisson and rng.integers hand back. Cast those to the platform's own int first, so the same
+# code works in the browser and on a laptop (on 64-bit numpy this changes nothing).
+if not getattr(np, "_office_int_patch", False):
+    _np_repeat, _np_bincount = np.repeat, np.bincount
+
+    def _as_intp(a):
+        arr = np.asarray(a)
+        return arr.astype(np.intp) if arr.dtype.kind in "iub" and arr.dtype != np.intp else a
+
+    def _repeat(a, repeats, axis=None):
+        return _np_repeat(a, _as_intp(repeats), axis=axis)
+
+    def _bincount(x, weights=None, minlength=0):
+        return _np_bincount(_as_intp(x), weights, minlength=minlength)
+
+    _repeat.__doc__, _bincount.__doc__ = _np_repeat.__doc__, _np_bincount.__doc__
+    np.repeat, np.bincount = _repeat, _bincount
+    np._office_int_patch = True
+
 FILENAME = "<office>"
 CLOSING = 100_000       # a clerk's working day, in ticks
 EVENT_CAP = 3000        # events kept for the animation

@@ -395,6 +395,26 @@ import traceback
 
 import numpy as np
 
+# The browser runs 32-bit numpy, where np.repeat and np.bincount refuse the int64 arrays that
+# rng.poisson and rng.integers hand back. Cast those to the platform's own int first, so the same
+# code works in the browser and on a laptop (on 64-bit numpy this changes nothing).
+if not getattr(np, "_office_int_patch", False):
+    _np_repeat, _np_bincount = np.repeat, np.bincount
+
+    def _as_intp(a):
+        arr = np.asarray(a)
+        return arr.astype(np.intp) if arr.dtype.kind in "iub" and arr.dtype != np.intp else a
+
+    def _repeat(a, repeats, axis=None):
+        return _np_repeat(a, _as_intp(repeats), axis=axis)
+
+    def _bincount(x, weights=None, minlength=0):
+        return _np_bincount(_as_intp(x), weights, minlength=minlength)
+
+    _repeat.__doc__, _bincount.__doc__ = _np_repeat.__doc__, _np_bincount.__doc__
+    np.repeat, np.bincount = _repeat, _bincount
+    np._office_int_patch = True
+
 FILENAME = "<office>"
 CLOSING = 100_000       # a clerk's working day, in ticks
 EVENT_CAP = 3000        # events kept for the animation
@@ -4670,7 +4690,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
       const list = refunded.map(([id, p]) => `${esc(SHOP.find(s => s.id === id).name.replace(/ I$/, ""))} (${rand(p)})`).join(", ");
       say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);
     }
-    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${coreNews.map(s => esc(s.name)).join(" and ")} now has several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>The first task in each group is marked <b>core</b>. A new game needs every core task working before the boss opens; the rest are optional practice that still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
+    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${(n => n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0])(coreNews.map(s => `<b>${esc(s.name)}</b>`))} now ${coreNews.length > 1 ? "have" : "has"} several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>The first task in each group is marked <b>core</b>. A new game needs every core task working before the boss opens; the rest are optional practice that still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Stage 1 is grouped by idea. The first task in each group is marked <b>core</b>: get all the core tasks working to open the boss, then beat the boss to open stage 2. The other tasks in a group are optional practice on the same idea, and the ones marked harder pay more. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
