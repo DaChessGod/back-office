@@ -1,5 +1,5 @@
 """Writes desks.json: the desks, the shop and the economy. Edit here, not in the JSON."""
-import json, math, os, sys
+import json, math, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests"))
 from solutions import FAST, PLAIN, FIXED
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +23,7 @@ desk("billing", "Billing", 0.5, "Lists, loops, then numpy's sum",
  "<p>A <code>for</code> loop costs a tick per line per policy. Python's own <code>sum(premiums)</code> is shorter, but the office still charges it one tick per item, because it walks the list too.</p>"
  "<p>Once numpy opens at stage 2, <code>np.sum(premiums)</code> hands the whole list to fast C code in one go: one line, one tick.</p>")
 
-desk("underwriting", "New business", 1.0, "Boolean masks: & | ~",
+desk("underwriting", "New business", 1.1, "Boolean masks: & | ~",
  "<p>Applications come in all day. Accept or decline each one using the house rules:</p>"
  "<ul><li>Decline anyone older than 65.</li><li>Decline smokers asking for more than R2 million.</li><li>Decline anyone asking for more than R8 million.</li><li>Accept everyone else.</li></ul>"
  "<p>Accepting a bad risk costs the company, so a wrong answer earns a fine instead of a fee.</p>",
@@ -99,7 +99,7 @@ desk("risk", "Risk", 10.0, "Seeded Monte Carlo in 2D arrays",
  "<p><code>np.quantile(claims, 0.995)</code> gives the 1-in-200 year.</p>")
 
 
-desk("overdue", "Arrears", 0.3, "Counting with if, and keeping a running max",
+desk("overdue", "Arrears", 0.6, "Counting with if, and keeping a running max",
  "<p>Collections wants to know who's behind on payments. Each number is how many days late a policy's premium is (0 means paid on time).</p>"
  "<ul><li>Count the policies more than 30 days late.</li><li>Find the worst case: the most days any policy is late.</li></ul>",
  [["days_late", "a plain Python list of whole numbers, one per policy"]],
@@ -108,7 +108,7 @@ desk("overdue", "Arrears", 0.3, "Counting with if, and keeping a running max",
  "<p>Inside the loop you need two <code>if</code> lines: one that adds 1 to <code>n_overdue</code>, and one that replaces <code>worst</code> when <code>d</code> is bigger.</p>"
  "<p><code>max(days_late)</code> also works for the worst case. In stage 2, <code>(d &gt; 30).sum()</code> counts in one tick.</p>")
 
-desk("biggest", "Big policies", 0.3, "Positions in a list: range(len(...)) and .index",
+desk("biggest", "Big policies", 0.4, "Positions in a list: range(len(...)) and .index",
  "<p>Head office wants to phone the policyholder paying the biggest premium today. Find the premium, and its position in the list so the call centre can look it up.</p>"
  "<p>Positions count from 0: the first premium is at position 0.</p>",
  [["premiums", "a plain Python list of today's premiums"]],
@@ -127,7 +127,7 @@ desk("commission", "Broker commission", 0.6, "if / else inside a loop",
  "<p>Under R5 000 it's just <code>0.10 * p</code>. Above it, the first R5 000 always earns R500, plus <code>0.05 * (p - 5000)</code>.</p>"
  "<p>With numpy later: <code>np.minimum(a, 5000)</code> and <code>np.maximum(a - 5000, 0)</code> split every premium at once.</p>")
 
-desk("indexation", "Annual increase", 0.8, "Choosing per item: np.where",
+desk("indexation", "Annual increase", 0.9, "Choosing per item: np.where",
  "<p>Every year premiums go up. The rule this year:</p>"
  "<ul><li>policyholders under 60 go up 6%;</li><li>everyone 60 or older goes up 3%.</li></ul>"
  "<p>Work out each new premium, and how much extra income the increase brings in altogether.</p>",
@@ -326,16 +326,15 @@ desk("streaks", "Missed payments", 1.5, "Working with text: in, count, replace a
  "<p>Strings answer questions too: <code>\"MMM\" in h</code> is True when three misses sit side by side.</p>"
  "<p>For the longest run, turn every P into a space and split: <code>h.replace(\"P\", \" \").split()</code> leaves just the runs of Ms, and <code>len</code> measures each.</p>")
 
-desk("outliers", "Suspicious claims", 6.0, "Statistics on arrays: mean, std and a cut-off",
- "<p>The fraud team flags any claim far bigger than usual. Today's rule:</p>"
- "<ul><li>Reversals (negative amounts, money coming back) aren't claims: leave them out of the statistics.</li>"
- "<li>Work out the mean and standard deviation of the real claims, using numpy's <code>.std()</code>.</li>"
- "<li><code>cutoff</code> is the mean plus 3 standard deviations. Flag every claim above it.</li></ul>",
- [["amount", "numpy array of claim amounts; negatives are reversals"]],
- [["cutoff", "mean + 3 x std of the positive amounts"], ["n_flagged", "how many claims are above the cut-off"], ["flagged_total", "the total of the flagged claims"]],
- "real = ...      # just the positive amounts\ncutoff = ...\nn_flagged = ...\nflagged_total = ...\n",
- "<p>A mask filters first: <code>amount[amount &gt; 0]</code>. Then arrays have <code>.mean()</code> and <code>.std()</code>.</p>"
- "<p>Compare the whole <code>amount</code> array to the cut-off for the flags. The reversals are negative, so they never get flagged.</p>")
+desk("worstweek", "Worst week", 6.0, "Statistics on arrays: a rolling total",
+ "<p>The reinsurer's storm cover is priced on the worst seven days in a row, not the worst single day. <code>daily</code> is the total claims paid on each day, in order.</p>"
+ "<ul><li><code>weekly</code>: an array where <code>weekly[i]</code> is the total of days <code>i</code> to <code>i + 6</code>. So it's 6 shorter than <code>daily</code>.</li>"
+ "<li><code>worst_start</code>: the day the worst seven days started.</li><li><code>worst_total</code>: the total for those seven days.</li></ul>",
+ [["daily", "numpy array: claims paid on each day, in order"]],
+ [["weekly", "every seven-day total"], ["worst_start", "where the worst one starts"], ["worst_total", "its total"]],
+ "weekly = ...\nworst_start = ...\nworst_total = ...\n",
+ "<p>Adding up seven numbers for every day is a loop inside a loop. There's a trick: a running total (<code>np.cumsum</code>) means any seven-day total is one subtraction of two running totals.</p>"
+ "<p>Put a 0 in front of the running total so the first week works too, then subtract the array from itself shifted by 7.</p>")
 
 # ---- the bosses: each uses its stage's ideas on a new, harder problem
 desk("reconcile", "Boss: Bank reconciliation", 3.0, "Boss: text, dictionaries, loops and if on a messy statement",
@@ -390,16 +389,15 @@ desk("bordereau", "Boss: Reinsurance recoveries", 4.0, "Boss: cleaning, merge, n
  "<p>After the merge, <code>.clip(lower=0)</code> keeps the part above R50 000 from going negative. Group by product, then <code>.reindex(...)</code> with <code>fill_value=0</code> puts in any product with no big claims.</p>")
 
 # ---- practice: more goes at each stage 1 idea, in other corners of the office
-desk("avgprem", "Average premium", 0.4, "Practice: a running total and a count",
- "<p>Pricing wants two numbers from today's premiums: the <b>average</b> premium, and the <b>smallest</b> one.</p>"
- "<p>An average is a running total divided by how many items there were. Keep both as you walk the list.</p>",
+desk("abovavg", "Above average", 0.7, "Practice: two passes over one list",
+ "<p>Pricing wants to know how lopsided today's premiums are: the <b>average</b> premium, and <b>how many</b> premiums are above it.</p>"
+ "<p>You can't count the ones above the average until you know the average, so this takes two goes through the list.</p>",
  [["premiums", "a plain Python list of today's premiums"]],
- [["average", "the average premium"], ["smallest", "the smallest premium"]],
- "total = 0\ncount = 0\nsmallest = premiums[0]\nfor p in premiums:\n    # add to the total, count it, and keep the smallest so far\n    ...\naverage = ...\n",
- "<p>Inside the loop: <code>total = total + p</code>, <code>count = count + 1</code>, and an <code>if p &lt; smallest:</code> that replaces <code>smallest</code>.</p>"
- "<p>Shortcut: <code>sum(premiums) / len(premiums)</code> and <code>min(premiums)</code>.</p>")
-
-desk("bankbal", "Bank balance", 0.5, "Practice: a running balance",
+ [["average", "the average premium"], ["n_above", "how many premiums are above the average"]],
+ "average = ...\nn_above = ...\n",
+ "<p>First pass: a running total, divided by how many premiums there are. Second pass: walk the list again and count every premium bigger than that average.</p>"
+ "<p>A list comprehension can do the second pass in one line: <code>[p for p in premiums if ...]</code>, then take its length.</p>")
+desk("bankbal", "Bank balance", 0.7, "Practice: a running balance",
  "<p>Treasury tracks the company's current account. It starts the period at <code>opening</code>, and each number in <code>flows</code> is one day's net cash in (positive) or out (negative), in order.</p>"
  "<ul><li><code>closing</code>: the balance after the last day.</li><li><code>lowest</code>: the lowest balance at the end of any day.</li><li><code>days_negative</code>: how many days ended overdrawn (below 0).</li></ul>",
  [["opening", "the balance before the first day"], ["flows", "a list of daily net cash flows, in order"]],
@@ -408,7 +406,7 @@ desk("bankbal", "Bank balance", 0.5, "Practice: a running balance",
  "<p>The balance is a running total that starts at <code>opening</code>. After adding each day's flow, compare it with the lowest so far and check whether it's below 0.</p>"
  "<p>Careful: <code>lowest</code> is the lowest balance <i>after</i> a day, so don't start it at <code>opening</code> unless you then also check every day. Starting it at <code>float(\"inf\")</code> is the safe way.</p>")
 
-desk("agebands", "Age bands", 0.3, "Practice: if, elif and else",
+desk("agebands", "Age bands", 0.7, "Practice: if, elif and else",
  "<p>Marketing wants today's applicants split into three age bands:</p>"
  "<ul><li>young: under 30;</li><li>middle: 30 to 59;</li><li>older: 60 and up.</li></ul>"
  "<p>Every applicant lands in exactly one band. That's what <code>if</code>, <code>elif</code> and <code>else</code> are for: Python tries each test in turn and runs only the first one that's true.</p>",
@@ -418,7 +416,7 @@ desk("agebands", "Age bands", 0.3, "Practice: if, elif and else",
  "<p>Once <code>a &lt; 30</code> has failed, you already know <code>a</code> is at least 30, so the <code>elif</code> only needs <code>a &lt; 60</code>.</p>"
  "<p>Check: the three counts should add up to <code>len(ages)</code>.</p>")
 
-desk("excess", "Claim excess", 0.5, "Practice: if, elif and else with amounts",
+desk("excess", "Claim excess", 1.2, "Practice: if, elif and else with amounts",
  "<p>Household claims have an excess and a limit:</p>"
  "<ul><li>the first R1 000 of every claim is the client's own (so a claim of R1 000 or less pays nothing);</li>"
  "<li>above that, the insurer pays the amount minus R1 000;</li><li>but never more than R50 000 on one claim.</li></ul>"
@@ -429,7 +427,7 @@ desk("excess", "Claim excess", 0.5, "Practice: if, elif and else with amounts",
  "<p>The limit kicks in when <code>c - 1000</code> is more than 50 000. Order matters in an <code>elif</code> chain: test the excess first, then the limit, then the normal case.</p>"
  "<p>Shortcut: <code>min(max(c - 1000, 0), 50000)</code> does all three rules in one line.</p>")
 
-desk("loyalty", "Loyalty bonus", 0.6, "Mixing it up: and, or, elif in one loop",
+desk("loyalty", "Loyalty bonus", 0.7, "Mixing it up: and, or, elif in one loop",
  "<p>Once a year loyal clients get money back:</p>"
  "<ul><li>10% of their premium if they've been with us <b>5 years or more and made no claims</b>;</li>"
  "<li>otherwise 5% if they've been with us <b>3 years or more and made at most 1 claim</b>;</li><li>otherwise nothing.</li></ul>"
@@ -449,7 +447,7 @@ desk("claimq", "Claims queue", 0.6, "Mixing it up: a loop that stops early",
  "<p><code>break</code> jumps straight out of a loop. Put it inside an <code>if c &gt; left:</code>, and pay the claim after that.</p>"
  "<p>A <code>while</code> loop works too: keep going while there are claims left and the next one fits.</p>")
 
-desk("premfn", "Premium rule", 0.5, "Functions: def and return",
+desk("premfn", "Premium rule", 1.0, "Functions: def and return",
  "<p>The pricing team wants its rule written once as a <b>function</b>, so every desk can use the same one:</p>"
  "<ul><li>rate per R1 000 of cover: 1.2 under age 40, 2.5 from 40 to 59, 6.0 from 60;</li><li>premium = cover / 1000 &times; rate.</li></ul>"
  "<p>Write <code>premium(age, cover)</code>, then use it to add up the premiums for today's applicants. The office tests your function on a few ages of its own, including the ones on the edges.</p>",
@@ -459,15 +457,16 @@ desk("premfn", "Premium rule", 0.5, "Functions: def and return",
  "<p>A function's body is indented under <code>def</code>. <code>return</code> hands a value back to whoever called it; without one, the function gives back <code>None</code>.</p>"
  "<p>Inside, an <code>if</code> / <code>elif</code> / <code>else</code> picks the rate. Check the edges: age 40 pays 2.5, and age 60 pays 6.0.</p>")
 
-desk("commfn", "Commission function", 0.6, "Mixing it up: a function with an if inside",
- "<p>Same broker rule as Broker commission (10% of the first R5 000, 5% of the rest), but this time finance wants it as a function, and each policy's commission, not just the total.</p>"
- "<ul><li><code>commission_on(p)</code>: the commission on one premium.</li><li><code>commissions</code>: a list with each premium's commission, in order.</li><li><code>top</code>: the biggest single commission.</li></ul>",
- [["premiums", "a plain Python list of today's premiums"]],
- [["commission_on", "your function"], ["commissions", "one commission per premium"], ["top", "the biggest commission"]],
- "def commission_on(p):\n    ...\n\ncommissions = []\nfor p in premiums:\n    ...\ntop = ...\n",
- "<p>Write the rule once in the function, with an <code>if</code> for premiums up to R5 000. Then the loop is just <code>commissions.append(commission_on(p))</code>.</p>"
- "<p>A list comprehension does the loop in one line: <code>[commission_on(p) for p in premiums]</code>.</p>")
-
+desk("trimfn", "Trimmed average", 0.7, "Mixing it up: a function that takes a whole list",
+ "<p>Sales wants to compare branches by a normal day's sales. A plain average is no good: one branch had a huge one-off deal, another had a day the system was down. So finance uses a <b>trimmed average</b>: sort the days, drop the <code>cut</code> smallest and the <code>cut</code> biggest, and average what's left.</p>"
+ "<ul><li><code>trimmed_mean(values, cut=1)</code>: the trimmed average of a list. If you leave out <code>cut</code>, it drops one from each end.</li>"
+ "<li><code>by_branch</code>: a dictionary from each branch to its trimmed average (with <code>cut=1</code>).</li>"
+ "<li><code>best_branch</code>: the branch with the highest one.</li></ul>",
+ [["sales", "a dictionary: each branch name to its list of daily sales"]],
+ [["trimmed_mean", "your function"], ["by_branch", "dict: branch to trimmed average"], ["best_branch", "the branch with the highest"]],
+ "def trimmed_mean(values, cut=1):\n    ...\n\nby_branch = ...\nbest_branch = ...\n",
+ "<p><code>sorted(values)</code> gives a new list from smallest to biggest. A slice can then drop both ends at once; think about where it should stop when <code>cut</code> is 0.</p>"
+ "<p>Loop over the dictionary's keys to fill <code>by_branch</code>, then find the key with the biggest value.</p>")
 desk("prodcount", "Product counts", 0.4, "Dictionaries: counting per name",
  "<p>Sales want to know how many of each product sold today, and which sold most.</p>"
  "<p>A <b>dictionary</b> maps keys to values, like <code>{\"Funeral\": 12, \"Life\": 7}</code>. You don't need to know the product names in advance: add each key the first time you see it.</p>",
@@ -477,7 +476,7 @@ desk("prodcount", "Product counts", 0.4, "Dictionaries: counting per name",
  "<p><code>counts.get(p, 0)</code> gives the count so far, or 0 if <code>p</code> isn't in the dictionary yet. Add 1 and store it back with <code>counts[p] = ...</code>.</p>"
  "<p><code>max(counts, key=counts.get)</code> gives the key with the biggest value.</p>")
 
-desk("ratecard", "Rate card", 0.5, "Practice: looking things up in a dictionary",
+desk("ratecard", "Rate card", 0.7, "Practice: looking things up in a dictionary",
  "<p>Today's rate card arrives as a dictionary: <code>rates[\"Funeral\"]</code> is the rate per R1 000 of cover for funeral policies. The rates move a little every day.</p>"
  "<p>Each sale's premium is its product's rate &times; cover / 1000. Work out every premium, in order, and the total.</p>",
  [["rates", "dict: product name to rate per R1 000"], ["product", "a list of product names, one per sale"], ["cover", "a list of cover amounts, same order"]],
@@ -486,7 +485,7 @@ desk("ratecard", "Rate card", 0.5, "Practice: looking things up in a dictionary"
  "<p>Square brackets look a key up: <code>rates[p]</code>. Then multiply by <code>c / 1000</code> and append.</p>"
  "<p>Print <code>rates</code> in the scratchpad first to see what today's card looks like.</p>")
 
-desk("newclients", "New and lost clients", 0.5, "Sets: what's new, what's gone",
+desk("newclients", "New and lost clients", 1.2, "Sets: what's new, what's gone",
  "<p>Two lists of client ids arrive: yesterday's in-force clients and today's. Each id appears at most once in each list.</p>"
  "<ul><li><code>n_new</code>: clients in today's list who weren't there yesterday.</li><li><code>n_lost</code>: clients who were there yesterday but are gone today.</li><li><code>n_stayed</code>: clients in both.</li></ul>"
  "<p>A <b>set</b> holds each value once and answers <code>x in s</code> instantly, however big it is. Two sets can be compared in one go.</p>",
@@ -496,16 +495,16 @@ desk("newclients", "New and lost clients", 0.5, "Sets: what's new, what's gone",
  "<p>Set maths: <code>new - old</code> is what's in today but not yesterday, <code>old &amp; new</code> is what's in both. <code>len(...)</code> counts them.</p>"
  "<p>Looping works too: <code>if t not in old:</code> for each <code>t</code> in today.</p>")
 
-desk("crosssell", "Cross-sell", 0.5, "Practice: sets of clients",
- "<p>Marketing wants to know how well life and funeral sell to the same people. Two lists of client ids: everyone with a life policy, and everyone with a funeral policy.</p>"
- "<ul><li><code>n_both</code>: clients with both.</li><li><code>n_any</code>: clients with at least one (count each person once).</li><li><code>only_life</code>: clients with life but no funeral.</li></ul>",
- [["life", "client ids with a life policy"], ["funeral", "client ids with a funeral policy"]],
- [["n_both", "clients with both"], ["n_any", "clients with at least one"], ["only_life", "life but not funeral"]],
- "l = set(life)\nf = set(funeral)\nn_both = ...\nn_any = ...\nonly_life = ...\n",
- "<p><code>&amp;</code> is both, <code>|</code> is either (each once), <code>-</code> is in the first but not the second.</p>"
- "<p>Check: <code>n_any</code> should be <code>len(life) + len(funeral) - n_both</code>.</p>")
-
-desk("polcodes", "Policy codes", 0.5, "Text: split a string into parts",
+desk("territory", "Coverage gaps", 0.6, "Practice: building one set from many",
+ "<p>Every sales agent covers a patch of postcodes. Today's website leads came from all over, and the sales manager wants to know where the patches don't fit:</p>"
+ "<ul><li><code>n_uncovered</code>: how many <i>different</i> postcodes sent a lead that no agent covers.</li>"
+ "<li><code>n_shared</code>: how many postcodes are in two or more agents' patches, where agents could end up calling the same people.</li></ul>",
+ [["leads", "a list of postcodes, one per lead (the same postcode can come up many times)"], ["areas", "a dictionary: each agent to the list of postcodes they cover"]],
+ [["n_uncovered", "lead postcodes nobody covers"], ["n_shared", "postcodes covered by 2 or more agents"]],
+ "n_uncovered = ...\nn_shared = ...\n",
+ "<p>Start with an empty set and add every agent's postcodes to it: that's everything covered. Any lead postcode not in it is a gap, and a set of the leads counts each postcode once.</p>"
+ "<p>For the shared ones, keep a second set: when a postcode is already in the covered set before you add it, it's shared.</p>")
+desk("polcodes", "Policy codes", 0.8, "Text: split a string into parts",
  "<p>Every policy has a code like <code>KZN-FUN-004211</code>: the region, the product and a number, with a dash between them. Region codes aren't all the same length (GP, WC, KZN, EC, FS), so you can't just take the first two letters.</p>"
  "<ul><li><code>n_funeral</code>: how many are funeral policies (product <code>FUN</code>).</li><li><code>by_region</code>: how many policies per region code.</li></ul>",
  [["codes", "a list of policy codes"]],
@@ -523,7 +522,7 @@ desk("names", "Name tidy-up", 0.6, "Mixing it up: text, then a dictionary",
  "<p><code>n.split()</code> with no argument splits on any run of spaces and drops the ones at the ends; <code>\" \".join(...)</code> glues the words back with single spaces. <code>.title()</code> fixes the capitals.</p>"
  "<p>Then count the clean names in a dictionary, as in Product counts.</p>")
 
-desk("instalfn", "Instalments", 0.5, "Functions: default values for arguments",
+desk("instalfn", "Instalments", 0.9, "Functions: default values for arguments",
  "<p>Clients pay their annual premium in 1, 2, 4 or 12 instalments. Billing wants one function for it, <code>instalment(annual, frequency=12, fee=0)</code>:</p>"
  "<ul><li>it gives back <code>annual / frequency + fee</code>;</li><li>if you leave out <code>frequency</code> it means monthly (12), and if you leave out <code>fee</code> it means no fee.</li></ul>"
  "<p>Then use it twice: each client's instalment at their own frequency, and what the whole book would bring in each month if everyone paid monthly.</p>",
@@ -533,16 +532,18 @@ desk("instalfn", "Instalments", 0.5, "Functions: default values for arguments",
  "<p>A default goes in the <code>def</code> line: <code>def instalment(annual, frequency=12, fee=0):</code>. Then <code>instalment(1200)</code> is 100, <code>instalment(1000, 4)</code> is 250, and <code>instalment(1000, 12, 5)</code> adds a R5 fee.</p>"
  "<p>For <code>monthly_total</code>, call it with just the annual premium and let the default do the rest.</p>")
 
-desk("lapsefn", "Lapse check", 0.5, "Mixing it up: a function that answers True or False",
- "<p>Same payment histories as Missed payments: 12 letters, <code>P</code> for paid and <code>M</code> for missed. A policy lapses if it ever missed 3 months in a row.</p>"
- "<p>Write the rule as <code>is_lapsed(history)</code>, giving back <code>True</code> or <code>False</code> for one history. Then use it to count today's lapses and add up the premium they took with them.</p>",
- [["history", "a list of 12-letter strings, one per policy"], ["premiums", "a list of each policy's premium, same order"]],
- [["is_lapsed", "your function: True if a history has 3 Ms in a row"], ["n_lapsed", "how many policies lapsed"], ["lost_premium", "the premium of the lapsed policies"]],
- "def is_lapsed(history):\n    ...\n\nn_lapsed = 0\nlost_premium = 0\nfor h, p in zip(history, premiums):\n    ...\n",
- "<p>A comparison is already True or False, so the function can be one line: <code>return \"MMM\" in history</code>.</p>"
- "<p>A function that answers True or False reads well in an <code>if</code>: <code>if is_lapsed(h):</code>.</p>")
-
-desk("helpers", "Underwriting helpers", 0.7, "Mixing it up: small functions that call each other",
+desk("behindfn", "Months behind", 1.6, "Mixing it up: a function that reads a string from the end",
+ "<p>Each policy's last 12 months arrive as one string, oldest month first: <b>P</b> for paid and <b>M</b> for missed, like <code>PPPPMPPPPMMM</code>.</p>"
+ "<p>Collections only cares about where each policy stands <i>now</i>: the missed months at the end of the string, since the last payment. Earlier misses were caught up.</p>"
+ "<ul><li><code>months_behind(history)</code>: how many months in a row are missed at the end. <code>PPPPMPPPPMMM</code> is 3; a history that ends in P is 0.</li>"
+ "<li><code>n_behind</code>: how many policies are behind right now.</li>"
+ "<li><code>owed</code>: what they owe altogether: each policy's months behind times its monthly premium.</li></ul>",
+ [["history", "a list of 12-letter strings, one per policy"], ["premiums", "a list of monthly premiums, in the same order"]],
+ [["months_behind", "your function"], ["n_behind", "policies behind now"], ["owed", "months behind times premium, added up"]],
+ "def months_behind(history):\n    ...\n\nn_behind = ...\nowed = ...\n",
+ "<p>Walk the string backwards and stop at the first P: <code>reversed(history)</code> gives the letters from the end, and <code>break</code> leaves a loop early.</p>"
+ "<p>Or let a string method do it: <code>.rstrip(\"M\")</code> takes every M off the end. Compare the lengths before and after.</p>")
+desk("helpers", "Underwriting helpers", 1.1, "Mixing it up: small functions that call each other",
  "<p>Underwriting loads the premium for a high BMI. Build it from small helpers, each doing one job:</p>"
  "<ul><li><code>bmi(weight, height)</code>: weight / height&sup2; (kg and metres);</li>"
  "<li>a loading for that BMI: 0 under 30, 25% from 30 to under 35, 50% from 35;</li>"
@@ -554,7 +555,7 @@ desk("helpers", "Underwriting helpers", 0.7, "Mixing it up: small functions that
  "<p>One function can call another: inside <code>risk_premium</code>, write <code>loading(bmi(weight, height))</code>. Each helper is short and easy to check on its own in the scratchpad.</p>"
  "<p><code>**</code> is power: <code>height ** 2</code>. A BMI of exactly 30 gets the 25% loading.</p>")
 
-desk("compfilter", "Quick lists", 0.4, "Comprehensions: a list in one line",
+desk("compfilter", "Quick lists", 0.6, "Comprehensions: a list in one line",
  "<p>Two jobs on today's premiums, both new lists built from the old one:</p>"
  "<ul><li><code>big</code>: just the premiums over R5 000, in the order they came;</li>"
  "<li><code>with_vat</code>: every premium with 15% VAT added (times 1.15).</li></ul>",
@@ -564,7 +565,7 @@ desk("compfilter", "Quick lists", 0.4, "Comprehensions: a list in one line",
  "<p>A <b>list comprehension</b> builds a list in one line: <code>[p * 1.15 for p in premiums]</code>. Put an <code>if</code> on the end to keep only some: <code>[p for p in premiums if p &gt; 5000]</code>.</p>"
  "<p>It's still a loop underneath, so it costs a tick per premium, but it's shorter and harder to get wrong.</p>")
 
-desk("dictcomp", "Policy lookup", 0.5, "Practice: dictionary comprehensions",
+desk("dictcomp", "Policy lookup", 0.6, "Practice: dictionary comprehensions",
  "<p>Build two lookups from today's lists, so other desks can find a policy's premium by its number:</p>"
  "<ul><li><code>monthly</code>: every policy number to its monthly premium;</li>"
  "<li><code>annual_big</code>: only policies paying R1 000 or more a month, to their premium for the year (12 times).</li></ul>",
@@ -574,7 +575,7 @@ desk("dictcomp", "Policy lookup", 0.5, "Practice: dictionary comprehensions",
  "<p>A dictionary comprehension uses braces and a colon: <code>{i: p for i, p in zip(policy_ids, premiums)}</code>. The <code>if</code> on the end works the same as in a list one.</p>"
  "<p><code>dict(zip(policy_ids, premiums))</code> builds the first one with no loop of your own.</p>")
 
-desk("compnest", "Rate check", 0.7, "Mixing it up: comprehensions with if and else inside",
+desk("compnest", "Rate check", 1.3, "Mixing it up: comprehensions with if and else inside",
  "<p>Underwriting wants each applicant's rate per R1 000 of cover, the total premium, and a head count per age band:</p>"
  "<ul><li>smokers pay 6.0; non-smokers aged 50 or more pay 2.5; everyone else pays 1.2;</li>"
  "<li><code>total</code> is rate &times; cover / 1000, added up;</li>"
@@ -602,7 +603,7 @@ desk("superpy", "Super boss: The great migration", 6.0, "Super boss: functions, 
  "<p>Keep a dictionary from policy number to a small dictionary of its details: product, cover, premium and whether it's active. Each line looks up its policy with <code>.get()</code>, then one <code>if</code>/<code>elif</code> chain decides what happens; the final <code>else</code> counts a rejection.</p>"
  "<p>Tidy before you compare: <code>.strip()</code> each part and <code>.upper()</code> the kind and number. <code>parse_amount</code> can drop R and spaces with <code>.replace</code> and turn a comma into a point.</p>")
 
-desk("fraudflags", "Fraud desk", 0.8, "Practice: building a mask from several rules",
+desk("fraudflags", "Fraud desk", 1.0, "Practice: building a mask from several rules",
  "<p>The fraud team has two red flags for a claim, and wants every claim that raises either one:</p>"
  "<ul><li>the claim is more than three times the policy's own average claim; or</li>"
  "<li>the policy started less than 60 days ago, and the claim isn't for a hospital stay.</li></ul>"
@@ -626,7 +627,7 @@ desk("unclaimed", "Unclaimed benefits", 0.6, "Practice: filtering with a mask",
  "<p>One mask does it: <code>u = died &amp; ~paid</code>. Use it to filter: <code>benefit[u].sum()</code>, <code>days_since_death[u].max()</code>.</p>"
  "<p>For the urgent ones, join <code>u</code> with a second comparison.</p>")
 
-desk("discounts", "Loyalty discounts", 0.6, "Practice: choosing between several values with np.where or np.select",
+desk("discounts", "Loyalty discounts", 1.0, "Practice: choosing between several values with np.where or np.select",
  "<p>Marketing is rewarding long-standing clients with a discount off this year's premium:</p>"
  "<ul><li>10 years or more: 15% off;</li><li>5 to 9 years: 10% off;</li><li>2 to 4 years: 5% off;</li><li>under 2 years: nothing.</li></ul>"
  "<p>Work out each client's new premium and what the discount costs the company in total.</p>",
@@ -636,7 +637,7 @@ desk("discounts", "Loyalty discounts", 0.6, "Practice: choosing between several 
  "<p><code>np.where</code> inside <code>np.where</code> handles three or four choices. <code>np.select</code> is tidier: a list of masks, a list of values, and a default.</p>"
  "<p>Order matters in <code>np.select</code>: the first mask that's True wins, so put 10 years first.</p>")
 
-desk("describe", "Claims dashboard", 0.7, "Statistics: mean, median, standard deviation and percentiles",
+desk("describe", "Claims dashboard", 1.0, "Statistics: mean, median, standard deviation and percentiles",
  "<p>Every morning the head of claims looks at one dashboard. Fill it in from today's claim amounts:</p>"
  "<ul><li>the mean and the median claim;</li><li>the standard deviation (numpy's <code>np.std</code>, which divides by n);</li>"
  "<li>the 90th and 99th percentiles (numpy's <code>np.percentile</code>, its usual method);</li>"
@@ -649,7 +650,7 @@ desk("describe", "Claims dashboard", 0.7, "Statistics: mean, median, standard de
  "<p>Arrays have <code>.mean()</code> and <code>.std()</code>. numpy has <code>np.median(a)</code> and <code>np.percentile(a, 90)</code>; give percentile a list, <code>[90, 99]</code>, to get both at once.</p>"
  "<p>The mean of a mask is the fraction of Trues: <code>(claims &gt; 100_000).mean()</code>.</p>")
 
-desk("zscores", "Branch league", 0.6, "Practice: standardising with z-scores",
+desk("zscores", "Branch league", 1.5, "Practice: standardising with z-scores",
  "<p>Sales wants to know which branches had a remarkable month, good or bad. A branch's <b>z-score</b> is how many standard deviations its sales sit from the average branch:</p>"
  "<p><code>z = (sales - mean) / std</code>, using <code>np.std</code> (dividing by n).</p>"
  "<p>Branches above 2 get a bonus; branches below -2 get a visit from head office.</p>",
@@ -668,14 +669,16 @@ desk("vecfn", "Broker statements", 0.7, "Functions that take whole arrays",
  "<p>Write the function with numpy operations and it works on a number and on an array alike: <code>np.minimum(commission, 0.35)</code> caps one rate or a million.</p>"
  "<p>Python's <code>min()</code> and an <code>if</code> only work on single numbers; on an array they raise an error.</p>")
 
-desk("clipfn", "Benefit limits", 0.6, "Practice: a function with np.clip",
- "<p>Each claim pays the amount claimed less the policy's excess, but never less than zero and never more than the limit.</p>"
- "<p>Write <code>capped_benefit(claim, excess, limit)</code> that works on single numbers and on arrays, and use it on today's claims.</p>",
- [["claim", "array of claim amounts"], ["excess", "array: each policy's excess"], ["limit", "the limit, one number for every claim"]],
- [["capped_benefit", "your function"], ["paid", "what each claim pays"], ["total", "the total paid"]],
- "def capped_benefit(claim, excess, limit):\n    ...\n\npaid = ...\ntotal = ...\n",
- "<p><code>np.clip(x, low, high)</code> pushes everything below <code>low</code> up to it and everything above <code>high</code> down to it, for a number or an array.</p>")
-
+desk("pvfn", "Settlement values", 0.9, "Practice: a function with a power, on arrays",
+ "<p>Some big claims are agreed now but paid in instalments over the years ahead. A rand paid in <code>years</code> years is worth less today, so the reserve holds each claim's <b>present value</b>: <code>amount / (1 + rate) ** years</code>.</p>"
+ "<ul><li><code>pv(amount, rate, years)</code>: the present value. The office tests it on single numbers and on whole arrays, so it must work on both.</li>"
+ "<li><code>values</code>: the present value of every claim today.</li>"
+ "<li><code>saving</code>: how much less the reserve needs than the claims' face values added up.</li></ul>",
+ [["amount", "numpy array: what each claim will pay"], ["years", "numpy array: how many years until it's paid"], ["rate", "the interest rate, like 0.08"]],
+ [["pv", "your function"], ["values", "every claim's present value"], ["saving", "face value less present value, in total"]],
+ "def pv(amount, rate, years):\n    ...\n\nvalues = ...\nsaving = ...\n",
+ "<p><code>**</code> raises to a power, and like <code>+</code> and <code>/</code> it works number by number on whole arrays.</p>"
+ "<p>A claim paid now (0 years) is worth exactly its amount, since anything to the power 0 is 1.</p>")
 desk("supernumpy", "Super boss: Hailstorm night", 5.0, "Super boss: masks, np.select, percentiles and bincount on a flood of claims",
  "<p>A hailstorm hit overnight, and twice the usual number of motor claims is waiting. Triage every one:</p>"
  "<ul><li><b>Refuse</b> (decision 0, pays nothing) anything reported more than 168 hours after the storm.</li>"
@@ -693,14 +696,17 @@ desk("supernumpy", "Super boss: Hailstorm night", 5.0, "Super boss: masks, np.se
  "<p>Make one mask per rule, each excluding the ones before it: <code>refuse</code>, then <code>wo = ~refuse &amp; (...)</code>, and so on. <code>np.select([refuse, wo, auto], [0, 3, 1], 2)</code> turns them into decisions; the same call with amounts gives the payouts.</p>"
  "<p><code>np.bincount(region, weights=payout, minlength=5)</code> adds up the payouts per region in one go. A function written with <code>np.asarray</code> and numpy operations works for one claim and for all of them.</p>")
 
-desk("annuity", "Pensioner reserves", 0.8, "Practice: lookup by index on a pension book",
- "<p>The pension fund pays its retired members a pension every year for the rest of their lives, and the auditors want to know how much money that promise needs today.</p>"
- "<p>For each pensioner the reserve is the yearly pension times <code>ax[age]</code>, the value today of R1 a year for life from that age. Give every reserve, the total, and how many pensioners need more than R1 million on their own.</p>",
- [["age", "numpy array of pensioners' ages"], ["pension", "numpy array: yearly pension, in rand"], ["ax", "numpy array, indexed by age: value of R1 a year for life"]],
- [["reserve", "one reserve per pensioner"], ["total", "all the reserves added up"], ["over_1m", "how many reserves are above R1 000 000"]],
- "reserve = []\nfor i in range(len(age)):\n    reserve.append(...)\ntotal = ...\nover_1m = ...\n",
- "<p>Same trick as Valuation: <code>ax[age]</code> looks every pensioner up at once. Then it's arrays times arrays, <code>.sum()</code>, and a mask counted with <code>.sum()</code>.</p>")
-
+desk("pensaudit", "Transfer audit", 1.1, "Practice: a lookup used to check other numbers",
+ "<p>Pensioners moving to another fund get a transfer value, and the auditor thinks some were quoted too low. The fair value is the yearly pension times <code>ax[age]</code>, the value today of R1 a year for life from that age.</p>"
+ "<ul><li><code>fair</code>: every pensioner's fair transfer value.</li>"
+ "<li><code>n_short</code>: how many quotes are more than 2% below fair.</li>"
+ "<li><code>shortfall</code>: for those quotes only, how much below fair they are, added up.</li>"
+ "<li><code>worst</code>: the position of the pensioner quoted furthest below fair, in rand.</li></ul>",
+ [["age", "numpy array of ages"], ["pension", "numpy array: yearly pension"], ["quoted", "numpy array: the transfer value they were quoted"], ["ax", "numpy array: annuity value by age"]],
+ [["fair", "fair transfer values"], ["n_short", "quotes more than 2% short"], ["shortfall", "how short those are, in total"], ["worst", "position of the biggest gap"]],
+ "fair = ...\nn_short = ...\nshortfall = ...\nworst = ...\n",
+ "<p>\"More than 2% below fair\" means the quote is less than 98% of fair.</p>"
+ "<p><code>argmax</code> gives the position of the biggest value in an array.</p>")
 desk("twoway", "Term rates", 1.0, "Two-way lookup: table[row, column]",
  "<p>Term life is priced from a grid: rows are age bands, columns are policy terms. <code>rates[2, 1]</code> is the rate per R1 000 of cover for someone in their 40s taking a 10-year term.</p>"
  "<ul><li>Row: <code>(age - 20) // 10</code>, so 20s are row 0 and 60s are row 4.</li>"
@@ -711,16 +717,17 @@ desk("twoway", "Term rates", 1.0, "Two-way lookup: table[row, column]",
  "premium = []\nfor i in range(len(age)):\n    row = ...\n    col = ...\n    premium.append(...)\ntotal = ...\n",
  "<p>A 2D array takes two index arrays at once: <code>rates[rows, cols]</code> picks one cell per applicant, where <code>rows</code> and <code>cols</code> are arrays of the same length.</p>")
 
-desk("smokerrates", "Smoker loadings", 0.8, "Practice: a two-way lookup with a True/False row",
- "<p>The reinsurer has sent separate mortality for smokers, and it wants to know how much of next year's expected claims come from smokers.</p>"
- "<p><code>qx2</code> has two rows: row 0 is non-smokers, row 1 is smokers, and the columns are ages. Expected claims for a policy are its rate times its cover.</p>",
- [["age", "numpy array"], ["smoker", "numpy array of True/False"], ["cover", "numpy array of cover"], ["qx2", "numpy array, 2 rows by 121 ages"]],
- [["expected", "each policy's expected claim"], ["total", "all expected claims"], ["smoker_share", "the fraction of the total that comes from smokers"]],
- "expected = []\nfor i in range(len(age)):\n    row = 1 if smoker[i] else 0\n    expected.append(...)\ntotal = ...\nsmoker_share = ...\n",
- "<p><code>smoker.astype(int)</code> turns True/False into 1/0, which is exactly the row number: <code>qx2[smoker.astype(int), age]</code>.</p>"
- "<p>The smokers' part is the filter trick, <code>expected[smoker].sum()</code>.</p>")
-
-desk("scenarios", "Planning scenarios", 1.0, "Practice: broadcasting a column against a row of scenarios",
+desk("ratemoves", "Rate review", 1.1, "Practice: two grids, compared",
+ "<p>The new term rate grid is out. Rows are age bands (<code>(age - 20) // 10</code>) and columns are terms (<code>term // 5 - 1</code>), the same layout as on Term rates. Before it goes live, the actuaries want to see what it does to the book:</p>"
+ "<ul><li><code>change</code>: for every policy, its new rate less its old rate.</li>"
+ "<li><code>n_up</code>: how many policies' rates go up.</li>"
+ "<li><code>worst_row</code> and <code>worst_col</code>: the row and column of the cell in the grid that went up the most.</li></ul>",
+ [["age", "numpy array of ages"], ["term", "numpy array of terms (5, 10, 15 or 20 years)"], ["old_rates", "the old grid, 5 rows by 4 columns"], ["new_rates", "the new grid, the same shape"]],
+ [["change", "new rate less old rate, per policy"], ["n_up", "policies whose rate goes up"], ["worst_row", "row of the biggest rise"], ["worst_col", "column of the biggest rise"]],
+ "change = ...\nn_up = ...\nworst_row = ...\nworst_col = ...\n",
+ "<p>Two grids of the same shape subtract cell by cell, so you can work out every cell's move once and then look the policies up in that.</p>"
+ "<p><code>argmax</code> on a grid gives one flat position; <code>np.unravel_index</code> turns it back into a row and a column.</p>")
+desk("scenarios", "Planning scenarios", 3.6, "Practice: broadcasting a column against a row of scenarios",
  "<p>Finance is planning the next five years and wants premium income under four scenarios. Each scenario has a yearly premium growth and a yearly lapse rate.</p>"
  "<p>After five years a policy's premium income is <code>premium &times; ((1 + growth) &times; (1 - lapse)) ** 5</code>, worked out for every policy in every scenario.</p>"
  "<p>Give the full table (one row per policy, one column per scenario), the total for each scenario, and the number of the worst scenario (0 to 3).</p>",
@@ -741,14 +748,14 @@ desk("superlookup", "Super boss: The pension fund", 6.0, "Super boss: 2D lookups
  "<p>Give both present values for every member, the fund's <code>funding_gap</code> (total pensions minus total contributions) and <code>worst_member</code>, the position of the member whose pension most outweighs their contributions.</p>"
  "<p>This one is optional. It's much harder than the boss, and it pays a lot.</p>",
  [["age", "numpy array, 25 to 60"], ["sex", "numpy array: 0 men, 1 women"], ["salary", "numpy array: salary this year"],
-  ["qx", "numpy array, 2 rows (men, women) by 121 ages"], ["annuity", "numpy array, 2 rows by 121 ages: value of R1 a year for life"]],
+  ["qx", "numpy array, 2 rows (men, women) by 121 ages"], ["pensaudit", "numpy array, 2 rows by 121 ages: value of R1 a year for life"]],
  [["pv_contrib", "one value per member"], ["pv_pension", "one value per member"], ["funding_gap", "total pv_pension minus total pv_contrib"], ["worst_member", "position of the biggest pv_pension - pv_contrib"]],
  "t = np.arange(45)\npv_contrib = ...\npv_pension = ...\nfunding_gap = ...\nworst_member = ...\n",
  "<p>Make a grid of ages, <code>np.minimum(age[:, None] + t, 120)</code>, one row per member and one column per year. <code>qx[sex[:, None], grid]</code> looks up the whole grid in one go.</p>"
  "<p><code>np.cumprod(1 - q, axis=1)</code> gives the chance of surviving to the end of each year; shift it one column right with a column of ones in front (<code>np.hstack</code>) to get the chance alive at the start. "
  "Pick each member's own column at 65 with <code>surv[np.arange(len(age)), 65 - age]</code>.</p>")
 
-desk("safeparse", "Broker uploads", 0.6, "try and except: carry on when a line is junk",
+desk("safeparse", "Broker uploads", 1.0, "try and except: carry on when a line is junk",
  "<p>Brokers type their premium totals into a web form, and the form takes anything. Most lines are numbers like <code>1250.00</code> or <code>3,400.50</code>; some say <code>n/a</code>, <code>TBC</code> or nothing at all.</p>"
  "<p>Write <code>to_amount(text)</code>: the number (with any commas taken out), or <code>None</code> when the text can't be read as one. The office tests it on a few lines of its own. Then add up everything that can be read, and count the lines that can't.</p>",
  [["amounts", "a list of text, one line per broker"]],
@@ -756,7 +763,7 @@ desk("safeparse", "Broker uploads", 0.6, "try and except: carry on when a line i
  "def to_amount(text):\n    return float(text.replace(\",\", \"\"))   # crashes on 'n/a'. Catch that.\n\ntotal = 0\nn_bad = 0\nfor a in amounts:\n    ...\n",
  "<p>Put the risky line inside <code>try:</code>, and under <code>except ValueError:</code> say what to do instead, here <code>return None</code>. Only that kind of error is caught; anything else still stops the script, which is what you want.</p>")
 
-desk("raisefn", "Quote rules", 0.7, "raise: refuse bad input with a clear error",
+desk("raisefn", "Quote rules", 1.1, "raise: refuse bad input with a clear error",
  "<p>The quoting system has been giving prices to 15-year-olds and to people asking for R0 of cover. Compliance wants it to refuse instead.</p>"
  "<p>Write <code>quote(age, cover)</code>: cover &times; <code>rate_per_1000[age // 10]</code> / 1000, but <b>raise a ValueError</b> when the age is under 18 or over 70, or the cover isn't above zero. "
  "The office checks it gives the right price and raises on bad input.</p>"
@@ -802,7 +809,7 @@ desk("writecsv", "Regional summary file", 0.8, "Practice: writing a file",
  "<p><code>open(name, \"w\")</code> makes a new file, and <code>f.write(...)</code> adds text; put <code>\\n</code> at the end of each line yourself. The <code>with</code> block closes it, which is when it's saved.</p>"
  "<p><code>f\"{x:.2f}\"</code> writes a number with exactly 2 decimals.</p>")
 
-desk("datesdue", "Claims ageing", 0.7, "Dates: date.fromisoformat and subtracting dates",
+desk("datesdue", "Claims ageing", 1.0, "Dates: date.fromisoformat and subtracting dates",
  "<p>The ombud asks how long claims sit with us. For every open claim, work out how many days since it was notified, then count the ones open more than 30 days and give the oldest.</p>"
  "<p>Dates arrive as text like <code>2026-02-14</code>, and <code>today</code> is today's date in the same form.</p>",
  [["notified", "a list of dates as text"], ["today", "today's date as text"]],
@@ -811,7 +818,7 @@ desk("datesdue", "Claims ageing", 0.7, "Dates: date.fromisoformat and subtractin
  "<p><code>date.fromisoformat(\"2026-02-14\")</code> makes a date. Subtract two dates and you get a gap with a <code>.days</code>.</p>"
  "<p>numpy does dates too: <code>np.array(notified, dtype=\"datetime64[D]\")</code> turns the whole list into dates at once, and subtracting <code>np.datetime64(today)</code> gives every gap in one line.</p>")
 
-desk("agecalc", "Age at valuation", 0.7, "Practice: age last birthday from a date of birth",
+desk("agecalc", "Age at valuation", 0.9, "Practice: age last birthday from a date of birth",
  "<p>Valuation works with each member's age last birthday on the valuation date. That's the difference in years, less one if this year's birthday hasn't come yet.</p>"
  "<p>Give every member's age, the average age, and how many are 65 or older.</p>",
  [["dob", "a list of dates of birth as text"], ["valuation_date", "the valuation date as text"]],
@@ -819,7 +826,7 @@ desk("agecalc", "Age at valuation", 0.7, "Practice: age last birthday from a dat
  "from datetime import date\n\nv = date.fromisoformat(valuation_date)\nages = []\nfor s in dob:\n    b = date.fromisoformat(s)\n    ...\nmean_age = ...\nn_65_plus = ...\n",
  "<p>A date has <code>.year</code>, <code>.month</code> and <code>.day</code>. Tuples compare item by item, so <code>(v.month, v.day) &lt; (b.month, b.day)</code> is True when the birthday is still to come this year, and True counts as 1.</p>")
 
-desk("graceperiod", "Grace periods", 0.8, "Practice: timedelta and date rules",
+desk("graceperiod", "Grace periods", 1.1, "Practice: timedelta and date rules",
  "<p>A policy has 30 days of grace after its premium is due. Look at every premium:</p>"
  "<ul><li>paid on or before the due date: fine;</li><li>paid after the due date but no later than 30 days after it: <b>in grace</b>;</li>"
  "<li>paid more than 30 days late, or not paid and today is already more than 30 days past due: <b>lapsed</b>.</li></ul>"
@@ -829,7 +836,7 @@ desk("graceperiod", "Grace periods", 0.8, "Practice: timedelta and date rules",
  "from datetime import date, timedelta\n\nt = date.fromisoformat(today)\nn_lapsed = 0\nn_in_grace = 0\nfor d, p in zip(due, paid_on):\n    ...\n",
  "<p><code>d + timedelta(days=30)</code> is the date 30 days on. Work out that limit once per premium, then one <code>if</code>/<code>elif</code> chain sorts it.</p>")
 
-desk("regexids", "Bank references", 0.8, "Regular expressions: re.search and groups",
+desk("regexids", "Bank references", 1.2, "Regular expressions: re.search and groups",
  "<p>Clients pay by EFT and type whatever they like as the reference: <code>EFT PMT POL-123456</code>, <code>pol 123456 monthly</code>, <code>Ref: POL123456</code>. Some don't mention a policy at all.</p>"
  "<p>Write <code>find_policy(text)</code>: the policy number written as <code>POL-</code> and its 6 digits, or <code>\"\"</code> if there isn't one. "
  "The policy is the letters POL (any case), maybe a dash or a space, then exactly 6 digits. Then count how many payments you matched and add up their amounts.</p>",
@@ -839,7 +846,7 @@ desk("regexids", "Bank references", 0.8, "Regular expressions: re.search and gro
  "<p>In a pattern, <code>\\d</code> is any digit, <code>{6}</code> means exactly six, <code>[- ]?</code> is an optional dash or space, and brackets <code>( )</code> capture a part you want back with <code>m.group(1)</code>. "
  "Pass <code>re.I</code> to ignore case. <code>re.search</code> gives <code>None</code> when nothing matches.</p>")
 
-desk("regexphone", "Cellphone clean-up", 0.8, "Practice: re.sub and re.fullmatch",
+desk("regexphone", "Cellphone clean-up", 1.0, "Practice: re.sub and re.fullmatch",
  "<p>Marketing wants to send SMS reminders, but the cellphone numbers were typed every which way: <code>082 123 4567</code>, <code>+27 82 123 4567</code>, <code>(082) 123-4567</code>, <code>27821234567</code>.</p>"
  "<p>Write <code>clean_phone(text)</code>: take out spaces, dashes and brackets; turn a leading <code>+27</code>, or a leading <code>27</code> on an 11-digit number, into <code>0</code>; "
  "then give it back only if it's a 0, then 6, 7 or 8, then 8 more digits. Otherwise give back <code>\"\"</code>. Count the valid numbers.</p>",
@@ -1156,24 +1163,24 @@ desk("supersim", "Super boss: The reinsurance treaty", 16.0, "Super boss: compou
 
 STAGES = [
  {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "reconcile",
-  "groups": [["Loops and running totals", ["billing", "biggest", "avgprem", "bankbal"]],
+  "groups": [["Loops and running totals", ["billing", "biggest", "abovavg", "bankbal"]],
              ["if, elif and else", ["overdue", "commission", "agebands", "excess"]],
              ["Loops and conditions together", ["loyalty", "claimq", "monthend"]],
-             ["Your own functions", ["premfn", "instalfn", "commfn", "lapsefn", "helpers"]],
+             ["Your own functions", ["premfn", "instalfn", "trimfn", "behindfn", "helpers"]],
              ["Dictionaries", ["prodcount", "ratecard", "brokers"]],
-             ["Sets", ["newclients", "crosssell", "doublepay"]],
+             ["Sets", ["newclients", "territory", "doublepay"]],
              ["Working with text", ["polcodes", "names", "streaks"]]],
   "blurb": "Lists, loops, if, functions, dictionaries, sets and text. Every line costs a tick, so loops are slow, but they work."},
  {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "debitrun",
   "groups": [["Whole arrays and np.where", ["indexation", "discounts", "renewals"]],
              ["Masks: & | ~", ["underwriting", "lapses", "fraudflags"]],
              ["Filtering with a mask", ["claims", "unclaimed"]],
-             ["Statistics on arrays", ["describe", "zscores", "outliers"]],
-             ["Functions that take whole arrays", ["vecfn", "clipfn"]]],
+             ["Statistics on arrays", ["describe", "zscores", "worstweek"]],
+             ["Functions that take whole arrays", ["vecfn", "pvfn"]]],
   "blurb": "numpy opens: whole arrays at once, masks and np.where. Go back and speed up stage 1 too."},
  {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "groupcover",
-  "groups": [["Looking up by index", ["valuation", "rating", "annuity"]],
-             ["Two-way lookups", ["twoway", "smokerrates"]],
+  "groups": [["Looking up by index", ["valuation", "rating", "pensaudit"]],
+             ["Two-way lookups", ["twoway", "ratemoves"]],
              ["Broadcasting", ["quotes", "scenarios", "fullval"]]],
   "blurb": "Index one array with another, and stretch columns and rows into tables."},
  {"id": "toolkit", "name": "Files, dates, text and errors", "need": 3, "tools": ["numpy", "toolkit"], "boss": "monthclose",
@@ -1241,7 +1248,7 @@ EVENTS = [
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
 # Optional tasks that stretch further than the basics, marked "harder" in the list. They pay more.
-HARDER = {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "outliers", "renewals", "fullval", "boardpack", "launch", "orsa"}
+HARDER = {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "worstweek", "renewals", "fullval", "boardpack", "launch", "orsa"}
 # These were the bosses before the bosses got their own problems. A save that beat one keeps its stage open.
 OLD_BOSSES = {"toolkit": "monthclose", "python": "monthend", "numpy": "renewals", "lookups": "fullval", "pandas": "boardpack", "oop": "launch", "sim": "orsa"}
 
@@ -1289,13 +1296,88 @@ SHOP = [
 ]
 # What the old one-step upgrades cost. A save that owned one gets that money back once, to buy the new tiers.
 REFUND_PERKS = {"juniors": 15000, "overtime": 4000000, "express": 60000000, "legal": 250000, "drplan": 400000, "training": 3000, "goldclients": 8000000}
-SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
+SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["supplies", "Supplies"], ["office", "The office"]]
+
+# Supplies: the only things that get used up. Few on purpose, and none of them touches your code.
+# Their price is a number of days of the whole office's income, so they stay worth thinking about at every stage.
+SUPPLIES = [
+ {"id": "waiver", "cat": "supplies", "name": "Fine waiver", "days": 3, "max": 3, "needs": "stage:2",
+  "blurb": "The next time a task jams on the shift, its fine is waived. You still pay that day's wages, and the task still comes off the floor. Hold up to 3."},
+ {"id": "temps", "cat": "supplies", "name": "Temp staff for 20 days", "days": 4, "needs": "stage:2",
+  "blurb": "Wages drop 20% for the next 20 shift days. Buying again while they're in adds 20 more days."},
+]
+
+# The career ladder: your title follows the stages you've beaten. Each promotion opens more of the office to decorate.
+RANKS = [
+ {"name": "Junior Clerk", "line": "Your first day. The billing run is yours."},
+ {"name": "Clerk", "line": "You beat the plain Python boss. A quiet corner, an oak desk and a cactus are on offer."},
+ {"name": "Senior Clerk", "line": "numpy is second nature now. Standing desks and the city print open up."},
+ {"name": "Analyst", "line": "Lookups and broadcasting done. A glass meeting room and the mortality poster open up."},
+ {"name": "Senior Analyst", "line": "Files, dates, text and errors are under control. Walnut and the midnight theme open up."},
+ {"name": "Actuarial Officer", "line": "pandas tables are your daily bread. The top-floor suite and a bonsai open up."},
+ {"name": "Actuary", "line": "Your own classes, modules and tests. The framed first policy opens up."},
+ {"name": "Chief Actuary", "line": "The solvency boss is beaten. The corner office is yours to furnish."},
+]
+
+# Office decor: bought once, then picked from what you own. It only changes how the office looks.
+# rank = the title you need before it's on sale. stall = only sold at the market stall, which rotates.
+DECOR_SLOTS = [["room", "Room"], ["desk", "Desk"], ["plant", "Plant"], ["wall", "Wall"], ["theme", "Colour theme"], ["curio", "Shelf"]]
+DECOR = [
+ {"id": "openplan", "slot": "room", "name": "Open-plan floor", "price": 0, "rank": 0, "base": True},
+ {"id": "nook", "slot": "room", "name": "A quiet corner", "price": 40000, "rank": 1, "blurb": "A window seat at the end of the floor."},
+ {"id": "glassroom", "slot": "room", "name": "Glass meeting room", "price": 8000000, "rank": 3, "blurb": "Glass walls and a view of the car park."},
+ {"id": "suite", "slot": "room", "name": "Top-floor suite", "price": 150000000, "rank": 5, "blurb": "A long window over the city."},
+ {"id": "cornerroom", "slot": "room", "name": "The corner office", "price": 2000000000, "rank": 7, "blurb": "Two walls of windows. Only for the Chief Actuary."},
+ {"id": "hotdesk", "slot": "desk", "name": "Hot desk", "price": 0, "rank": 0, "base": True},
+ {"id": "oak", "slot": "desk", "name": "Oak desk", "price": 25000, "rank": 1, "blurb": "Solid, a bit scratched, and yours."},
+ {"id": "standing", "slot": "desk", "name": "Standing desk", "price": 1500000, "rank": 2, "blurb": "For long test runs on your feet."},
+ {"id": "walnut", "slot": "desk", "name": "Walnut partners' desk", "price": 40000000, "rank": 4, "blurb": "Room for two screens and a lamp."},
+ {"id": "noplant", "slot": "plant", "name": "No plant", "price": 0, "rank": 0, "base": True},
+ {"id": "herbs", "slot": "plant", "name": "Pot of herbs", "price": 3000, "rank": 0, "blurb": "Basil on the windowsill."},
+ {"id": "cactus", "slot": "plant", "name": "Cactus", "price": 30000, "rank": 1, "blurb": "Hard to kill, like a good script."},
+ {"id": "monstera", "slot": "plant", "name": "Monstera", "price": 6000000, "rank": 3, "blurb": "Big split leaves."},
+ {"id": "bonsai", "slot": "plant", "name": "Bonsai", "price": 120000000, "rank": 5, "blurb": "Fifty years old and trimmed weekly."},
+ {"id": "orchid", "slot": "plant", "name": "Orchid", "price": 0, "rank": 0, "reward": "plants", "blurb": "Only for finishing the plant collection."},
+ {"id": "barewall", "slot": "wall", "name": "Bare wall", "price": 0, "rank": 0, "base": True},
+ {"id": "whiteboard", "slot": "wall", "name": "Whiteboard", "price": 5000, "rank": 0, "blurb": "Shows your stage and title."},
+ {"id": "cityprint", "slot": "wall", "name": "City print", "price": 1500000, "rank": 2, "blurb": "A skyline at dusk."},
+ {"id": "poster", "slot": "wall", "name": "Mortality curve poster", "price": 10000000, "rank": 3, "blurb": "q(x) against age, on a log scale."},
+ {"id": "firstpolicy", "slot": "wall", "name": "Framed first policy", "price": 250000000, "rank": 6, "blurb": "The company's policy number 1, from 1923."},
+ {"id": "gilded", "slot": "wall", "name": "Gilded frame", "price": 0, "rank": 0, "reward": "walls", "blurb": "Only for finishing the wall collection. Your latest chart hangs in gold."},
+ {"id": "blue", "slot": "theme", "name": "Office blue", "price": 0, "rank": 0, "base": True},
+ {"id": "paper", "slot": "theme", "name": "Paper", "price": 2000, "rank": 0, "blurb": "Black on white, with strong contrast."},
+ {"id": "sand", "slot": "theme", "name": "Sandstone", "price": 50000, "rank": 1, "blurb": "Warm browns and a terracotta accent."},
+ {"id": "forest", "slot": "theme", "name": "Forest", "price": 2000000, "rank": 2, "blurb": "Deep greens."},
+ {"id": "midnight", "slot": "theme", "name": "Midnight", "price": 30000000, "rank": 4, "blurb": "Ink blue with a violet accent."},
+ {"id": "gold", "slot": "theme", "name": "Gold leaf", "price": 0, "rank": 0, "reward": "themes", "blurb": "Only for finishing the theme collection."},
+ # The shelf holds every curio you own. They're only sold at the market stall, three at a time.
+ {"id": "lavalamp", "slot": "curio", "name": "Lava lamp", "price": 8000, "rank": 0, "stall": True, "blurb": "Slow orange blobs."},
+ {"id": "radio", "slot": "curio", "name": "Valve radio", "price": 60000, "rank": 1, "stall": True, "blurb": "Plays the cricket, badly."},
+ {"id": "calculator", "slot": "curio", "name": "Old adding machine", "price": 400000, "rank": 1, "stall": True, "blurb": "From before anyone had numpy."},
+ {"id": "globe", "slot": "curio", "name": "Desk globe", "price": 3000000, "rank": 2, "stall": True, "blurb": "For the reinsurance treaties."},
+ {"id": "fishtank", "slot": "curio", "name": "Fish tank", "price": 25000000, "rank": 4, "stall": True, "blurb": "Three fish called Mean, Median and Mode."},
+ {"id": "neon", "slot": "curio", "name": "Neon q(x) sign", "price": 90000000, "rank": 5, "stall": True, "blurb": "Glows blue after hours."},
+ {"id": "telescope", "slot": "curio", "name": "Brass telescope", "price": 0, "rank": 0, "reward": "curios", "blurb": "Only for finishing the curio collection."},
+ {"id": "nameplate", "slot": "curio", "name": "Brass nameplate", "price": 0, "rank": 0, "reward": "furnished", "blurb": "Only for furnishing every room and desk. Shows your title."},
+]
+# Collections: own every item in a set to get its reward, an item you can't buy.
+COLLECTIONS = [
+ {"id": "plants", "name": "Green fingers", "items": ["herbs", "cactus", "monstera", "bonsai"], "reward": "orchid"},
+ {"id": "walls", "name": "Gallery", "items": ["whiteboard", "cityprint", "poster", "firstpolicy"], "reward": "gilded"},
+ {"id": "themes", "name": "Full palette", "items": ["paper", "sand", "forest", "midnight"], "reward": "gold"},
+ {"id": "curios", "name": "Cabinet of curios", "items": ["lavalamp", "radio", "calculator", "globe", "fishtank", "neon"], "reward": "telescope"},
+ {"id": "furnished", "name": "Fully furnished", "items": ["nook", "glassroom", "suite", "oak", "standing", "walnut"], "reward": "nameplate"},
+]
+
 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
         "bonus_days": 5, "star_days": 1.5, "super_bonus_days": 40,
         # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
-        "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5}
+        "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5,
+        # challenges and the market stall run on shift days, not real dates
+        "ch_period": 15, "ch_reward_days": 10, "ch_min_tasks": 3, "big_period": 60, "big_reward_days": 40,
+        "stall_period": 20, "stall_size": 3, "temp_days": 20, "temp_wage": 0.8}
 
 
 # Hints toward the Efficient star in plain Python, for stage 1 before numpy opens.
@@ -1312,21 +1394,17 @@ PLAIN_HINTS = {
  "streaks": ["Let the string methods do the inner work, so each policy costs only a few lines.", "Use \"M\" not in h, \"MMM\" in h, and max(map(len, h.replace(\"P\", \" \").split()), default=0) for each policy's longest run."],
  "reconcile": ["Tidy and split each line in a single expression, so each line of the statement costs only a few ticks.", "parts = line.strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split(), then received.get(ref, 0) + amount. One loop over the statement, one over billed."],
  "monthend": ["Do everything in a single loop over zip(premiums, days_late), not one loop per answer.", "Inside that one loop, add to the total, then use an if to count and add up the overdue ones."],
- "avgprem": ["Python's own sum(), len() and min() each do a whole list in one call.", "average = sum(premiums) / len(premiums), and smallest = min(premiums)."],
  "bankbal": ["One loop is all you need: update the balance, then the lowest and the count, each in a line.", "Start lowest at float(\"inf\") and use lowest = min(lowest, balance), and days_negative += balance < 0, so there's no if."],
  "agebands": ["Count two bands with a list comprehension each, and get the third by subtracting.", "n_young = len([a for a in ages if a < 30]); the same for 60+, then n_middle = len(ages) - n_young - n_older."],
  "excess": ["min() and max() together replace the whole if/elif/else chain.", "pay = min(max(c - 1000, 0), 50000), and n_paid = n_paid + (c > 1000), since True counts as 1."],
  "loyalty": ["Do it all in one loop with one if/elif, and add the bonus and the count straight away.", "Inside the loop: if y >= 5 and c == 0, add 0.10 * p and 1; elif y >= 3 and c <= 1, add 0.05 * p and 1."],
  "claimq": ["Stop as soon as a claim doesn't fit, so the loop never walks the rest of the queue.", "for c in queue: if c > left: break; then left = left - c and n_paid = n_paid + 1."],
  "premfn": ["The function can return straight from each branch, so there's no rate variable to set.", "if age < 40: return cover / 1000 * 1.2, and so on; then total = sum([premium(a, c) for a, c in zip(ages, covers)])."],
- "commfn": ["Write the rule in one return line with min() and max(), so each call costs two ticks.", "return 0.10 * min(p, 5000) + 0.05 * max(p - 5000, 0), then a list comprehension for commissions."],
  "prodcount": ["One loop with counts.get() is as lean as plain Python gets here.", "counts[p] = counts.get(p, 0) + 1, then max(counts, key=counts.get)."],
  "ratecard": ["A list comprehension builds every premium in one line.", "premiums = [rates[p] * c / 1000 for p, c in zip(product, cover)], then sum(premiums)."],
  "newclients": ["Set maths answers each question in one line, no loop.", "len(new - old), len(old - new) and len(old & new)."],
- "crosssell": ["Set maths does it: &, | and -.", "len(l & f), len(l | f) and len(l - f)."],
  "polcodes": ["One loop that splits each code once and updates both answers.", "region, product, number = c.split(\"-\"), then an if for FUN and by_region.get(region, 0) + 1."],
  "instalfn": ["A list comprehension calls the function once per client in one line.", "instalments = [instalment(a, f) for a, f in zip(annual, frequency)], and monthly_total = sum(annual) / 12 gives the same total."],
- "lapsefn": ["Make the function one line, and let a list comprehension do the counting.", "return \"MMM\" in history; then lapsed = [is_lapsed(h) for h in history] and sum(lapsed)."],
  "helpers": ["Keep each helper to a single return line.", "loading can be one line too: return 0 if b < 30 else 0.25 if b < 35 else 0.5."],
  "names": ["One loop: tidy, then count in a dictionary.", "clean = \" \".join(n.split()).title(), then counts[clean] = counts.get(clean, 0) + 1."],
 }
@@ -1363,7 +1441,6 @@ GOLD_HINTS = {
  "describe": ["Every number on the dashboard is one numpy call.", "claims.mean(), np.median(claims), claims.std(), np.percentile(claims, [90, 99]) and (claims > 100_000).mean()."],
  "zscores": ["The whole column of z-scores is one line of array maths.", "z = (sales - sales.mean()) / sales.std(); then (z > 2).sum()."],
  "vecfn": ["Write the function with numpy operations, then call it once on the whole arrays.", "return premium * (1 - np.minimum(commission, 0.35)); net = net_premium(premiums, commission)."],
- "clipfn": ["np.clip does the floor and the ceiling in one call, on the whole array.", "return np.clip(claim - excess, 0, limit), then paid = capped_benefit(claim, excess, limit)."],
  "safeparse": ["One small function does the risky bit; the loop just counts.", "try: return float(text.replace(',', '')) / except ValueError: return None, then a comprehension over amounts."],
  "raisefn": ["Raise inside the function, catch outside it.", "Check age and cover first and raise ValueError; the loop wraps quote(a, c) in try/except."],
  "fixscript": ["Three fixes, no rewrite needed.", "paid.get(key, 0) + float(amount), and range(len(policies)) or just loop over policies."],
@@ -1379,9 +1456,7 @@ GOLD_HINTS = {
  "statement": ["Dates format inside f-strings too.", "f'{name}: R{amount:,.2f} due {d:%d %B %Y}'."],
  "monthclose": ["One pass over the file, one decision per row.", "Skip other months first, then try/except the amount, then re.search the narrative."],
  "supertoolkit": ["Clean the lines first, then work with plain dicts.", "A set for repeats, try/except json.JSONDecodeError, two dicts of earliest and latest times, then sorted with a key."],
- "annuity": ["One lookup, ax[age], replaces the whole loop.", "reserve = pension * ax[age]; total = reserve.sum(); over_1m = (reserve > 1_000_000).sum()."],
  "twoway": ["Work out the row and column arrays, then index the grid once.", "premium = rates[(age - 20) // 10, term // 5 - 1] * cover / 1000."],
- "smokerrates": ["True/False as 0/1 is the row number.", "expected = qx2[smoker.astype(int), age] * cover; smoker_share = expected[smoker].sum() / total."],
  "scenarios": ["One column times one row is the whole table.", "projected = premium[:, None] * ((1 + growth) * (1 - lapse)) ** 5; totals = projected.sum(axis=0); worst = np.argmin(totals)."],
  "superlookup": ["Everything is a members-by-years grid: ages, rates, survival, contributions, discount.", "np.cumprod(1 - q, axis=1), np.hstack with a column of ones, then multiply the grids and .sum(axis=1)."],
  "supernumpy": ["Build the four masks once and reuse them for the decisions and the payouts.", "np.select for both, np.percentile(payout[payout > 0], 95), np.bincount(region, weights=payout, minlength=5)."],
@@ -1398,24 +1473,19 @@ GOLD_HINTS = {
  "doublepay": ["Put both lists in a DataFrame and let pandas spot the repeats.", "df.duplicated('ref') is True for every payment after a policy's first. Use it to pick rows, then .nunique() and .sum()."],
  "streaks": ["pandas' .str methods ask every string a question at once.", "s.str.contains('MMM') for lapses, and s.str.findall('M+') finds every run; .explode().str.len().max() measures the longest."],
  "reconcile": ["Tidy the whole statement as a pandas Series with .str methods, then group the amounts by reference.", "After .str.split(), .str[0] is the reference and .str[1] the amount. Reindex the totals on the billed references with fill_value=0."],
- "avgprem": ["numpy arrays know their own mean and minimum.", "a = np.array(premiums), then a.mean() and a.min()."],
  "bankbal": ["A running total of every day at once is a cumulative sum.", "b = opening + np.cumsum(flows) is the balance after each day. Then b[-1], b.min() and (b < 0).sum()."],
  "agebands": ["Turn ages into an array once, then count with masks.", "(a < 30).sum() counts the young; get the middle band by subtracting."],
  "excess": ["np.clip does the excess and the limit for every claim at once.", "np.clip(c - 1000, 0, 50000).sum(), and (c > 1000).sum()."],
  "loyalty": ["Two masks and two np.where calls pick every client's bonus rate at once.", "np.where((y >= 5) & (c == 0), 0.10, np.where((y >= 3) & (c <= 1), 0.05, 0.0)) * p."],
  "claimq": ["A cumulative sum tells you how much the first k claims cost, for every k.", "c = np.cumsum(queue); the claims paid are the ones where c <= reserve."],
  "premfn": ["Write the function so it works on whole arrays, then call it once.", "Inside, np.where(age < 40, 1.2, np.where(age < 60, 2.5, 6.0)) picks every rate. np.asarray makes plain numbers work too."],
- "commfn": ["np.minimum and np.maximum work on a single number and on a whole array.", "return 0.10 * np.minimum(p, 5000) + 0.05 * np.maximum(np.asarray(p) - 5000, 0), then call it once on the array."],
  "prodcount": ["pandas counts every value in one call.", "pd.Series(products).value_counts(), then .idxmax()."],
  "ratecard": ["pandas can look up every product's rate in one go with .map().", "pd.Series(product).map(rates).to_numpy() * np.array(cover) / 1000."],
  "newclients": ["np.isin asks 'is this in that list?' for every item at once.", "stays = np.isin(yesterday, today); the rest comes from counting and subtracting."],
- "crosssell": ["np.isin gives the overlap in one call.", "n_both = np.isin(life, funeral).sum(); the other two come from lengths."],
  "polcodes": ["pandas .str.split can split every code into columns at once.", "pd.Series(codes).str.split(\"-\", expand=True) gives a column per part."],
  "instalfn": ["Write the function so it works on a whole array, then call it once for each answer.", "return np.asarray(annual) / frequency + fee works on one number and on arrays."],
- "lapsefn": ["Let the function take the whole list and answer for every policy at once.", "pd.Series(history).str.contains(\"MMM\").to_numpy() gives a mask you can count and use to pick premiums."],
  "helpers": ["Make the helpers work on whole arrays, so one call does the book.", "bmi returns np.asarray(weight) / np.asarray(height) ** 2, and np.where picks the loading for every BMI at once."],
  "names": ["pandas .str methods tidy every name at once.", "s.str.split().str.join(\" \").str.title(), then .nunique() and .value_counts().idxmax()."],
- "outliers": ["Every step is one numpy call: filter, mean, std, compare.", "real = amount[amount > 0], then the cut-off, then one mask for the flags."],
  "debitrun": ["Three masks and one np.minimum do the whole run.", "ok = ~np.isnan(premium); manual = ok & (bounced >= 2); go = ok & ~manual. Then pick amounts with each mask."],
  "groupcover": ["Two lookups, one grid, no loops.", "rate[band, smoker.astype(int)] picks every rate at once, and np.minimum(cover[:, None], caps) makes the grid for by_cap."],
  "portfolio": ["Each method is one pandas line; the class just keeps the table in self.df.", "by() is self.df.groupby(col)['premium'].sum(); stressed() checks the factor, then returns Portfolio(self.df.assign(premium=...))."],
@@ -1444,6 +1514,43 @@ GOLD_HINTS = {
  "catastrophe": ["Draw all the simulated years in one call.", "rng.poisson(expected_claims, sims) gives every year's count. Then compare and take the mean."],
  "orsa": ["Same grid as Risk, plus one Poisson draw for all the catastrophe years.", "Build the deaths grid, add cats * cat_size, then np.quantile for the 99.5% point."],
 }
+
+PLAIN_HINTS.update({'abovavg': ['sum() and len() give the average without a loop; one comprehension counts the rest.', 'average = sum(premiums) / len(premiums), then len([p for p in premiums if p > average]).'], 'trimfn': ['Let sorted() and a slice do the trimming, and sum() the rest.', 'A dict comprehension fills by_branch, and max(by_branch, key=by_branch.get) picks the winner.'], 'behindfn': ['A string method can strip the misses off the end for you.', 'len(history) - len(history.rstrip("M")) is the months behind, with no loop.'], 'territory': ["set().union(...) joins every agent's list in one call.", 'Count each postcode across the agents in a dict, then the shared ones are those counted twice or more.']})
+GOLD_HINTS.update({'abovavg': ['numpy knows the mean, and a comparison makes a mask you can add up.', 'a = np.array(premiums), then a.mean() and (a > average).sum().'], 'trimfn': ["One table with a column per branch lets you trim and average them all at once.", 'pd.DataFrame(sales) puts each branch in a column; sort each column, drop the first and last rows, then .mean() and .idxmax().'], 'behindfn': ["pandas' .str methods run a string method on every history at once.", 's = pd.Series(history); s.str.len() - s.str.rstrip("M").str.len()'], 'territory': ['pandas can unpack the dictionary of lists into one column and count every postcode at once.', 'pd.Series(areas).explode().value_counts(), then .isin() for the gaps and counts >= 2 for the shared ones.'], 'worstweek': ['A running total makes every seven-day sum one subtraction.', 'c = np.concatenate([[0], np.cumsum(daily)]), then weekly = c[7:] - c[:-7].'], 'pvfn': ['One return line with ** works on numbers and arrays alike.', 'values = pv(amount, rate, years) on the whole arrays at once.'], 'pensaudit': ['One lookup and one mask answer everything.', 'fair = pension * ax[age]; short = quoted < 0.98 * fair; then gap[short].sum() and gap.argmax().'], 'ratemoves': ['Subtract the grids first, then index the difference.', 'diff = new_rates - old_rates; change = diff[(age - 20) // 10, term // 5 - 1]; np.unravel_index(diff.argmax(), diff.shape).']})
+
+# Starters are kept small on purpose: the player works out the approach. A starter names what the task wants back
+# (a variable, a function's first line, a class) and nothing more. Only the def/class lines and "# file:" lines of
+# the starter written with each task are kept. Billing's starter is the first-day tutorial, and the night batch is
+# a broken script to fix, so those two keep theirs whole.
+KEEP_STARTER = {"billing", "fixscript"}
+TYPED = {"typed1", "typed2"}
+def _slim(d):
+    spec = engine.SPEC[d["id"]]
+    out, named = [], set()
+    for line in d["starter"].split("\n"):
+        if line.startswith("# file: "):
+            if out and out[-1] != "":
+                out.append("")
+            out.append(line)
+        elif (line.startswith("def ") or line.startswith("class ")) and not (spec and spec[0][1] == "tests"):
+            if d["id"] in TYPED:   # writing the hints is the task
+                line = re.sub(r"\s*->\s*[^:]+:$", ":", line)
+                line = re.sub(r"(\w+)\s*:\s*[\w\[\]., ]+?(\s*=\s*[^,)]+)?(?=[,)])", lambda m: m.group(1) + (m.group(2) or "").replace(" ", ""), line)
+            out += [line, "    ...", ""]
+            named.add(re.match(r"(?:def|class) (\w+)", line).group(1))
+    if spec and spec[0][1] == "tests":
+        out += ["# write your test_ functions here", ""]
+    for name, kind in spec:
+        if name in named or kind in ("func", "typed", "cls", "product", "office", "portfolio", "family", "modfile", "tests"):
+            continue
+        if kind == "file":
+            out.append(f"# write {name}")
+        else:
+            out.append(f"{name} = ...")
+    return "\n".join(out).strip("\n").replace("\n\n\n", "\n\n") + "\n"
+for d in D:
+    if d["id"] not in KEEP_STARTER:
+        d["starter"] = _slim(d)
 
 # Every task gets the `shock` variable if a pandemic can reach it.
 for d in D:
@@ -1492,5 +1599,5 @@ for d in D:
         d["boss"] = True
     if d["id"] in HARDER:
         d["harder"] = True
-json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "supplies": SUPPLIES, "ranks": RANKS, "decor": DECOR, "decor_slots": DECOR_SLOTS, "collections": COLLECTIONS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")

@@ -81,14 +81,14 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "overdue", "biggest", "commission", "indexation", "lapses", "rating", "agents", "catastrophe",
          "monthend", "renewals", "fullval", "boardpack", "products", "office", "wallchart",
          "codereview", "launch", "orsa",
-         "brokers", "doublepay", "streaks", "reconcile", "outliers", "debitrun", "groupcover", "bordereau",
+         "brokers", "doublepay", "streaks", "reconcile", "worstweek", "debitrun", "groupcover", "bordereau",
          "portfolio", "solvency",
-         "avgprem", "bankbal", "agebands", "excess", "loyalty", "claimq", "premfn", "commfn",
-         "prodcount", "ratecard", "newclients", "crosssell", "polcodes", "names",
-         "instalfn", "lapsefn", "helpers",
+         "abovavg", "bankbal", "agebands", "excess", "loyalty", "claimq", "premfn", "trimfn",
+         "prodcount", "ratecard", "newclients", "territory", "polcodes", "names",
+         "instalfn", "behindfn", "helpers",
          "compfilter", "dictcomp", "compnest", "superpy",
-         "fraudflags", "unclaimed", "discounts", "describe", "zscores", "vecfn", "clipfn", "supernumpy",
-         "annuity", "twoway", "smokerrates", "scenarios", "superlookup",
+         "fraudflags", "unclaimed", "discounts", "describe", "zscores", "vecfn", "pvfn", "supernumpy",
+         "pensaudit", "twoway", "ratemoves", "scenarios", "superlookup",
          "safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "datesdue", "agecalc", "graceperiod",
          "regexids", "regexphone", "fstring", "statement", "monthclose", "supertoolkit",
          "bigcover", "newcols", "multiagg", "joinrates", "pdates", "readcsv", "pivot", "superpandas",
@@ -109,7 +109,7 @@ EVENT_DESKS = {
 }
 SHOCKED = EVENT_DESKS["pandemic"]   # these desks always get `shock` (1.0 on a normal day)
 PANDEMIC_SHOCK = 1.5
-ROWS_FIFTH = ("claims", "quotes", "cleanup", "wallchart", "outliers")
+ROWS_FIFTH = ("claims", "quotes", "cleanup", "wallchart", "worstweek")
 ROWS_CAP = ("risk", "catastrophe", "orsa", "solvency", "superpy")
 ROWS_DOUBLE = ("supernumpy",)
 ROWS_MEMBERS = ("superlookup",)
@@ -543,19 +543,16 @@ def _make_more(desk, day, n, event, rng, erng, m, q, qs):
                 {"n_unpaid": sum(1 for r in billed if r not in got),
                  "outstanding": float(sum(max(d - got.get(r, 0.0), 0.0) for r, d in billed.items())),
                  "unknown_total": unknown})
-    if desk == "outliers":
-        k = m
-        amt = np.round(rng.lognormal(np.log(18_000), 0.45, k), 2)
-        rev = rng.random(k) < 0.05
-        amt[rev] = -np.round(rng.uniform(500, 20_000, int(rev.sum())), 2)   # reversals: money coming back
-        big = rng.choice(np.flatnonzero(~rev), max(2, k // 60), replace=False)
-        amt[big] = np.round(amt[big] * rng.uniform(4, 9, len(big)), 2)
-        real = amt[amt > 0]
-        cut = real.mean() + 3 * real.std()
-        flag = amt > cut
-        return ({"amount": amt},
-                {"cutoff": float(cut), "flag": flag, "n_flagged": int(flag.sum()),
-                 "flagged_total": float(amt[flag].sum())})
+    if desk == "worstweek":
+        k = max(m, 21)
+        base = rng.lognormal(np.log(60_000), 0.3)
+        daily = rng.gamma(4, base / 4, k)
+        s = int(rng.integers(0, k - 7))
+        daily[s:s + 7] *= rng.uniform(1.8, 2.6)   # a storm week
+        daily = np.round(daily, 2)
+        w = np.convolve(daily, np.ones(7), "valid")
+        st = int(np.argmax(w))
+        return {"daily": daily}, {"weekly": w, "worst_start": st, "worst_total": float(w[st])}
     if desk == "debitrun":
         prem = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 / 12 + 60, 2)
         prem[rng.random(m) < 0.04] = np.nan                # no debit order on file yet
@@ -675,9 +672,10 @@ def _top(d):
 def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
     """Practice tasks: more goes at each idea, in new office situations.
     Stage 1 runs before pandas is loaded, so these generators stick to numpy and plain Python."""
-    if desk == "avgprem":
+    if desk == "abovavg":
         prem = [float(p) for p in np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 + 600, 2)]
-        return {"premiums": prem}, {"average": sum(prem) / len(prem), "smallest": min(prem)}
+        avg = sum(prem) / len(prem)
+        return {"premiums": prem}, {"average": avg, "n_above": sum(p > avg for p in prem)}
     if desk == "bankbal":
         opening = float(np.round(rng.uniform(300, 2500), 2))
         flows = [float(f) for f in np.round(rng.normal(15, 900, m), 2)]
@@ -723,11 +721,22 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
                  ((39, 1_000_000), 1200.0), ((85, 1_000_000), 6000.0)]
         return ({"ages": ages, "covers": covers},
                 {"premium": cases, "total": float(sum(premium_rule(a, c) for a, c in zip(ages, covers)))})
-    if desk == "commfn":
-        prem = [float(p) for p in np.round(rng.lognormal(np.log(3500), 0.7, m), 2)]
-        c = np.array([commission_rule(p) for p in prem])
-        cases = [((2000,), 200.0), ((5000,), 500.0), ((9000,), 700.0), ((0,), 0.0), ((12345.5,), 867.275)]
-        return {"premiums": prem}, {"commission_on": cases, "commissions": c, "top": float(c.max())}
+    if desk == "trimfn":
+        def tm(v, cut=1):
+            s = sorted(v)[cut:len(v) - cut]
+            return sum(s) / len(s)
+        sales = {}
+        for i in range(max(4, m // 12)):
+            base = rng.lognormal(np.log(40_000), 0.35)
+            days = np.round(rng.normal(base, base * 0.15, 12), 2)
+            j = rng.choice(12, 2, replace=False)
+            days[j[0]] = np.round(days[j[0]] * rng.uniform(3, 6), 2)       # a one-off big deal
+            days[j[1]] = np.round(days[j[1]] * rng.uniform(0.0, 0.2), 2)   # the system was down
+            sales[f"Branch {i + 1:02d}"] = [float(x) for x in days]
+        tri = {k: tm(v) for k, v in sales.items()}
+        cases = [(([5.0, 1.0, 3.0, 100.0, 2.0],), 10 / 3), (([10.0, 20.0, 30.0, 40.0], 1), 25.0),
+                 (([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2), 4.0), (([4.0, 4.0, 9.0], 0), 17 / 3)]
+        return {"sales": sales}, {"trimmed_mean": cases, "by_branch": tri, "best_branch": _top(tri)}
     if desk == "prodcount":
         prods = [str(p) for p in rng.choice(PRODUCTS, m, p=[0.42, 0.28, 0.18, 0.12])]
         s = _tally(prods)
@@ -753,13 +762,16 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         sy, st = set(y), set(t)
         return ({"yesterday": y, "today": t},
                 {"n_new": len(st - sy), "n_lost": len(sy - st), "n_stayed": len(sy & st)})
-    if desk == "crosssell":
-        pool = np.array([f"C{i:06d}" for i in range(1, int(m * 1.8) + 1)])
-        life = [str(s) for s in rng.choice(pool, m, replace=False)]
-        fun = [str(s) for s in rng.choice(pool, int(m * 0.8), replace=False)]
-        sl, sf = set(life), set(fun)
-        return ({"life": life, "funeral": fun},
-                {"n_both": len(sl & sf), "n_any": len(sl | sf), "only_life": len(sl - sf)})
+    if desk == "territory":
+        codes = np.arange(1000, 1000 + max(40, m // 3))
+        areas = {a: sorted(int(c) for c in rng.choice(codes, max(4, int(len(codes) * 0.13)), replace=False)) for a in AGENTS[:8]}
+        leads = [int(c) for c in rng.choice(codes, m)]
+        cnt = {}
+        for v in areas.values():
+            for c in v:
+                cnt[c] = cnt.get(c, 0) + 1
+        return ({"leads": leads, "areas": areas},
+                {"n_uncovered": len(set(leads) - set(cnt)), "n_shared": sum(1 for c in cnt.values() if c >= 2)})
     if desk == "polcodes":
         reg = rng.choice(REGION_CODES, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
         prod = rng.choice(PRODUCT_CODES, m, p=[0.4, 0.3, 0.18, 0.12])
@@ -786,16 +798,17 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         cases = [((1200,), 100.0), ((1000, 4), 250.0), ((1000, 12, 5), 1000 / 12 + 5), ((600, 1), 600.0), ((900, 2, 2.5), 452.5)]
         return ({"annual": annual, "frequency": freq},
                 {"instalment": cases, "instalments": inst, "monthly_total": float(sum(a / 12 for a in annual))})
-    if desk == "lapsefn":
+    if desk == "behindfn":
         p_miss = rng.choice([0.03, 0.15, 0.45], m, p=[0.6, 0.3, 0.1])
         grid = rng.random((m, 12)) < p_miss[:, None]
         hist = ["".join("M" if x else "P" for x in row) for row in grid]
-        cases = [(("PPPMMMPPPPPP",), 1.0), (("PMPMPMPMPMPM",), 0.0), (("MMMMMMMMMMMM",), 1.0), (("PPPPPPPPPPPP",), 0.0), (("PPPPPPPPPMMM",), 1.0)]
         prem = [float(x) for x in np.round(rng.lognormal(np.log(3000), 0.5, m), 2)]
-        lapsed = ["MMM" in h for h in hist]
+        b = [len(h) - len(h.rstrip("M")) for h in hist]
+        cases = [(("PPPPPPPPPPPP",), 0.0), (("PPPPPPPPPMMM",), 3.0), (("MMMPPPPPPPPP",), 0.0),
+                 (("PMPMPMPMPMPM",), 1.0), (("MMMMMMMMMMMM",), 12.0), (("PPMMMMPPPPMM",), 2.0)]
         return ({"history": hist, "premiums": prem},
-                {"is_lapsed": cases, "n_lapsed": sum(lapsed),
-                 "lost_premium": float(sum(p for p, l in zip(prem, lapsed) if l))})
+                {"months_behind": cases, "n_behind": sum(x > 0 for x in b),
+                 "owed": float(sum(x * p for x, p in zip(b, prem)))})
     if desk == "helpers":
         h = np.round(rng.uniform(1.5, 2.0, m), 2)
         bm = rng.normal(28, 5, m)
@@ -991,16 +1004,16 @@ def _make_numpy(desk, day, n, event, rng, erng, m, q, qs):
                  ((np.array([1000.0, 2000.0, 300.0]), np.array([0.1, 0.5, 0.35])), [900.0, 1300.0, 195.0]),
                  ((np.array([500.0, 800.0]), 0.4), [325.0, 520.0])]
         return {"premiums": prem, "commission": comm}, {"net_premium": cases, "net": net, "net_total": float(net.sum())}
-    if desk == "clipfn":
-        claim = np.round(rng.lognormal(np.log(30000), 1.0, m), 2)
-        excess = rng.choice([1000.0, 2500.0, 5000.0], m)
-        limit = 150_000.0
-        paid = np.clip(claim - excess, 0, limit)
-        cases = [((10_000.0, 2500.0, 150_000.0), 7500.0), ((2000.0, 2500.0, 150_000.0), 0.0),
-                 ((400_000.0, 5000.0, 150_000.0), 150_000.0),
-                 ((np.array([3000.0, 200_000.0, 900.0]), np.array([1000.0, 1000.0, 1000.0]), 100_000.0), [2000.0, 100_000.0, 0.0])]
-        return ({"claim": claim, "excess": excess, "limit": limit},
-                {"capped_benefit": cases, "paid": paid, "total": float(paid.sum())})
+    if desk == "pvfn":
+        amount = np.round(rng.lognormal(np.log(80_000), 0.9, m), 2)
+        years = rng.integers(0, 11, m)
+        rate = float(np.round(rng.uniform(0.06, 0.1), 3))
+        v = amount / (1 + rate) ** years
+        cases = [((1000.0, 0.1, 1), 1000 / 1.1), ((1210.0, 0.1, 2), 1000.0), ((500.0, 0.08, 0), 500.0),
+                 ((np.array([100.0, 200.0]), 0.05, np.array([1, 2])), [100 / 1.05, 200 / 1.05 ** 2]),
+                 ((np.array([1331.0, 1100.0]), 0.1, 3), [1000.0, 1100 / 1.331])]
+        return ({"amount": amount, "years": years, "rate": rate},
+                {"pv": cases, "values": v, "saving": float(amount.sum() - v.sum())})
     if desk == "supernumpy":
         insured = np.round(rng.choice([60_000, 120_000, 180_000, 250_000, 400_000], m) * rng.uniform(0.9, 1.1, m), -2)
         claim = np.round(np.minimum(rng.lognormal(np.log(22_000), 1.0, m), insured * 1.2), 2)
@@ -1043,12 +1056,16 @@ def pension_fund(age, sex, salary, qx2=None, ann=None):
 
 
 def _make_lookup(desk, day, n, event, rng, erng, m, q, qs):
-    if desk == "annuity":
+    if desk == "pensaudit":
         age = rng.integers(55, 96, m)
         pension = np.round(rng.lognormal(np.log(90_000), 0.6, m), -2)
         ax = ANN[0].copy()
-        r = pension * ax[age]
-        return {"age": age, "pension": pension, "ax": ax}, {"reserve": r, "total": float(r.sum()), "over_1m": int((r > 1_000_000).sum())}
+        fair = pension * ax[age]
+        quoted = np.round(fair * rng.normal(1.0, 0.03, m), -2)
+        gap = fair - quoted
+        short = quoted < fair * 0.98
+        return ({"age": age, "pension": pension, "quoted": quoted, "ax": ax},
+                {"fair": fair, "n_short": int(short.sum()), "shortfall": float(gap[short].sum()), "worst": int(np.argmax(gap))})
     if desk == "twoway":
         age = rng.integers(20, 70, m)
         term = rng.choice([5, 10, 15, 20], m)
@@ -1056,14 +1073,16 @@ def _make_lookup(desk, day, n, event, rng, erng, m, q, qs):
         p = TERM_RATES[(age - 20) // 10, term // 5 - 1] * cover / 1000
         return ({"age": age, "term": term, "cover": cover, "rates": TERM_RATES.copy()},
                 {"premium": p, "total": float(p.sum())})
-    if desk == "smokerrates":
-        age = rng.integers(20, 81, m)
-        smoker = rng.random(m) < 0.22
-        cover = _sa(rng, m)
-        sq = np.round(np.vstack([QX, np.minimum(QX * 2.1, 1.0)]), 6)
-        e = sq[smoker.astype(int), age] * cover
-        return ({"age": age, "smoker": smoker, "cover": cover, "qx2": sq},
-                {"expected": e, "total": float(e.sum()), "smoker_share": float(e[smoker].sum() / e.sum())})
+    if desk == "ratemoves":
+        age = rng.integers(20, 70, m)
+        term = rng.choice([5, 10, 15, 20], m)
+        old = TERM_RATES.copy()
+        new = np.round(old * rng.uniform(0.85, 1.25, old.shape), 2)
+        diff = new - old
+        ch = diff[(age - 20) // 10, term // 5 - 1]
+        r, c = np.unravel_index(int(np.argmax(diff)), diff.shape)
+        return ({"age": age, "term": term, "old_rates": old, "new_rates": new},
+                {"change": ch, "n_up": int((ch > 0).sum()), "worst_row": int(r), "worst_col": int(c)})
     if desk == "scenarios":
         prem = np.round(rng.lognormal(np.log(6000), 0.6, m), 2)
         g = np.round(SCEN_GROWTH * rng.uniform(0.6, 1.4, 4), 4)
@@ -2003,28 +2022,28 @@ SPEC = {
     "doublepay": [("n_double", "int"), ("refund", "num")],
     "streaks": [("n_clean", "int"), ("n_lapsed", "int"), ("longest", "int")],
     "reconcile": [("n_unpaid", "int"), ("outstanding", "num"), ("unknown_total", "num")],
-    "outliers": [("cutoff", "num"), ("n_flagged", "int"), ("flagged_total", "num")],
+    "worstweek": [("weekly", "arr"), ("worst_start", "int"), ("worst_total", "num")],
     "debitrun": [("n_debited", "int"), ("n_manual", "int"), ("collected", "num"), ("first_week", "num")],
     "groupcover": [("premium", "arr"), ("total", "num"), ("by_cap", "arr")],
     "bordereau": [("recovery_by_product", "series"), ("total_recovery", "num")],
     "portfolio": [("Portfolio", "portfolio"), ("income_by_region", "series"), ("stressed_income", "num"), ("fig", "fig")],
     "solvency": [("cash", "arr"), ("p_ruin", "num"), ("extra_capital", "num")],
-    "avgprem": [("average", "num"), ("smallest", "num")],
+    "abovavg": [("average", "num"), ("n_above", "int")],
     "bankbal": [("closing", "num"), ("lowest", "num"), ("days_negative", "int")],
     "agebands": [("n_young", "int"), ("n_middle", "int"), ("n_older", "int")],
     "excess": [("total_paid", "num"), ("n_paid", "int")],
     "loyalty": [("bonus_total", "num"), ("n_bonus", "int")],
     "claimq": [("n_paid", "int"), ("left", "num")],
     "premfn": [("premium", "func"), ("total", "num")],
-    "commfn": [("commission_on", "func"), ("commissions", "arr"), ("top", "num")],
+    "trimfn": [("trimmed_mean", "func"), ("by_branch", "series"), ("best_branch", "str")],
     "prodcount": [("counts", "series"), ("most_common", "str")],
     "ratecard": [("premiums", "arr"), ("total", "num")],
     "newclients": [("n_new", "int"), ("n_lost", "int"), ("n_stayed", "int")],
-    "crosssell": [("n_both", "int"), ("n_any", "int"), ("only_life", "int")],
+    "territory": [("n_uncovered", "int"), ("n_shared", "int")],
     "polcodes": [("n_funeral", "int"), ("by_region", "series")],
     "names": [("n_unique", "int"), ("most_common", "str")],
     "instalfn": [("instalment", "func"), ("instalments", "arr"), ("monthly_total", "num")],
-    "lapsefn": [("is_lapsed", "func"), ("n_lapsed", "int"), ("lost_premium", "num")],
+    "behindfn": [("months_behind", "func"), ("n_behind", "int"), ("owed", "num")],
     "helpers": [("bmi", "func"), ("risk_premium", "func"), ("total", "num")],
     "compfilter": [("big", "arr"), ("with_vat", "arr")],
     "dictcomp": [("monthly", "series"), ("annual_big", "series")],
@@ -2035,7 +2054,7 @@ SPEC = {
     "describe": [("mean", "num"), ("median", "num"), ("std", "num"), ("p90", "num"), ("p99", "num"), ("share_big", "num")],
     "zscores": [("z", "arr"), ("stars", "int"), ("concerns", "int")],
     "vecfn": [("net_premium", "func"), ("net", "arr"), ("net_total", "num")],
-    "clipfn": [("capped_benefit", "func"), ("paid", "arr"), ("total", "num")],
+    "pvfn": [("pv", "func"), ("values", "arr"), ("saving", "num")],
     "supernumpy": [("payout_for", "func"), ("decision", "arr"), ("payout", "arr"), ("p95", "num"),
                    ("region_total", "arr"), ("assessor_days", "int")],
     "safeparse": [("to_amount", "func"), ("total", "num"), ("n_bad", "int")],
@@ -2053,9 +2072,9 @@ SPEC = {
     "statement": [("statement_line", "func"), ("letters", "text")],
     "monthclose": [("by_policy", "series"), ("bad_rows", "int"), ("summary", "str")],
     "supertoolkit": [("bad_lines", "int"), ("paid_total", "num"), ("mean_days", "num"), ("n_breaches", "int"), ("breaches.csv", "file")],
-    "annuity": [("reserve", "arr"), ("total", "num"), ("over_1m", "int")],
+    "pensaudit": [("fair", "arr"), ("n_short", "int"), ("shortfall", "num"), ("worst", "int")],
     "twoway": [("premium", "arr"), ("total", "num")],
-    "smokerrates": [("expected", "arr"), ("total", "num"), ("smoker_share", "num")],
+    "ratemoves": [("change", "arr"), ("n_up", "int"), ("worst_row", "int"), ("worst_col", "int")],
     "scenarios": [("projected", "arr"), ("totals", "arr"), ("worst", "int")],
     "superlookup": [("pv_contrib", "arr"), ("pv_pension", "arr"), ("funding_gap", "num"), ("worst_member", "int")],
     "bigcover": [("n_ceded", "int"), ("ceded_amount", "num"), ("top10_total", "num")],

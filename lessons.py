@@ -412,7 +412,7 @@ LESSONS = {
   "ok = ~(smoker & (sum_assured > 2_000_000))"),
  step("Now the task",
   "<p>The desk wants <code>accept</code>: one mask with all three rules. You can build it in steps, or join three masks with <code>&amp;</code> in one line.</p>"
-  "<p>The starter is a loop with gaps. You can fill those in, but try writing it with masks instead.</p>",
+  "<p>A loop with an <code>if</code> for each rule would work, but try it with masks instead.</p>",
   "(age <= 65)[:5]\n"),
 ],
 

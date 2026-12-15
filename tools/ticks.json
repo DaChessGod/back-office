@@ -836,31 +836,31 @@
 "fast": 8
 }
 },
-"outliers": {
+"worstweek": {
 "300": {
-"loop": 366,
+"loop": 1092,
 "rows": 60,
-"fast": 5
+"fast": 4
 },
 "1000": {
-"loop": 1166,
+"loop": 3885,
 "rows": 200,
-"fast": 5
+"fast": 4
 },
 "3000": {
-"loop": 3530,
+"loop": 11895,
 "rows": 600,
-"fast": 5
+"fast": 4
 },
 "10000": {
-"loop": 11735,
+"loop": 39895,
 "rows": 2000,
-"fast": 5
+"fast": 4
 },
 "30000": {
-"loop": 35210,
+"loop": null,
 "rows": 6000,
-"fast": 5
+"fast": 4
 }
 },
 "debitrun": {
@@ -998,24 +998,24 @@
 "fast": 6
 }
 },
-"avgprem": {
+"abovavg": {
 "300": {
-"loop": 1210,
+"loop": 1282,
 "rows": 300,
 "fast": 3
 },
 "1000": {
-"loop": 4013,
+"loop": 4262,
 "rows": 1000,
 "fast": 3
 },
 "3000": {
-"loop": 12011,
+"loop": 12786,
 "rows": 3000,
 "fast": 3
 },
 "10000": {
-"loop": 40013,
+"loop": 42588,
 "rows": 10000,
 "fast": 3
 },
@@ -1187,31 +1187,31 @@
 "fast": 3
 }
 },
-"commfn": {
+"trimfn": {
 "300": {
-"loop": 1504,
+"loop": 1288,
 "rows": 300,
-"fast": 4
+"fast": 78
 },
 "1000": {
-"loop": 5004,
+"loop": 4242,
 "rows": 1000,
-"fast": 4
+"fast": 252
 },
 "3000": {
-"loop": 15004,
+"loop": 12762,
 "rows": 3000,
-"fast": 4
+"fast": 753
 },
 "10000": {
-"loop": 50004,
+"loop": 42505,
 "rows": 10000,
-"fast": 4
+"fast": 2502
 },
 "30000": {
 "loop": null,
 "rows": 30000,
-"fast": 4
+"fast": 7503
 }
 },
 "prodcount": {
@@ -1295,31 +1295,31 @@
 "fast": 5
 }
 },
-"crosssell": {
+"territory": {
 "300": {
-"loop": 969,
+"loop": 1068,
 "rows": 300,
-"fast": 3
+"fast": 660
 },
 "1000": {
-"loop": 3263,
+"loop": 3490,
 "rows": 1000,
-"fast": 3
+"fast": 2156
 },
 "3000": {
-"loop": 9728,
+"loop": 10441,
 "rows": 3000,
-"fast": 3
+"fast": 6454
 },
 "10000": {
-"loop": 32433,
+"loop": 34989,
 "rows": 10000,
-"fast": 3
+"fast": 21398
 },
 "30000": {
-"loop": 97274,
+"loop": null,
 "rows": 30000,
-"fast": 3
+"fast": 64228
 }
 },
 "polcodes": {
@@ -1403,31 +1403,31 @@
 "fast": 5
 }
 },
-"lapsefn": {
+"behindfn": {
 "300": {
-"loop": 942,
+"loop": 2882,
 "rows": 300,
-"fast": 5
+"fast": 604
 },
 "1000": {
-"loop": 3124,
+"loop": 9575,
 "rows": 1000,
-"fast": 5
+"fast": 2004
 },
 "3000": {
-"loop": 9306,
+"loop": 28707,
 "rows": 3000,
-"fast": 5
+"fast": 6004
 },
 "10000": {
-"loop": 31114,
+"loop": 95472,
 "rows": 10000,
-"fast": 5
+"fast": 20004
 },
 "30000": {
-"loop": 93518,
+"loop": null,
 "rows": 30000,
-"fast": 5
+"fast": 60004
 }
 },
 "helpers": {
@@ -1727,24 +1727,24 @@
 "fast": 4
 }
 },
-"clipfn": {
+"pvfn": {
 "300": {
-"loop": 1820,
+"loop": 1505,
 "rows": 300,
 "fast": 4
 },
 "1000": {
-"loop": 6058,
+"loop": 5005,
 "rows": 1000,
 "fast": 4
 },
 "3000": {
-"loop": 18194,
+"loop": 15005,
 "rows": 3000,
 "fast": 4
 },
 "10000": {
-"loop": 60663,
+"loop": 50005,
 "rows": 10000,
 "fast": 4
 },
@@ -1781,31 +1781,31 @@
 "fast": 16
 }
 },
-"annuity": {
+"pensaudit": {
 "300": {
-"loop": 1588,
+"loop": 1984,
 "rows": 300,
-"fast": 3
+"fast": 6
 },
 "1000": {
-"loop": 5287,
+"loop": 6492,
 "rows": 1000,
-"fast": 3
+"fast": 6
 },
 "3000": {
-"loop": 15823,
+"loop": 19426,
 "rows": 3000,
-"fast": 3
+"fast": 6
 },
 "10000": {
-"loop": 52761,
+"loop": 64954,
 "rows": 10000,
-"fast": 3
+"fast": 6
 },
 "30000": {
 "loop": null,
 "rows": 30000,
-"fast": 3
+"fast": 6
 }
 },
 "twoway": {
@@ -1835,31 +1835,31 @@
 "fast": 2
 }
 },
-"smokerrates": {
+"ratemoves": {
 "300": {
-"loop": 1886,
+"loop": 2046,
 "rows": 300,
-"fast": 3
+"fast": 4
 },
 "1000": {
-"loop": 6204,
+"loop": 6875,
 "rows": 1000,
-"fast": 3
+"fast": 4
 },
 "3000": {
-"loop": 18641,
+"loop": 20198,
 "rows": 3000,
-"fast": 3
+"fast": 4
 },
 "10000": {
-"loop": 62235,
+"loop": 67581,
 "rows": 10000,
-"fast": 3
+"fast": 4
 },
 "30000": {
 "loop": null,
 "rows": 30000,
-"fast": 3
+"fast": 4
 }
 },
 "scenarios": {

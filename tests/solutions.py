@@ -2316,3 +2316,247 @@ var995 = np.quantile(net, 0.995, axis=0)
 best = ["none", "xl", "quota"][np.argmin(mean_net + cost_of_capital * (var995 - mean_net))]
 """
 _add("supersim", loop=_TREATY, fast=_TREATY, wrong=_TREATY.replace("np.minimum(np.maximum(x - retention, 0), xl_limit)", "np.maximum(x - retention, 0)"))
+
+# ---- varied practice (Dec 15): tasks that used to repeat another task's operation were replaced
+for _old in ("avgprem", "commfn", "lapsefn", "crosssell", "outliers", "clipfn", "annuity", "smokerrates"):
+    for _d in (LOOP, FAST, WRONG, PLAIN):
+        _d.pop(_old, None)
+
+_add("abovavg",
+loop="""total = 0
+for p in premiums:
+    total = total + p
+average = total / len(premiums)
+n_above = 0
+for p in premiums:
+    if p > average:
+        n_above = n_above + 1
+""",
+plain="""average = sum(premiums) / len(premiums)
+n_above = len([p for p in premiums if p > average])
+""",
+fast="""a = np.array(premiums)
+average = a.mean()
+n_above = (a > average).sum()
+""",
+wrong="""average = sum(premiums) / len(premiums)
+n_above = len([p for p in premiums if p > premiums[len(premiums) // 2]])
+""")
+
+_add("trimfn",
+loop="""def trimmed_mean(values, cut=1):
+    s = sorted(values)
+    total = 0
+    count = 0
+    for v in s[cut:len(s) - cut]:
+        total = total + v
+        count = count + 1
+    return total / count
+
+by_branch = {}
+for name in sales:
+    by_branch[name] = trimmed_mean(sales[name])
+best_branch = None
+for name in by_branch:
+    if best_branch is None or by_branch[name] > by_branch[best_branch]:
+        best_branch = name
+""",
+plain="""def trimmed_mean(values, cut=1):
+    s = sorted(values)[cut:len(values) - cut]
+    return sum(s) / len(s)
+
+by_branch = {k: trimmed_mean(v) for k, v in sales.items()}
+best_branch = max(by_branch, key=by_branch.get)
+""",
+fast="""def trimmed_mean(values, cut=1):
+    return np.sort(values)[cut:len(values) - cut].mean()
+
+by_branch = pd.DataFrame(sales).apply(np.sort).iloc[1:-1].mean()
+best_branch = by_branch.idxmax()
+""",
+wrong="""def trimmed_mean(values, cut=1):
+    s = sorted(values)[cut:]
+    return sum(s) / len(s)
+
+by_branch = {k: trimmed_mean(v) for k, v in sales.items()}
+best_branch = max(by_branch, key=by_branch.get)
+""")
+
+_add("behindfn",
+loop="""def months_behind(history):
+    n = 0
+    for letter in reversed(history):
+        if letter == "M":
+            n = n + 1
+        else:
+            break
+    return n
+
+n_behind = 0
+owed = 0
+for h, p in zip(history, premiums):
+    b = months_behind(h)
+    if b > 0:
+        n_behind = n_behind + 1
+    owed = owed + b * p
+""",
+plain="""def months_behind(history):
+    return len(history) - len(history.rstrip("M"))
+
+b = [months_behind(h) for h in history]
+n_behind = len([x for x in b if x > 0])
+owed = sum([x * p for x, p in zip(b, premiums)])
+""",
+fast="""def months_behind(history):
+    return len(history) - len(history.rstrip("M"))
+
+s = pd.Series(history)
+b = s.str.len() - s.str.rstrip("M").str.len()
+n_behind = (b > 0).sum()
+owed = (b * np.array(premiums)).sum()
+""",
+wrong="""def months_behind(history):
+    return history.count("M")
+
+b = [months_behind(h) for h in history]
+n_behind = len([x for x in b if x > 0])
+owed = sum([x * p for x, p in zip(b, premiums)])
+""")
+
+_add("territory",
+loop="""covered = set()
+shared = set()
+for agent in areas:
+    for code in areas[agent]:
+        if code in covered:
+            shared.add(code)
+        covered.add(code)
+gaps = set()
+for code in leads:
+    if code not in covered:
+        gaps.add(code)
+n_uncovered = len(gaps)
+n_shared = len(shared)
+""",
+plain="""counts = {}
+for codes in areas.values():
+    for c in codes:
+        counts[c] = counts.get(c, 0) + 1
+n_uncovered = len(set(leads) - set(counts))
+n_shared = len([c for c in counts if counts[c] >= 2])
+""",
+fast="""counts = pd.Series(areas).explode().value_counts()
+n_uncovered = (~pd.Series(leads).drop_duplicates().isin(counts.index)).sum()
+n_shared = (counts >= 2).sum()
+""",
+wrong="""covered = set().union(*areas.values())
+n_uncovered = len([c for c in leads if c not in covered])
+n_shared = 0
+""")
+
+_add("worstweek",
+loop="""weekly = []
+for i in range(len(daily) - 6):
+    t = 0
+    for d in daily[i:i + 7]:
+        t = t + d
+    weekly.append(t)
+worst_start = 0
+for i in range(len(weekly)):
+    if weekly[i] > weekly[worst_start]:
+        worst_start = i
+worst_total = weekly[worst_start]
+""",
+fast="""c = np.concatenate([[0], np.cumsum(daily)])
+weekly = c[7:] - c[:-7]
+worst_start = weekly.argmax()
+worst_total = weekly[worst_start]
+""",
+wrong="""weekly = daily[:-6] * 7
+worst_start = weekly.argmax()
+worst_total = weekly[worst_start]
+""")
+
+_add("pvfn",
+loop="""def pv(amount, rate, years):
+    return amount / (1 + rate) ** years
+
+values = []
+for a, y in zip(amount, years):
+    values.append(pv(a, rate, y))
+saving = 0
+for a, v in zip(amount, values):
+    saving = saving + a - v
+""",
+fast="""def pv(amount, rate, years):
+    return amount / (1 + rate) ** years
+
+values = pv(amount, rate, years)
+saving = (amount - values).sum()
+""",
+wrong="""def pv(amount, rate, years):
+    return amount * (1 - rate) ** years
+
+values = pv(amount, rate, years)
+saving = (amount - values).sum()
+""")
+
+_add("pensaudit",
+loop="""fair = []
+n_short = 0
+shortfall = 0
+worst = 0
+biggest = None
+for i in range(len(age)):
+    f = pension[i] * ax[age[i]]
+    fair.append(f)
+    gap = f - quoted[i]
+    if quoted[i] < f * 0.98:
+        n_short = n_short + 1
+        shortfall = shortfall + gap
+    if biggest is None or gap > biggest:
+        biggest = gap
+        worst = i
+""",
+fast="""fair = pension * ax[age]
+gap = fair - quoted
+short = quoted < fair * 0.98
+n_short = short.sum()
+shortfall = gap[short].sum()
+worst = gap.argmax()
+""",
+wrong="""fair = pension * ax[age]
+gap = fair - quoted
+n_short = (gap > 0).sum()
+shortfall = gap[gap > 0].sum()
+worst = gap.argmax()
+""")
+
+_add("ratemoves",
+loop="""change = []
+for a, t in zip(age, term):
+    r = (a - 20) // 10
+    c = t // 5 - 1
+    change.append(new_rates[r, c] - old_rates[r, c])
+n_up = 0
+for x in change:
+    if x > 0:
+        n_up = n_up + 1
+worst_row, worst_col, best = 0, 0, None
+for r in range(new_rates.shape[0]):
+    for c in range(new_rates.shape[1]):
+        d = new_rates[r, c] - old_rates[r, c]
+        if best is None or d > best:
+            best, worst_row, worst_col = d, r, c
+""",
+fast="""diff = new_rates - old_rates
+change = diff[(age - 20) // 10, term // 5 - 1]
+n_up = (change > 0).sum()
+worst_row, worst_col = np.unravel_index(diff.argmax(), diff.shape)
+""",
+wrong="""diff = new_rates - old_rates
+change = diff[(age - 20) // 10, term // 5 - 1]
+n_up = (change > 0).sum()
+worst_row = diff.argmax()
+worst_col = 0
+""")
