@@ -1,4 +1,4 @@
-"""Simulated play-throughs of Back Office: money over real time, shop timing and crises.
+"""Simulated play-throughs of def insure():: money over real time, shop timing and crises.
 
 Reads the real economy and shop from desks.json and tick counts from tools/ticks.json
 (made by tools/ticks.py). Run: python tools/simulate_economy.py

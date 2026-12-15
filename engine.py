@@ -1,4 +1,4 @@
-"""Back Office engine, version 2: the office runs one day at a time.
+"""def insure(): engine, version 2: the office runs one day at a time.
 
 Every desk gets a fresh, random inbox each day, so a script has to work on
 any day's data, not just one. The player's code runs with a tick counter:

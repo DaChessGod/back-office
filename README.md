@@ -1,4 +1,4 @@
-# Back Office (v4: bosses, stars, crises, a classes/charts/tests stage, a tour, an office shop)
+# def insure(): (formerly Back Office; v4: bosses, stars, crises, a classes/charts/tests stage, a tour, an office shop)
 
 A browser game for practising numpy and pandas. Each desk gets a fresh random inbox every day;
 a correct script earns its fee, a wrong one is fined and the desk jams. Every tick costs clerk wages.
