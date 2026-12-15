@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back Office</title>
-<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through six stages (plain Python, numpy arrays and masks, lookups and broadcasting, pandas tables, classes with charts and tests, and simulation), each with a few tasks to pick from and a boss task that mixes everything. Office crises break scripts until you patch them, and lean scripts earn bronze, silver and gold medals. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
+<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through six stages (plain Python, numpy arrays and masks, lookups and broadcasting, pandas tables, classes with charts and tests, and simulation), each with a few tasks to pick from and a boss task that mixes everything. Office crises break scripts until you patch them, and each task has three stars to earn: unaided, efficient and sturdy. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -57,6 +57,13 @@ header{background:var(--band);color:var(--band-ink)}
 .hintbox{border-left:4px solid var(--gold, #b8902a);padding:6px 10px;margin:8px 0;font-size:14.5px}.hintbox p{margin:0 0 4px}
 .evnote{border-left:4px solid var(--brick);background:light-dark(#f6ddd6,#4a2420);border-radius:0 8px 8px 0;padding:8px 12px;margin:0 0 10px;font-size:14.5px}
 .evnote p{margin:0 0 4px}.evnote p:last-child{margin:0}
+.stars{display:inline-flex;gap:1px;font-size:12px;line-height:1;flex:none;margin-left:auto;letter-spacing:0}
+.task small+.stars{margin-left:6px}
+.stars i{font-style:normal;color:var(--line)}.stars i.on{color:#e0a92a}
+.stars b{color:var(--accent);font-size:12px;margin-left:2px}
+.starrow{display:grid;gap:6px;margin:10px 0 0;font-size:13.5px}
+.starrow div{display:grid;grid-template-columns:1.4em minmax(0,1fr);gap:6px;align-items:start}
+.starrow .st{color:var(--line);font-size:15px}.starrow .st.on{color:#e0a92a}
 .medal{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10.5px;font-weight:800;color:#2a2116;flex:none}
 .medal.m1{background:#c98a55}.medal.m2{background:#c4c7cc}.medal.m3{background:#e6bf3c}
 .task .medal{margin-left:auto}.task small+.medal{margin-left:6px}
@@ -319,7 +326,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <button role="tab" id="t-floor" aria-controls="p-floor" data-rtab="floor">The floor</button>
   </div>
   <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
-   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital model. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for gold medals on any task that still loops.</p></div>
+   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital model. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
    <p class="verdict" id="verdict">Ready when you are</p>
    <div id="rbody" class="small">Press Test to try this task's script on today's inbox.</div>
   </div>
@@ -398,6 +405,16 @@ try {
   }
   if (s && s.v === 4) save = Object.assign(fresh(), s);
 } catch (e) {}
+// Saves from the medal days: gold becomes the Efficient star, and tasks passed without "Show one way" get Unaided.
+// Sturdy is checked the next time each task is tested.
+if (!save.stars) {
+  save.stars = {};
+  for (const id of Object.keys(save.staffed || {})) {
+    const t = save.stars[id] = {};
+    if (!save.peeked[id]) t.u = true;
+    if ((save.medal || {})[id] === 3) t.e = "full";
+  }
+}
 // A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
 if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
@@ -457,17 +474,23 @@ function maybeEvent(day) {
   (save.eventLog = save.eventLog || []).push({id: e.id, start: day, until: day + len - 1, ended: null, seen: false});
   return e;
 }
-/* medals: bronze for passing, silver for one pass over the data, gold for about as few ticks as a whole-array answer */
-const MEDAL = ["", "Bronze", "Silver", "Gold"];
-const medalOf = (d, res) => res.ticks <= d.gold ? 3 : res.ticks <= res.rows + d.gold ? 2 : 1;
-const medalHtml = m => m ? `<span class="medal m${m}" role="img" aria-label="${MEDAL[m]} medal" title="${MEDAL[m]} medal">${MEDAL[m][0]}</span>` : "";
-// Shop perks: each owned perk changes one number in the office's economy.
-const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
-  .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
-const wage = () => E.wage * perk("wage", 1);
-const dayBase = () => Math.round(E.day_ms * perk("day", 1));
-const closing = () => perk("closing", 100000);
-const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (save.medal[d] === 3 ? perk("gold_fee", 1) : 1));
+/* stars: three separate ones per task, each paying a small bonus once.
+   Unaided: passed without "Show one way". Efficient: about as few ticks as the best answer with the tools you
+   have now (plain Python in stage 1 until numpy opens). Sturdy: also passes three unseen days, one a tiny book. */
+const STAR = {u: "Unaided", e: "Efficient", s: "Sturdy"}, STARS = ["u", "e", "s"];
+const plainTier = d => d.stage === 0 && !!d.eff_plain && !owns("numpy");
+const effLimit = (d, rows) => plainTier(d) ? Math.ceil((d.eff_plain[0] + d.eff_plain[1] * rows) * 1.25) + 2 : d.gold;
+const starOf = id => (save.stars = save.stars || {})[id] || (save.stars[id] = {});
+const starCount = id => { const t = (save.stars || {})[id] || {}; return STARS.filter(k => t[k]).length; };
+// A plain-Python Efficient star from stage 1 stays, but once numpy opens there's a leaner answer to reach for.
+const canImprove = id => { const t = (save.stars || {})[id] || {}, d = DESKS[id]; return t.e === "plain" && !plainTier(d) && !(save.best[id] <= d.gold); };
+const starsHtml = id => {
+  if (!save.staffed[id]) return "";
+  const t = (save.stars || {})[id] || {}, n = starCount(id), up = canImprove(id);
+  const lab = `${n} of 3 stars${n ? ": " + STARS.filter(k => t[k]).map(k => STAR[k]).join(", ") : ""}${up ? ". Can improve with numpy" : ""}`;
+  return `<span class="stars" role="img" aria-label="${lab}" title="${lab}">${STARS.map(k => `<i class="${t[k] ? "on" : ""}">&#9733;</i>`).join("")}${up ? `<b aria-hidden="true">&#8593;</b>` : ""}</span>`;
+};
+const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ? perk("gold_fee", 1) : 1));
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
 const unlocked = it => { const k = stageNeed(it); return k == null || stageOpen(k); };
@@ -562,11 +585,11 @@ function renderSide() {
     for (const id of s.tasks) {
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
       const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>` : "";
-      html += `<button class="task ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${medalHtml(save.medal[id])}</button>`;
+      html += `<button class="task ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
     }
     const b = s.boss, bo = bossOpen(k), bst = taskState(b);
     html += bo
-      ? `<button class="task boss ${b === save.cur ? "cur" : ""}" data-d="${b}" aria-current="${b === save.cur}"><i class="${bst}" aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (${bst === "on" ? "beaten" : bst === "jam" ? "jammed" : "open"})</span>${!save.staffed[b] ? `<small>open</small>` : ""}${medalHtml(save.medal[b])}</button>`
+      ? `<button class="task boss ${b === save.cur ? "cur" : ""}" data-d="${b}" aria-current="${b === save.cur}"><i class="${bst}" aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (${bst === "on" ? "beaten" : bst === "jam" ? "jammed" : "open"})</span>${!save.staffed[b] ? `<small>open</small>` : ""}${starsHtml(b)}</button>`
       : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="Opens when ${s.need} tasks above work"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.need} tasks work)</span></button>`;
     html += `</div></div>`;
   });
@@ -582,10 +605,12 @@ function renderDeskState() {
   if (st === "jam") { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
   else if (st === "on") { el.className = "deskstate"; el.innerHTML = `<b>Working.</b> The shift runs the last version that passed${save.best[d.id] != null ? `, best so far ${ticksTxt(save.best[d.id])} a day` : ""}. ${base}`; }
   else { el.className = "deskstate"; el.innerHTML = `<b>Not working yet.</b> Pass a test to put it on the floor. The first pass also pays a bonus of ${BONUS_DAYS} days' fees. ${base}`; }
-  const md = save.medal[d.id] || 0;
-  el.innerHTML += `<div class="medals" aria-label="Medals for this task"><span class="${md >= 1 ? "" : "off"}">${medalHtml(1)} pass</span>` +
-    `<span class="${md >= 2 ? "" : "off"}">${medalHtml(2)} ${num(rows + d.gold)} ticks or fewer (+${E.silver_days} days' fees)</span>` +
-    `<span class="${md >= 3 ? "" : "off"}">${medalHtml(3)} ${num(d.gold)} ticks or fewer (+${E.gold_days} more)</span></div>`;
+  const t = (save.stars || {})[d.id] || {}, sd = E.star_days;
+  const line = (k, txt) => `<div><span class="st ${t[k] ? "on" : ""}" aria-hidden="true">&#9733;</span><span><b>${STAR[k]}${t[k] ? " (earned)" : ""}.</b> ${txt}</span></div>`;
+  el.innerHTML += `<div class="starrow" aria-label="Stars for this task">` +
+    line("u", save.peeked[d.id] && !t.u ? `Pass without "Show one way". You've seen the answer here, so this one's gone.` : `Pass without "Show one way". +${sd} days' fees.`) +
+    line("e", `${num(effLimit(d, rows))} ticks or fewer${plainTier(d) ? " in plain Python. Once numpy opens, the bar drops and you can go for it again" : ""}. +${sd} days' fees.${canImprove(d.id) ? " <b>Can improve:</b> you earned it in plain Python, and numpy can now do it in a few ticks for another bonus." : ""}`) +
+    line("s", `Also passes three days you haven't seen, one of them a tiny book of 30 policies. +${sd} days' fees.`) + `</div>`;
 }
 
 function renderBrief() {
@@ -949,29 +974,40 @@ function markCosts(res) {
   if (res.errline) cm.addLineClass(res.errline - 1, "background", "errline");
 }
 
-// After a bronze or silver pass: how far off gold this run was, where the ticks went, and hints one step at a time.
-function goldHelp(d, res, m) {
-  const silver = res.rows + d.gold, top = res.hist.slice().sort((a, b) => b[1] - a[1])[0];
-  let h = `<div class="hintbox" id="goldhelp"><p><b>This run: ${ticksTxt(res.ticks)}.</b> ${m < 2 ? `Silver is ${num(silver)} or fewer, ` : ""}gold is ${num(d.gold)} or fewer.</p>`;
-  if (top && top[1] > 1) {
-    const many = top[1] >= res.rows * 0.8;
-    h += `<p>Line ${top[0]} used the most: ${ticksTxt(top[1])}${many ? `, which is about once for every one of the ${num(res.rows)} rows` : ""}. It's marked in the gutter of the editor.</p>`;
+// After a pass with stars still missing: what each one needs, and for Efficient, hints one step at a time.
+function sturdyCheck(d, code) {
+  const runs = [[save.day + 501, Math.min(save.book, 1000)], [save.day + 777, 300], [save.day + 1003, 30]];
+  for (const [day, book] of runs) {
+    let r;
+    try { py.globals.set("CLOSING", closing()); r = JSON.parse(py.globals.get("run_day")(d.id, day, book, code, tools(), false, "")); }
+    catch (e) { return {ok: false, why: "The office crashed: " + (e.message || e), rows: book}; }
+    if (r.error || !r.correct) return {ok: false, rows: r.rows, why: r.error ? r.error.split("\n").filter(Boolean).pop() : (r.checks.find(c => !c.ok) || {msg: "a check failed"}).msg};
   }
-  if (d.stage === 0 && !owns("numpy")) {
-    h += `<p>Gold here needs numpy, which opens at stage 2. Come back to this task then.</p></div>`;
-    return h;
+  return {ok: true};
+}
+function starHelp(d, res, sturdy) {
+  const t = starOf(d.id), rows = res.rows, lim = effLimit(d, rows), parts = [];
+  if (!t.u && save.peeked[d.id]) parts.push(`<p><b>Unaided:</b> you've used "Show one way" on this task, so this star isn't on offer here.</p>`);
+  if (sturdy && !sturdy.ok) parts.push(`<p><b>Sturdy:</b> on a day you haven't seen (${num(sturdy.rows)} rows) it went wrong: ${ticked(sturdy.why)} Check for anything that only works on today's inbox, like a fixed length or a value typed in by hand.</p>`);
+  const wantE = !t.e || canImprove(d.id);
+  if (wantE && res.ticks > lim) {
+    const top = res.hist.slice().sort((a, b) => b[1] - a[1])[0];
+    let h = `<p><b>Efficient:</b> this run took ${ticksTxt(res.ticks)}, and the star needs ${num(lim)} or fewer${plainTier(d) ? " in plain Python" : ""}.</p>`;
+    if (top && top[1] > 1) h += `<p>Line ${top[0]} used the most: ${ticksTxt(top[1])}${top[1] >= rows * 0.8 ? `, about once for every one of the ${num(rows)} rows` : ""}. It's marked in the gutter of the editor.</p>`;
+    const plain = plainTier(d), hints = (plain ? d.plain_hints : d.gold_hints) || [], key = d.id + (plain ? ":plain" : "");
+    const lv = Math.min(save.hintLv[key] || 0, hints.length);
+    for (let i = 0; i < lv; i++) h += `<p><b>Hint ${i + 1}:</b> ${ticked(hints[i])}</p>`;
+    if (lv < hints.length) h += `<p><button class="slim" id="goldhint" data-key="${key}">${lv ? "A more specific hint" : "Hint for Efficient"}</button> <span class="small">Free. ${lv ? "Still not the answer." : "A nudge, not the answer."}</span></p>`;
+    else h += `<p class="small">That's all the hints. "Show one way" has a full answer, though it costs the Unaided star if you haven't got it.</p>`;
+    parts.push(h);
   }
-  const hints = d.gold_hints || [], lv = Math.min(save.hintLv[d.id] || 0, hints.length);
-  for (let i = 0; i < lv; i++) h += `<p><b>Hint ${i + 1}:</b> ${ticked(hints[i])}</p>`;
-  if (lv < hints.length) h += `<p><button class="slim" id="goldhint">${lv ? "A more specific hint" : "Hint for gold"}</button> <span class="small">Free. ${lv ? "Still not the answer." : "A nudge, not the answer."}</span></p>`;
-  else h += `<p class="small">That's all the hints. The "Show one way" button under the editor has a full answer if you want it.</p>`;
-  return h + `</div>`;
+  return parts.length ? `<div class="hintbox" id="goldhelp">${parts.join("")}</div>` : "";
 }
 function report(res, d, code) {
   const V = $("verdict"), B = $("rbody");
   B.className = "";
   const stays = save.staffed[d.id] && save.live[d.id] != null && !save.jam[d.id];
-  let html = "";
+  let html = "", sturdy = null;
   if (res.error) {
     V.className = "verdict no";
     V.textContent = res.capped ? "Closing time" : "Your clerk got stuck";
@@ -988,18 +1024,21 @@ function report(res, d, code) {
     }
     if (prev == null || res.ticks < prev) save.best[d.id] = res.ticks;
     const daily = dayFee(d.id), bonus = first ? Math.round(BONUS_DAYS * daily) : 0;
-    const m = medalOf(d, res), had = save.medal[d.id] || 0;
-    let mbonus = 0;
-    for (let lv = Math.max(had, 1) + 1; lv <= m; lv++) mbonus += Math.round((lv === 2 ? E.silver_days : E.gold_days) * daily);
-    if (m > had) save.medal[d.id] = m;
+    const t = starOf(d.id), got = [], starPay = Math.round(E.star_days * daily);
+    if (!t.u && !save.peeked[d.id]) { t.u = true; got.push("Unaided"); }
+    const tier = plainTier(d) ? "plain" : "full";
+    if (res.ticks <= effLimit(d, res.rows) && (!t.e || (t.e === "plain" && tier === "full"))) { got.push(t.e ? "Efficient again, now with numpy" : "Efficient"); t.e = tier; }
+    sturdy = t.s ? null : sturdyCheck(d, code);
+    if (sturdy && sturdy.ok) { t.s = true; got.push("Sturdy"); }
+    const mbonus = got.length * starPay;
     save.money += bonus + mbonus;
     V.className = "verdict ok";
     V.textContent = d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
     if (bonus) html += `<p><b>First pass bonus: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
     else html += `<p>Each shift day, this script runs on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${ticksTxt(prev)}.` : ""}</p>`;
-    if (m > had) html += `<p>${medalHtml(m)} <b>${MEDAL[m]} medal${mbonus ? `: +${rand(mbonus)}` : ""}.</b>${m === 3 ? " As lean as it gets." : ""}</p>`;
-    else if (had < 3) html += `<p class="small">${medalHtml(had)} You hold ${MEDAL[had].toLowerCase()}.</p>`;
-    if (m < 3) html += goldHelp(d, res, m);
+    if (got.length) html += `<p><span class="stars" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
+    else html += `<p class="small">${starCount(d.id)} of 3 stars on this task.</p>`;
+    html += starHelp(d, res, sturdy);
     if (res.chart) { save.chart = res.chart; save.chartFrom = `${d.name}, day ${num(save.day + 1)}`; renderWall(); html += `<img class="res-chart" src="${res.chart}" alt="Your chart, now on the office wall">`; }
     // Did this pass open the boss, a stage, or finish the game?
     if (openCount() > opensBefore) {
@@ -1036,7 +1075,7 @@ function report(res, d, code) {
   const gs = $("goshift"); if (gs) gs.onclick = startShift;
   const go = $("gostage"); if (go) go.onclick = () => { const sid = STAGES[openCount() - 1].id; switchDesk(INTRO_DESK[sid] || STAGES[openCount() - 1].tasks[0], "lesson"); };
   const gb = $("goboss"); if (gb) gb.onclick = () => switchDesk(STAGES[d.stage].boss, "task");
-  const wireHint = () => { const b = $("goldhint"); if (b) b.onclick = () => { save.hintLv[d.id] = (save.hintLv[d.id] || 0) + 1; persist(); $("goldhelp").outerHTML = goldHelp(d, res, Math.max(1, medalOf(d, res))); wireHint(); }; };
+  const wireHint = () => { const b = $("goldhint"); if (b) b.onclick = () => { const k = b.dataset.key; save.hintLv[k] = (save.hintLv[k] || 0) + 1; persist(); $("goldhelp").outerHTML = starHelp(d, res, sturdy); wireHint(); }; };
   wireHint();
   renderHud(); renderSide(); renderDeskState(); renderPeek();
 }
@@ -1239,7 +1278,7 @@ const TOUR = [
   {t: "Stages, tasks and bosses", el: "#side", b: "Six stages, each bringing new tools: plain Python, numpy, lookups, pandas, classes and charts, then simulation. Get enough of a stage's tasks working to open its boss task, and beat the boss to open the next stage."},
   {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit."},
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
-  {t: "Ticks, wages and medals", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Passing earns bronze, one pass over the data earns silver, and a whole-array answer in a few ticks earns gold. Each new medal pays extra."},
+  {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
   {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
   {t: "The goal", b: "Clear all six stages and beat the capital model to win the corner office. You can replay this tour any time from the Tour button at the top."},
@@ -1371,7 +1410,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
   try {
     renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
     if (save.won) $("win").hidden = false;
-    if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Lean scripts earn bronze, silver and gold medals, and office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
+    if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }

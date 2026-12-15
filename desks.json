@@ -27,6 +27,14 @@
     "numpy can add up a whole list in one call, so there's no loop at all.",
     "Look at np.sum. It takes the whole list."
    ],
+   "eff_plain": [
+    1.0,
+    1.0
+   ],
+   "plain_hints": [
+    "Python's own sum() adds up a whole list in one call, so you don't need a loop of your own.",
+    "total = sum(premiums) does the lot."
+   ],
    "rows_kind": "all",
    "stage": 0
   },
@@ -60,6 +68,14 @@
    "gold_hints": [
     "Turn days_late into a numpy array once, then ask questions of the whole array.",
     "A comparison like d > 30 gives True/False for every policy at once, and True counts as 1 when you add. Arrays also have .max()."
+   ],
+   "eff_plain": [
+    2.0,
+    2.0
+   ],
+   "plain_hints": [
+    "One pass to count and one call to find the largest is about as lean as plain Python gets here.",
+    "len([d for d in days_late if d > 30]) counts them, and max(days_late) finds the worst."
    ],
    "rows_kind": "all",
    "stage": 0
@@ -95,6 +111,14 @@
     "You need the position of the biggest premium, and numpy can find it without a loop.",
     "Look at .argmax() on an array. It gives the index, and the index gives the premium."
    ],
+   "eff_plain": [
+    2.0,
+    1.0
+   ],
+   "plain_hints": [
+    "max() finds the biggest premium in one call, and a list's .index() finds where it sits.",
+    "top_premium = max(premiums), then top_index = premiums.index(top_premium)."
+   ],
    "rows_kind": "all",
    "stage": 0
   },
@@ -124,6 +148,14 @@
    "gold_hints": [
     "Split each premium into the part up to R5 000 and the part above it, for every policy at once.",
     "np.minimum(a, 5000) is the first part and np.maximum(a - 5000, 0) is the second. Weight them and add the lot."
+   ],
+   "eff_plain": [
+    2.0,
+    2.0
+   ],
+   "plain_hints": [
+    "One loop that adds each policy's commission straight onto a running total is as lean as plain Python gets here.",
+    "Use min(p, 5000) and max(p - 5000, 0) inside the loop instead of an if and else, so each policy costs one line."
    ],
    "rows_kind": "all",
    "stage": 0
@@ -166,6 +198,14 @@
    "gold_hints": [
     "Each answer is one numpy call on a whole array. The overdue premium uses a True/False mask.",
     "Make the mask d > 30 once, then use it to pick premiums with p[mask] before you add them up."
+   ],
+   "eff_plain": [
+    -8.0,
+    3.5267
+   ],
+   "plain_hints": [
+    "Do everything in a single loop over zip(premiums, days_late), not one loop per answer.",
+    "Inside that one loop, add to the total, then use an if to count and add up the overdue ones."
    ],
    "rows_kind": "all",
    "stage": 0,
@@ -1308,13 +1348,13 @@
    "id": "goldclients",
    "kind": "perk",
    "cat": "bonus",
-   "name": "Gold client programme",
+   "name": "Three-star client programme",
    "price": 8000000,
    "needs": "stage:3",
    "effect": {
     "gold_fee": 1.25
    },
-   "blurb": "Tasks with a gold medal earn 25% more in fees every day. A good reason to go back and polish old scripts."
+   "blurb": "Tasks with all three stars earn 25% more in fees every day. A good reason to go back and polish old scripts."
   },
   {
    "id": "espresso",
@@ -1383,8 +1423,7 @@
   "peek_days": 15,
   "peek_min": 200,
   "bonus_days": 5,
-  "silver_days": 2,
-  "gold_days": 3,
+  "star_days": 1.5,
   "crisis_start_stage": 2,
   "crisis_every": 3,
   "crisis_gap_min": 5

@@ -341,8 +341,8 @@ SHOP = [
  # Bonuses.
  {"id": "training", "kind": "perk", "cat": "bonus", "name": "Training budget", "price": 3000, "needs": "stage:1", "effect": {"peek": 0.5},
   "blurb": "Every \"Show one way\" answer costs half."},
- {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Gold client programme", "price": 8000000, "needs": "stage:3", "effect": {"gold_fee": 1.25},
-  "blurb": "Tasks with a gold medal earn 25% more in fees every day. A good reason to go back and polish old scripts."},
+ {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Three-star client programme", "price": 8000000, "needs": "stage:3", "effect": {"gold_fee": 1.25},
+  "blurb": "Tasks with all three stars earn 25% more in fees every day. A good reason to go back and polish old scripts."},
  # The office itself: nothing changes but the view. Something to save up for late on.
  {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 25000000, "needs": "stage:4", "icon": "☕",
   "blurb": "For the office. Changes nothing but morale. Shows on the office floor."},
@@ -355,12 +355,21 @@ SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], 
 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
-        "bonus_days": 5, "silver_days": 2, "gold_days": 3,
+        "bonus_days": 5, "star_days": 1.5,
         # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
         "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5}
 
 
-# Hints toward gold, shown one at a time after a bronze or silver pass. They point the way without giving the answer.
+# Hints toward the Efficient star in plain Python, for stage 1 before numpy opens.
+PLAIN_HINTS = {
+ "billing": ["Python's own sum() adds up a whole list in one call, so you don't need a loop of your own.", "total = sum(premiums) does the lot."],
+ "overdue": ["One pass to count and one call to find the largest is about as lean as plain Python gets here.", "len([d for d in days_late if d > 30]) counts them, and max(days_late) finds the worst."],
+ "biggest": ["max() finds the biggest premium in one call, and a list's .index() finds where it sits.", "top_premium = max(premiums), then top_index = premiums.index(top_premium)."],
+ "commission": ["One loop that adds each policy's commission straight onto a running total is as lean as plain Python gets here.", "Use min(p, 5000) and max(p - 5000, 0) inside the loop instead of an if and else, so each policy costs one line."],
+ "monthend": ["Do everything in a single loop over zip(premiums, days_late), not one loop per answer.", "Inside that one loop, add to the total, then use an if to count and add up the overdue ones."],
+}
+
+# Hints toward the Efficient star with every tool open, shown one at a time. They point the way without giving the answer.
 GOLD_HINTS = {
  "billing": ["numpy can add up a whole list in one call, so there's no loop at all.", "Look at np.sum. It takes the whole list."],
  "overdue": ["Turn days_late into a numpy array once, then ask questions of the whole array.", "A comparison like d > 30 gives True/False for every policy at once, and True counts as 1 when you add. Arrays also have .max()."],
@@ -396,7 +405,8 @@ for d in D:
     if d["id"] in engine.SHOCKED:
         d["inbox"].append(["shock", "mortality multiplier: 1.0 on a normal day, higher in a pandemic"])
 
-# Medals: gold for about as few ticks as the reference answer, silver for one pass over the data.
+# The Efficient star: about as few ticks as the reference answer (`gold`, with numpy and friends),
+# or, for stage 1 before numpy opens, the plain-Python answer: a + b*rows ticks (`eff_plain`).
 for d in D:
     r = json.loads(engine.run_day(d["id"], 1, 300, FAST[d["id"]], "numpy,pandas,matplotlib,pytest", False))
     assert r["correct"], d["id"]
@@ -407,6 +417,13 @@ for d in D:
     if d["id"] in engine.SHOCKED:
         d["solution"] = FIXED["pandemic"][d["id"]]
     d["gold_hints"] = GOLD_HINTS[d["id"]]
+    if d["id"] in PLAIN_HINTS:
+        a = json.loads(engine.run_day(d["id"], 5, 300, PLAIN[d["id"]], "", False))
+        b = json.loads(engine.run_day(d["id"], 5, 3000, PLAIN[d["id"]], "", False))
+        assert a["correct"] and b["correct"], d["id"]
+        slope = (b["ticks"] - a["ticks"]) / (b["rows"] - a["rows"])
+        d["eff_plain"] = [round(a["ticks"] - slope * a["rows"], 2), round(slope, 4)]
+        d["plain_hints"] = PLAIN_HINTS[d["id"]]
     d["rows_kind"] = "fifth" if d["id"] in engine.ROWS_FIFTH else "cap" if d["id"] in engine.ROWS_CAP else "all"
 
 here = os.path.dirname(os.path.abspath(__file__))

@@ -87,9 +87,15 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
         is_fast = k >= 1 or False
         staffed.append(d); fast[d] = is_fast
         if upgrade and k == 1:
-            for x in fast: fast[x] = True
+            for x in fast:
+                if not fast[x]:   # a stage 1 task rewritten with numpy earns Efficient again
+                    fast[x] = True
+                    if "star_days" in E: money += E["star_days"] * DESK[x]["rate"] * rows(x, book)
         daily = DESK[d]["rate"] * rows(d, book)
-        medal_days = (E["silver_days"] + E["gold_days"]) if is_fast else 0
+        if "star_days" in E:   # stars: Unaided and Sturdy always; Efficient for lean scripts (plain Python counts in stage 1)
+            medal_days = E["star_days"] * (2 + (1 if is_fast or (k == 0 and upgrade) else 0))
+        else:                  # old medals: silver and gold only for whole-array scripts
+            medal_days = (E["silver_days"] + E["gold_days"]) if is_fast else 0
         money += daily * (E["bonus_days"] + medal_days)
         if k >= 1 or (boss and k == 0):
             due += 1 if k >= 1 else 0
