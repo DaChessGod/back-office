@@ -1291,3 +1291,39 @@ REFERENCE += [
   ("t = np.array([[3, 1], [2, 5]])\nnp.sort(t, axis=1)", "Sort each row on its own."),
  ]),
 ]
+
+LESSONS.update({
+"topclaims": [
+ step("Positions in sorted order: np.argsort",
+  "<p><code>np.sort(a)</code> gives the values in order. <code>np.argsort(a)</code> gives the <b>positions</b> in that order: first the position of the smallest value, then the next, and so on. "
+  "That's what you want when you need to know <i>which</i> rows are biggest, not just how big they are.</p>",
+  "a = np.array([40, 10, 90, 30])\nprint(np.sort(a))\nnp.argsort(a)\n",
+  "<p>Make <code>order</code>: the positions of today's claims from the smallest to the biggest.</p>",
+  "np.array_equal(order, np.argsort(claims))",
+  "order = np.argsort(claims)"),
+ step("Biggest first, then the first few",
+  "<p><code>[::-1]</code> turns any array round, so <code>np.argsort(a)[::-1]</code> runs from the biggest to the smallest. "
+  "<code>[:3]</code> then keeps the first three. Looking those positions up in the original array gives the values themselves.</p>",
+  "a = np.array([40, 10, 90, 30])\ntop = np.argsort(a)[::-1][:2]\ntop, a[top]\n",
+  "<p>Make <code>top3</code>: the positions of today's three biggest claims, biggest first.</p>",
+  "np.array_equal(top3, np.argsort(claims)[::-1][:3])",
+  "top3 = np.argsort(claims)[::-1][:3]"),
+ step("Ranking groups: totals per code",
+  "<p>To rank brokers or regions by their total, first number the groups: <code>np.unique(x, return_inverse=True)</code> gives each code once, and for every row the position of its code. "
+  "<code>np.bincount(positions, weights=values)</code> then adds up the values for each position, and argsort ranks the totals.</p>",
+  "codes, where = np.unique(np.array([7, 3, 7, 9]), return_inverse=True)\ntotals = np.bincount(where, weights=np.array([10.0, 5.0, 20.0, 1.0]))\ncodes, where, totals, codes[np.argsort(totals)[::-1]]\n"),
+],
+})
+
+REFERENCE += [
+ _sec("rank", "Sorting and ranking", "topclaims", "Put things in order, find the biggest few, and rank groups by their totals.", [
+  ("a = np.array([40, 10, 90, 30])\nnp.sort(a), np.sort(a)[::-1]", "Values in order, smallest first; [::-1] for biggest first."),
+  ("a = np.array([40, 10, 90, 30])\nnp.argsort(a), np.argsort(a)[::-1][:2]", "Positions in sorted order; reverse and slice for the top few."),
+  ("a = np.array([40, 10, 90, 30])\nnames = np.array(['A', 'B', 'C', 'D'])\nnames[np.argsort(a)[::-1]]", "Sort one array by another: look up with the argsort positions."),
+  ("a = np.array([40, 10, 90, 30])\nb = np.sort(a)[::-1]\nnp.cumsum(b) / b.sum()", "Running share of the total, biggest first."),
+  ("s = np.array([0.45, 0.75, 0.94, 1.0])\n(s < 0.5).sum() + 1", "How many steps it takes to reach half."),
+  ("codes, where = np.unique(np.array([7, 3, 7, 9]), return_inverse=True)\ncodes, where", "Each code once, and every row's position in that list."),
+  ("np.bincount(np.array([1, 0, 1, 2]), weights=np.array([10.0, 5.0, 20.0, 1.0]))", "Add up the weights for each position: a total per group."),
+  ("a = np.array([40, 10, 90, 30])\nnp.argsort(np.argsort(a))", "argsort twice gives every value's rank (0 for the smallest)."),
+ ]),
+]

@@ -250,3 +250,203 @@ annuity = (survival * (1 + interest) ** -np.arange(30)).sum(axis=1)
 total_cost = (pension * annuity).sum()
 share_over_10 = (annuity > 10).mean()
 """)
+
+# ---- stage 2: numpy arrays and masks
+_add("minprem",
+loop="""charged = []
+n_floored = 0
+uplift = 0
+for p in premium:
+    c = round(max(p, minimum))
+    charged.append(c)
+    if p < minimum:
+        n_floored = n_floored + 1
+    uplift = uplift + c - p
+""",
+fast="""charged = np.round(np.maximum(premium, minimum))
+n_floored = (premium < minimum).sum()
+uplift = (charged - premium).sum()
+""",
+wrong="""charged = np.round(np.maximum(premium, minimum))
+n_floored = (premium < minimum).sum()
+uplift = (np.maximum(premium, minimum) - premium).sum()
+""")
+
+_add("referrals",
+loop="""refer = []
+n_refer = 0
+refer_cover = 0
+for i in range(len(age)):
+    r = (age[i] >= 50 and sum_assured[i] > 1_500_000) or bmi[i] >= 38 or (diabetic[i] and age[i] >= 30)
+    refer.append(r)
+    if r:
+        n_refer = n_refer + 1
+        refer_cover = refer_cover + sum_assured[i]
+""",
+fast="""refer = ((age >= 50) & (sum_assured > 1_500_000)) | (bmi >= 38) | (diabetic & ~(age < 30))
+n_refer = refer.sum()
+refer_cover = sum_assured[refer].sum()
+""",
+wrong="""refer = (age >= 50) & (sum_assured > 1_500_000) | (bmi >= 38) | diabetic
+n_refer = refer.sum()
+refer_cover = sum_assured[refer].sum()
+""")
+
+_add("riskclass",
+loop="""n_preferred = 0
+n_standard = 0
+n_rated = 0
+for a, s, b in zip(age, smoker, bmi):
+    if s or b >= 35:
+        n_rated = n_rated + 1
+    elif a < 40 and b < 30:
+        n_preferred = n_preferred + 1
+    else:
+        n_standard = n_standard + 1
+rated_share = n_rated / len(age)
+""",
+fast="""rated = smoker | (bmi >= 35)
+preferred = ~smoker & (age < 40) & (bmi < 30)
+n_rated = rated.sum()
+n_preferred = preferred.sum()
+n_standard = len(age) - n_rated - n_preferred
+rated_share = rated.mean()
+""",
+wrong="""rated = smoker | (bmi > 35)
+preferred = ~smoker & (age < 40) & (bmi < 30)
+n_rated = rated.sum()
+n_preferred = preferred.sum()
+n_standard = len(age) - n_rated - n_preferred
+rated_share = rated.mean()
+""")
+
+_add("outliers",
+loop="""q1, q3 = np.percentile(claims, [25, 75])
+limit = q3 + 1.5 * (q3 - q1)
+n_outliers = 0
+out_total = 0
+typical_total = 0
+for c in claims:
+    if c > limit:
+        n_outliers = n_outliers + 1
+        out_total = out_total + c
+    else:
+        typical_total = typical_total + c
+typical_mean = typical_total / (len(claims) - n_outliers)
+outlier_share = out_total / (out_total + typical_total)
+""",
+fast="""q1, q3 = np.percentile(claims, [25, 75])
+limit = q3 + 1.5 * (q3 - q1)
+out = claims > limit
+n_outliers = out.sum()
+typical_mean = claims[~out].mean()
+outlier_share = claims[out].sum() / claims.sum()
+""",
+wrong="""q1, q3 = np.percentile(claims, [25, 75])
+limit = q3 + 1.5 * q3
+out = claims > limit
+n_outliers = out.sum()
+typical_mean = claims[~out].mean()
+outlier_share = claims[out].sum() / claims.sum()
+""")
+
+_add("taxfn",
+loop="""def lump_tax(amount):
+    return (0.18 * np.clip(amount - 550_000, 0, 220_000) + 0.27 * np.clip(amount - 770_000, 0, 385_000)
+            + 0.36 * np.maximum(amount - 1_155_000, 0))
+
+tax = []
+total_tax = 0
+n_free = 0
+for a in amount:
+    t = lump_tax(a)
+    tax.append(t)
+    total_tax = total_tax + t
+    if a <= 550_000:
+        n_free = n_free + 1
+""",
+fast="""def lump_tax(amount):
+    return (0.18 * np.clip(amount - 550_000, 0, 220_000) + 0.27 * np.clip(amount - 770_000, 0, 385_000)
+            + 0.36 * np.maximum(amount - 1_155_000, 0))
+
+tax = lump_tax(amount)
+total_tax = tax.sum()
+n_free = (amount <= 550_000).sum()
+""",
+wrong="""def lump_tax(amount):
+    return 0.18 * np.maximum(amount - 550_000, 0)
+
+tax = lump_tax(amount)
+total_tax = tax.sum()
+n_free = (amount <= 550_000).sum()
+""")
+
+_add("topclaims",
+loop="""top = []
+for i in range(len(claims)):
+    c = claims[i]
+    if len(top) < 10 or c > top[-1][0]:
+        top.append((c, i))
+        top.sort(reverse=True)
+        top = top[:10]
+top10 = [c for c, i in top]
+top10_pos = [i for c, i in top]
+top10_share = sum(top10) / claims.sum()
+""",
+fast="""top10_pos = np.argsort(claims)[::-1][:10]
+top10 = claims[top10_pos]
+top10_share = top10.sum() / claims.sum()
+""",
+wrong="""top10_pos = np.argsort(claims)[:10]
+top10 = claims[top10_pos]
+top10_share = top10.sum() / claims.sum()
+""")
+
+_add("brokercodes",
+loop="""totals = {}
+for b, p in zip(broker, premium):
+    totals[b] = totals.get(b, 0) + p
+n_brokers = len(totals)
+ranked = sorted(totals, key=totals.get, reverse=True)
+top5 = ranked[:5]
+top5_share = sum(totals[b] for b in top5) / premium.sum()
+""",
+fast="""codes, where = np.unique(broker, return_inverse=True)
+totals = np.bincount(where, weights=premium)
+n_brokers = len(codes)
+order = np.argsort(totals)[::-1][:5]
+top5 = codes[order]
+top5_share = totals[order].sum() / premium.sum()
+""",
+wrong="""codes, where = np.unique(broker, return_inverse=True)
+totals = np.bincount(where, weights=premium)
+n_brokers = len(codes)
+order = np.argsort(totals)[:5]
+top5 = codes[order]
+top5_share = totals[order].sum() / premium.sum()
+""")
+
+_add("paretoclaims",
+loop="""big = sorted(claims, reverse=True)
+total = claims.sum()
+running_share = []
+run = 0
+n_half = 0
+for c in big:
+    run = run + c
+    running_share.append(run / total)
+    if run / total < 0.5:
+        n_half = n_half + 1
+n_half = n_half + 1
+share_of_claims = n_half / len(claims)
+""",
+fast="""big = np.sort(claims)[::-1]
+running_share = np.cumsum(big) / big.sum()
+n_half = (running_share < 0.5).sum() + 1
+share_of_claims = n_half / len(claims)
+""",
+wrong="""big = np.sort(claims)
+running_share = np.cumsum(big) / big.sum()
+n_half = (running_share < 0.5).sum() + 1
+share_of_claims = n_half / len(claims)
+""")

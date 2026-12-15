@@ -141,3 +141,121 @@ DENSE_HARDER.add("annuityval")
 DENSE_NEEDS.update({"bandfees": ["valuation"], "loyaltyidx": ["valuation"], "sexrates": ["twoway"], "claimgrid": ["twoway"],
                     "ratereview": ["twoway"], "discgrid": ["quotes"], "coveropts": ["quotes"], "nearest": ["quotes"],
                     "survcurve": ["quotes"], "paygrid": ["survcurve"], "annuityval": ["survcurve", "discgrid"]})
+
+# ---------------------------------------------------------------- stage 2: numpy arrays and masks
+desk("minprem", "Minimum premium", 0.6, "A floor on a whole array: np.maximum",
+ "<p>Some policies price out so cheaply that they cost more to administer than they bring in. From today, no policy may pay less than <code>minimum</code> a month. Anything below it is raised to <code>minimum</code>, and every charged premium is rounded to whole rand.</p>"
+ "<ul><li><code>charged</code>: every premium after the floor, rounded to whole rand.</li>"
+ "<li><code>n_floored</code>: how many premiums were below the minimum.</li>"
+ "<li><code>uplift</code>: how much more the book collects in total (charged minus the original premiums).</li></ul>",
+ [["premium", "numpy array of monthly premiums, in rand"], ["minimum", "the lowest premium allowed, a single number"]],
+ [["charged", "premium after the floor, whole rand"], ["n_floored", "how many were raised"], ["uplift", "extra collected"]],
+ "charged = ...\nn_floored = ...\nuplift = ...\n",
+ "<p><code>np.maximum(premium, minimum)</code> keeps each premium or the minimum, whichever is bigger. <code>np.round</code> with no second argument rounds to whole numbers.</p>"
+ "<p>Count with a mask: <code>(premium &lt; minimum).sum()</code>. Work out the uplift from the rounded figures, so it matches what's actually charged.</p>")
+DENSE_GOLD["minprem"] = ["np.maximum sets the floor for every premium at once; a mask counts the ones it moved.", "charged = np.round(np.maximum(premium, minimum)); uplift = (charged - premium).sum()."]
+
+desk("referrals", "Medical referrals", 0.7, "Combining several conditions with & | ~",
+ "<p>Underwriting sends an application for a medical exam when any of these hold:</p>"
+ "<ul><li>the applicant is 50 or older and wants more than R1 500 000 of cover,</li>"
+ "<li>their BMI is 38 or more,</li>"
+ "<li>they're diabetic and not under 30.</li></ul>"
+ "<p>Work out:</p>"
+ "<ul><li><code>refer</code>: True or False for every applicant.</li>"
+ "<li><code>n_refer</code>: how many are referred.</li>"
+ "<li><code>refer_cover</code>: the total cover asked for by referred applicants.</li></ul>",
+ [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover asked for"], ["bmi", "numpy array of BMIs"], ["diabetic", "numpy array of True/False"]],
+ [["refer", "True where the applicant is referred"], ["n_refer", "number referred"], ["refer_cover", "cover of referred applicants"]],
+ "refer = ...\nn_refer = ...\nrefer_cover = ...\n",
+ "<p>Build each rule as its own mask in brackets, then join them: <code>&amp;</code> for and, <code>|</code> for or, <code>~</code> for not.</p>"
+ "<p>\"Not under 30\" is <code>~(age &lt; 30)</code>, which is the same as <code>age &gt;= 30</code>. Either is fine.</p>")
+DENSE_GOLD["referrals"] = ["Three masks joined with | make the referral list; it then picks out the cover.", "refer = ((age >= 50) & (sum_assured > 1_500_000)) | (bmi >= 38) | (diabetic & (age >= 30))."]
+
+desk("riskclass", "Risk classes", 0.7, "Masks that split a book into groups that don't overlap",
+ "<p>Every applicant goes into exactly one risk class:</p>"
+ "<ul><li><b>Rated</b>: smokers, and anyone with a BMI of 35 or more.</li>"
+ "<li><b>Preferred</b>: non-smokers under 40 with a BMI under 30.</li>"
+ "<li><b>Standard</b>: everyone else.</li></ul>"
+ "<p>Work out <code>n_preferred</code>, <code>n_standard</code> and <code>n_rated</code>, and <code>rated_share</code>: the fraction of applicants who are rated.</p>",
+ [["age", "numpy array of ages"], ["smoker", "numpy array of True/False"], ["bmi", "numpy array of BMIs"]],
+ [["n_preferred", "preferred count"], ["n_standard", "standard count"], ["n_rated", "rated count"], ["rated_share", "fraction rated"]],
+ "n_preferred = ...\nn_standard = ...\nn_rated = ...\nrated_share = ...\n",
+ "<p>Make a mask for rated and one for preferred. A preferred applicant is a non-smoker with a BMI under 30, so they can never be rated too.</p>"
+ "<p>Standard is whoever is in neither: <code>~rated &amp; ~preferred</code>, or just the total minus the other two. The mean of a True/False mask is the fraction that's True.</p>")
+DENSE_GOLD["riskclass"] = ["Two masks give two classes, and the third is whatever's left.", "rated = smoker | (bmi >= 35); preferred = ~smoker & (age < 40) & (bmi < 30); rated.mean()."]
+
+desk("outliers", "Outlier claims", 0.8, "Percentiles as a rule: the IQR test",
+ "<p>The claims team flags unusually large claims for a second look. Their rule: work out the 25th and 75th percentiles of today's claims (q1 and q3). The gap between them is the IQR. Any claim above <code>q3 + 1.5 * IQR</code> is an outlier.</p>"
+ "<ul><li><code>limit</code>: that cut-off.</li>"
+ "<li><code>n_outliers</code>: how many claims are above it.</li>"
+ "<li><code>typical_mean</code>: the average of the claims that aren't outliers.</li>"
+ "<li><code>outlier_share</code>: the outliers' share of the total amount claimed.</li></ul>",
+ [["claims", "numpy array of claim amounts, in rand"]],
+ [["limit", "the outlier cut-off"], ["n_outliers", "claims above it"], ["typical_mean", "mean of the rest"], ["outlier_share", "outliers' share of the total"]],
+ "limit = ...\nn_outliers = ...\ntypical_mean = ...\noutlier_share = ...\n",
+ "<p><code>np.percentile(claims, [25, 75])</code> gives both percentiles at once, and <code>q1, q3 = ...</code> unpacks them.</p>"
+ "<p>Then a mask <code>claims &gt; limit</code> does the rest: <code>claims[~mask]</code> is everything else.</p>")
+DENSE_GOLD["outliers"] = ["Two percentiles make the limit; one mask splits the claims.", "q1, q3 = np.percentile(claims, [25, 75]); limit = q3 + 1.5 * (q3 - q1); out = claims > limit."]
+
+desk("taxfn", "Lump sum tax", 1.0, "A function with brackets: np.clip inside def",
+ "<p>Retirement lump sums are taxed in brackets:</p>"
+ "<ul><li>the first R550 000 is free,</li>"
+ "<li>18% on the part from R550 000 to R770 000,</li>"
+ "<li>27% on the part from R770 000 to R1 155 000,</li>"
+ "<li>36% on anything above R1 155 000.</li></ul>"
+ "<p>So R800 000 pays 18% of 220 000 plus 27% of 30 000. (The real tables have more detail; these are the office's numbers.)</p>"
+ "<ul><li><code>lump_tax(amount)</code>: a function that returns the tax. It must work on one number and on a whole array.</li>"
+ "<li><code>tax</code>: the tax on every one of today's lump sums.</li>"
+ "<li><code>total_tax</code>: all of it added up.</li>"
+ "<li><code>n_free</code>: how many lump sums are R550 000 or less.</li></ul>",
+ [["amount", "numpy array of lump sums, in rand"]],
+ [["lump_tax", "function: tax on an amount or an array of amounts"], ["tax", "tax per lump sum"], ["total_tax", "total tax"], ["n_free", "how many pay no tax"]],
+ "def lump_tax(amount):\n    ...\n\ntax = ...\ntotal_tax = ...\nn_free = ...\n",
+ "<p>Work out how much of the amount falls in each bracket. The part in the 18% bracket is <code>amount - 550_000</code>, but never below 0 and never above 220 000: that's <code>np.clip(amount - 550_000, 0, 220_000)</code>.</p>"
+ "<p>An <code>if</code> inside the function won't work on a whole array. <code>np.clip</code> and <code>np.maximum</code> do.</p>")
+DENSE_GOLD["taxfn"] = ["Clip the amount into each bracket and add the pieces; that works on one number or many.", "0.18 * np.clip(a - 550_000, 0, 220_000) + 0.27 * np.clip(a - 770_000, 0, 385_000) + 0.36 * np.maximum(a - 1_155_000, 0)."]
+
+desk("topclaims", "Top ten claims", 0.9, "Sorting and ranking: np.argsort",
+ "<p>The reinsurer wants the ten biggest claims of the day, biggest first, and where they sit in today's list so the team can pull the files.</p>"
+ "<ul><li><code>top10</code>: the ten biggest claim amounts, biggest first.</li>"
+ "<li><code>top10_pos</code>: their positions in <code>claims</code>, in the same order.</li>"
+ "<li><code>top10_share</code>: what fraction of the day's total those ten make up.</li></ul>",
+ [["claims", "numpy array of claim amounts, in rand"]],
+ [["top10", "ten biggest claims, biggest first"], ["top10_pos", "their positions"], ["top10_share", "their share of the total"]],
+ "top10 = ...\ntop10_pos = ...\ntop10_share = ...\n",
+ "<p><code>np.argsort(claims)</code> gives the positions in order from the smallest claim to the biggest. <code>[::-1]</code> turns it round and <code>[:10]</code> keeps the first ten.</p>"
+ "<p>Then <code>claims[top10_pos]</code> looks the amounts up.</p>")
+DENSE_GOLD["topclaims"] = ["One argsort ranks every claim; reverse it and keep ten.", "top10_pos = np.argsort(claims)[::-1][:10]; top10 = claims[top10_pos]."]
+
+desk("brokercodes", "Broker league", 1.0, "Totals per code: np.unique and np.bincount with weights",
+ "<p>Every policy came in through a broker, shown by a broker code. Sales want a league table.</p>"
+ "<ul><li><code>n_brokers</code>: how many different brokers brought in business today.</li>"
+ "<li><code>top5</code>: the codes of the five brokers with the most premium, biggest first.</li>"
+ "<li><code>top5_share</code>: those five brokers' share of today's premium.</li></ul>",
+ [["broker", "numpy array of broker codes (whole numbers)"], ["premium", "numpy array of premiums"]],
+ [["n_brokers", "number of brokers"], ["top5", "five codes with the most premium"], ["top5_share", "their share"]],
+ "n_brokers = ...\ntop5 = ...\ntop5_share = ...\n",
+ "<p><code>codes, where = np.unique(broker, return_inverse=True)</code> gives the codes once each, and for every policy the position of its code in <code>codes</code>.</p>"
+ "<p><code>np.bincount(where, weights=premium)</code> then adds up the premium for each position. Rank those totals with argsort, as in Top ten claims.</p>")
+DENSE_GOLD["brokercodes"] = ["unique with return_inverse numbers the codes; bincount with weights totals them; argsort ranks them.", "codes, where = np.unique(broker, return_inverse=True); totals = np.bincount(where, weights=premium)."]
+
+desk("paretoclaims", "Big few, small many", 0.9, "Sorting plus running totals: np.sort and np.cumsum",
+ "<p>A handful of claims usually makes up most of the money. Sort today's claims from biggest to smallest and work out the running share of the total.</p>"
+ "<ul><li><code>running_share</code>: the running total of the sorted claims divided by the grand total, so it ends at 1.</li>"
+ "<li><code>n_half</code>: the fewest claims that together make up at least half of the total.</li>"
+ "<li><code>share_of_claims</code>: <code>n_half</code> as a fraction of the number of claims.</li></ul>",
+ [["claims", "numpy array of claim amounts"]],
+ [["running_share", "running share of the sorted claims"], ["n_half", "fewest claims making half the total"], ["share_of_claims", "n_half as a fraction"]],
+ "running_share = ...\nn_half = ...\nshare_of_claims = ...\n",
+ "<p><code>np.sort(claims)[::-1]</code> is biggest first; <code>np.cumsum</code> of that, divided by the total, is the running share.</p>"
+ "<p>Count how many running shares are still under 0.5. The next claim is the one that takes it to half, so add 1.</p>")
+DENSE_GOLD["paretoclaims"] = ["Sort, running total, then count the steps before it reaches half.", "s = np.cumsum(np.sort(claims)[::-1]) / claims.sum(); n_half = (s < 0.5).sum() + 1."]
+
+DENSE_NEEDS.update({
+    "minprem": ["indexation"],
+    "referrals": ["underwriting"], "riskclass": ["underwriting"],
+    "outliers": ["describe"],
+    "taxfn": ["vecfn", "describe"],
+    "topclaims": ["describe"], "brokercodes": ["topclaims"], "paretoclaims": ["topclaims"],
+})
+DENSE_HARDER.update({"brokercodes", "taxfn"})

@@ -96,9 +96,10 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "trend", "chisq", "supersim",
          "closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital",
          "bandfees", "loyaltyidx", "sexrates", "claimgrid", "ratereview", "discgrid", "coveropts", "nearest",
-         "survcurve", "paygrid", "annuityval"]
+         "survcurve", "paygrid", "annuityval",
+         "minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims"]
 DENSE_FIRST = "bandfees"
-PENDING_DESKS = ["minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims"]
+PENDING_DESKS = []
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])

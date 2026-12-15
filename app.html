@@ -271,6 +271,20 @@ canvas{display:block;width:100%;height:auto;border-radius:10px}
 .checks li:first-child{border-top:0}
 .mark{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;background:var(--brick);margin-top:1px}
 .mark.y{background:var(--good)}
+.rsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+.rsum>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel);min-width:0}
+.rsum b{display:block;font-size:12px;font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+.rsum strong{display:block;font-size:19px;font-variant-numeric:tabular-nums;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsum small{display:block;font-size:12.5px;color:var(--soft);line-height:1.3}
+.rsum .good strong{color:var(--good)}.rsum .bad strong{color:var(--brick)}
+.rstars{list-style:none;padding:0;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rstars li{display:grid;grid-template-columns:22px 6.5em minmax(0,1fr);gap:8px;align-items:baseline;padding:7px 10px;font-size:14px}
+.rstars li+li{border-top:1px solid var(--line)}
+.rstars i{font-style:normal;font-size:17px;color:var(--tile)}.rstars li.on i{color:light-dark(#c99400,#f0c24a)}
+.rstars li span{color:var(--soft)}.rstars li.new b::after{content:" new";font-size:11px;font-weight:700;color:var(--good);text-transform:uppercase;margin-left:4px}
+.rready{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px;margin:8px 0}
+.rready dt{color:var(--soft)}.rready dd{margin:0;font-variant-numeric:tabular-nums}
+@media (max-width:1250px){.rsum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .money-t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;font-size:15px;margin:10px 0;font-variant-numeric:tabular-nums}
 .money-t span:nth-child(even){text-align:right}
 .money-t .tot{font-weight:800;border-top:1.5px solid var(--ink);padding-top:4px}
@@ -1398,6 +1412,14 @@ const TRIES = {
   fraudflags: ["claim[:5], avg_claim[:5]", "(claim > 3 * avg_claim).sum()", "((days_since_start < 60) & ~hospital).sum()"],
   unclaimed: ["(died & ~paid).sum()", "benefit[died & ~paid][:5]"],
   discounts: ["years[:8], premium[:8]", "np.where(years >= 10, 0.15, 0.0)[:8]"],
+  minprem: ["premium[:6], minimum", "np.maximum(premium[:6], minimum)", "(premium < minimum).sum()"],
+  referrals: ["age[:5], bmi[:5], diabetic[:5]", "((age >= 50) & (sum_assured > 1_500_000))[:8]", "(bmi >= 38).sum()"],
+  riskclass: ["smoker[:6], bmi[:6]", "(smoker | (bmi >= 35)).mean()", "(~smoker & (age < 40)).sum()"],
+  outliers: ["np.percentile(claims, [25, 75])", "claims.max(), np.median(claims)", "np.sort(claims)[-5:]"],
+  taxfn: ["amount[:5]", "np.clip(amount[:5] - 550_000, 0, 220_000)", "(amount <= 550_000).sum()"],
+  topclaims: ["claims[:6]", "np.argsort(claims[:6])", "np.sort(claims)[::-1][:3]"],
+  brokercodes: ["broker[:8]", "np.unique(broker)[:10]", "np.unique(broker[:6], return_inverse=True)"],
+  paretoclaims: ["np.sort(claims)[::-1][:5]", "(np.cumsum(np.sort(claims)[::-1]) / claims.sum())[:5]", "len(claims)"],
   describe: ["claims[:5]", "claims.mean(), np.median(claims)", "np.percentile(claims, [50, 90, 99])"],
   zscores: ["sales[:5]", "sales.mean(), sales.std()", "((sales - sales.mean()) / sales.std())[:5]"],
   vecfn: ["premiums[:4], commission[:4]", "np.minimum(commission[:4], 0.35)", "np.minimum(0.5, 0.35)"],
@@ -1637,7 +1659,7 @@ function switchDesk(id, tab) {
   flushEditor();
   save.cur = id; persist(); renderDesk();
   showLeft(tab || (lsteps(id).length && !save.ldone[id] && !save.staffed[id] ? "lesson" : "task"));
-  if (!shiftOn) { floor.layout(); say("Ready when you are", `Press Test to try this task's script on today's inbox. A correct script goes onto the floor and earns every day of the shift.`); }
+  if (!shiftOn) { floor.layout(); say("Ready when you are", readyHtml(D())); }
 }
 
 /* ------------------------------------------------------------ the floor */
@@ -1882,6 +1904,33 @@ function starHelp(d, res, sturdy) {
   }
   return parts.length ? `<div class="hintbox" id="goldhelp">${parts.join("")}</div>` : "";
 }
+function resultTiles(d, res, earning) {
+  const rows = res.rows, lim = effLimit(d, rows), f = fee(d.id, rows), w = res.ticks * wage(), net = earning ? f - w : 0;
+  const tickOk = !res.error && res.ticks <= lim;
+  return `<div class="rsum" role="group" aria-label="This run in numbers">`
+    + `<div class="${res.error ? "bad" : tickOk ? "good" : ""}"><b>Ticks</b><strong>${res.capped ? "over " : ""}${num(res.ticks)}</strong><small>Efficient star: ${num(lim)} or fewer${plainTier(d) ? " in plain Python" : ""}</small></div>`
+    + `<div><b>Fee a day</b><strong>${earning ? rand2(f) : "R0.00"}</strong><small>${earning ? `${num(rows)} rows at ${rand2(DESKS[d.id].rate)}` : "Only a passing script earns"}</small></div>`
+    + `<div><b>Wages a day</b><strong>${rand2(w)}</strong><small>${num(res.ticks)} ticks at ${rand2(wage())}</small></div>`
+    + `<div class="${!earning ? "" : net >= 0 ? "good" : "bad"}"><b>Net a day</b><strong>${earning ? rand2(net) : "Not earning"}</strong><small>${earning ? (net >= 0 ? "What this task adds each shift day" : "A loss: cut the lines that run once per row") : "The floor keeps the last passing version"}</small></div>`
+    + `</div>`;
+}
+function starRows(d, res, sturdy, got) {
+  const t = starOf(d.id), lim = effLimit(d, res.rows), isNew = n => (got || []).some(g => g.startsWith(n));
+  const row = (on, name, why) => `<li class="${on ? "on" : ""}${isNew(name) ? " new" : ""}"><i aria-hidden="true">&#9733;</i><b>${name}</b><span>${on ? "Earned. " : ""}${why}</span></li>`;
+  const u = t.u ? "Passed without Show one way." : save.peeked[d.id] ? "Not on offer: Show one way was used on this task." : "Pass without using Show one way.";
+  const e = res.error ? `Needs ${num(lim)} ticks or fewer on a passing run.` : res.ticks <= lim ? `This run took ${num(res.ticks)} ticks, inside the ${num(lim)} limit.` : `This run took ${num(res.ticks)} ticks; the star needs ${num(lim)} or fewer.`;
+  const st = t.s ? "Also passed three unseen days, one a tiny book of 30." : sturdy && !sturdy.ok ? `Went wrong on an unseen day of ${num(sturdy.rows)} rows. Details below.` : "Checked on three unseen days when the script passes.";
+  return `<ul class="rstars" aria-label="Stars for this task">${row(!!t.u, "Unaided", u)}${row(!!t.e, "Efficient", e)}${row(!!t.s, "Sturdy", st)}</ul>`;
+}
+function readyHtml(d) {
+  const live = save.staffed[d.id] && save.live[d.id] != null, rows = rowsFor(d.id, save.book), best = save.best[d.id];
+  const stat = save.jam[d.id] ? "Jammed: test a fix to put it back to work" : live ? "Working on the floor" : "Not on the floor yet";
+  const t = starOf(d.id), stars = STARS.filter(k => t[k]).map(k => ({u: "Unaided", e: "Efficient", s: "Sturdy"})[k]);
+  return `<p>Press Test to try this task's script on today's inbox. A correct script goes onto the floor and earns every day of the shift.</p>`
+    + `<dl class="rready"><dt>Status</dt><dd>${stat}</dd><dt>Today's inbox</dt><dd>${num(rows)} rows, fee ${rand(fee(d.id, rows))} a day</dd>`
+    + `<dt>Efficient star</dt><dd>${num(effLimit(d, rows))} ticks or fewer</dd><dt>Best so far</dt><dd>${best != null ? ticksTxt(best) : "no passing run yet"}</dd>`
+    + `<dt>Stars</dt><dd>${stars.length ? stars.join(", ") : "none yet"}</dd></dl>`;
+}
 function report(res, d, code) {
   const V = $("verdict"), B = $("rbody");
   B.className = "";
@@ -1891,7 +1940,7 @@ function report(res, d, code) {
     V.className = "verdict no";
     V.textContent = res.capped ? "Closing time" : "Your clerk got stuck";
     stamp(res.capped ? "Overtime" : "Queried", false);
-    html += `<pre class="out">${esc(res.error)}</pre>`;
+    html += resultTiles(d, res, false) + starRows(d, res, null) + `<pre class="out">${esc(res.error)}</pre>`;
     if (res.capped) html += `<p>A clerk's day is ${num(res.closing)} ticks. That usually means a loop over every row, or a loop that never ends. ${owns("numpy") ? "Hand the whole column to numpy or pandas in one line." : ""}</p>`;
     html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."}</p>`;
   } else if (res.correct) {
@@ -1913,14 +1962,15 @@ function report(res, d, code) {
     if (sturdy && sturdy.ok) { t.s = true; got.push("Sturdy"); }
     const mbonus = got.length * starPay;
     save.money += bonus + mbonus;
+    html += resultTiles(d, res, true);
     V.className = "verdict ok";
     V.textContent = d.super && first ? "Super boss beaten" : d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
     stamp((d.boss || d.super) && first ? "Signed off" : "Approved", true);
     if (bonus) html += `<p><b>${d.super ? "Super boss bonus" : "First pass bonus"}: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
     if (d.boss && !d.super && first && s.super) html += `<p><b>This stage's super boss is open too: ${esc(DESKS[s.super].name.replace(/^Super boss: /, ""))}.</b> It's optional and much harder, and the first time it works it pays at least ${minsTxt(FPM.super || 10)} of the whole office's income. It's at the bottom of this stage's list.</p>`;
     else html += `<p>Each shift day, this script runs on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${ticksTxt(prev)}.` : ""}</p>`;
-    if (got.length) html += `<p><span class="stars earned" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
-    else html += `<p class="small">${starCount(d.id)} of 3 stars on this task.</p>`;
+    html += starRows(d, res, sturdy, got);
+    if (got.length) html += `<p><b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
     html += starHelp(d, res, sturdy);
     if (first && (d.boss || d.super)) (save.beat = save.beat || {})[d.id] = save.day + 1;
     if (res.chart) { save.chart = res.chart; save.chartFrom = `${d.name}, day ${num(save.day + 1)}`; hangChart(res.chart, save.chartFrom); renderWall(); html += `<img class="res-chart" src="${res.chart}" alt="Your chart, now on the office wall">`; }
@@ -1942,7 +1992,6 @@ function report(res, d, code) {
       else html += `<p><b>${left} more stage ${k + 1} task${left > 1 ? "s" : ""}</b> to open this stage's boss. Pick any from the list on the left.</p>`;
     }
     persist();
-    html += `<div class="money-t"><span>Fee for ${num(res.rows)} rows</span><span>${rand2(f)}</span><span>Wages for ${ticksTxt(res.ticks)}</span><span>${rand2(-w)}</span><span class="tot">Profit a day</span><span class="tot">${rand2(f - w)}</span></div>`;
     if (res.ticks >= res.rows && d.eff_lin) html += `<p>Row by row is the normal way to do this kind of work, so loops are fine here: they only slow the shift if each row takes more work than it needs. The Efficient star asks you to keep the work on each row short.</p>`;
     else if (res.ticks >= res.rows) html += `<p><b>Your clerk touched every row one at a time.</b> ${owns("numpy") ? "There's a way to do the whole inbox in a line or two, for a tick each. The hint shows how." : "That's fine for now. numpy opens at stage 2, and then this whole task is one tick."}${save.book < 30000 ? " Loops also get slower each time the book grows." : ""}</p>`;
     else if (res.ticks <= 8) html += `<p>That's lean: hardly any wages, and a short day.</p>`;
@@ -1951,6 +2000,7 @@ function report(res, d, code) {
     V.className = "verdict no";
     V.textContent = "The books don't balance";
     stamp("Rejected", false);
+    html += resultTiles(d, res, false) + starRows(d, res, null);
     if (res.chart) html += `<img class="res-chart" src="${res.chart}" alt="Your chart so far">`;
     html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."} The checks never show the right answer, so try your ideas in the scratchpad.</p>`;
   }
@@ -1966,7 +2016,7 @@ function report(res, d, code) {
       if (w) bits.push(`${num(w)} for a built-in like sum(), max() or sorted() walking a list, a tick per item`);
       return bits.join(", plus ");
     };
-    html += `<details${wages > daily ? " open" : ""}><summary>Where the ticks went</summary>`
+    html += `<details${wages > daily ? " open" : ""}><summary>Most expensive lines</summary>`
       + `<p class="small">Every line that runs costs a tick, so a line inside a loop costs a tick per row. Today that's ${num(res.ticks)} ticks, or ${rand2(wages)} in wages against ${rand(daily)} in fees${wages > daily ? ", a loss, so cut the lines that run once per row" : ""}.</p>`
       + `<div class="costs">${top.map(([ln, c]) => `<div><span>line ${ln}</span><em style="width:${Math.max(1, c / mx * 100)}%"></em><span>${num(c)}</span></div><p class="small cw"><code>${esc((lines[ln - 1] || "").trim().slice(0, 70))}</code> ${why(ln, c)}</p>`).join("")}</div></details>`;
   }
@@ -2548,7 +2598,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     else if (lockNews) say("Tasks now follow the lessons", `<p>Every task now sits after the lessons it uses, and a task that mixes ideas stays locked until the tasks for each of those ideas work. A locked task says what it needs under its name. Anything you'd already got working stays open.</p><p>The main task for each idea also opens with a short lesson and examples now, including dictionaries, sets and text in stage 1.</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Each stage's list has two parts. Get every task under <b>Required to progress</b> working to open the boss, then beat the boss to open stage 2. Everything under <b>Extra practice</b> is optional, grouped by idea, and the ones marked harder pay more. A task that mixes ideas stays locked, with what it needs written under it, until the tasks for each of those ideas work. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
-    else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
+    else say("Ready when you are", readyHtml(D()));
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   // A new game in another slot skips the tour if any slot has already seen it.
   if (!save.toured && brandNew && SLOTS.some(n => n !== SLOT && (readSlot(n) || {}).toured)) { save.toured = true; persist(); }
