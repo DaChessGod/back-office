@@ -1299,6 +1299,8 @@ for _d in D:
         _d["brief"] = re.sub(r"<p>(Beat this to open stage \d\.|Pass this to win the corner office\.)</p>", "", _d["brief"])
 
 
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "desks_dense.py")).read(), "desks_dense.py", "exec"))
+
 STAGES = [
  {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "closeday",
   "groups": [["Loops and running totals", ["billing", "biggest", "abovavg", "bankbal"]],
@@ -1317,9 +1319,10 @@ STAGES = [
              ["Functions that take whole arrays", ["vecfn", "pvfn"]]],
   "blurb": "numpy opens: whole arrays at once, masks and np.where. Go back and speed up stage 1 too."},
  {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "schemequote",
-  "groups": [["Looking up by index", ["valuation", "rating", "pensaudit"]],
-             ["Two-way lookups", ["twoway", "ratemoves"]],
-             ["Broadcasting", ["quotes", "scenarios", "groupcover", "fullval"]]],
+  "groups": [["Looking up by index", ["valuation", "rating", "bandfees", "loyaltyidx", "pensaudit"]],
+             ["Two-way lookups", ["twoway", "sexrates", "claimgrid", "ratereview", "ratemoves"]],
+             ["Broadcasting", ["quotes", "coveropts", "nearest", "scenarios", "discgrid", "groupcover", "fullval"]],
+             ["Running products and totals along an axis", ["survcurve", "paygrid", "annuityval"]]],
   "blurb": "Index one array with another, and stretch columns and rows into tables."},
  {"id": "toolkit", "name": "Files, dates, text and errors", "need": 3, "tools": ["numpy", "toolkit"], "boss": "bankclose",
   "groups": [["Errors: try, except and raise", ["safeparse", "raisefn", "fixscript"]],
@@ -1411,6 +1414,7 @@ NEEDS = {
  "seedpractice": ["risk"], "solvency": ["risk"], "aggregate": ["catastrophe"], "orsa": ["risk", "catastrophe"],
  "bootstrap": ["mcci"], "trend": ["fitmom"],
 }
+NEEDS.update(DENSE_NEEDS)
 _order = [t for st in STAGES for t in st.get("tasks", [])]
 for t, ns in NEEDS.items():
     assert t in _order, t
@@ -1437,7 +1441,7 @@ EVENTS = [
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
 # Optional tasks that stretch further than the basics, marked "harder" in the list. They pay more.
-HARDER = {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "worstweek", "renewals", "fullval", "boardpack", "launch", "orsa",
+HARDER = DENSE_HARDER | {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "worstweek", "renewals", "fullval", "boardpack", "launch", "orsa",
           "reconcile", "debitrun", "groupcover", "monthclose", "bordereau", "portfolio", "solvency"}
 # These were the bosses before the bosses got their own problems. A save that beat one keeps its stage open.
 OLD_BOSSES = {"python": ["monthend", "reconcile"], "numpy": ["renewals", "debitrun"], "lookups": ["fullval", "groupcover"], "toolkit": ["monthclose"],
@@ -1762,6 +1766,7 @@ GOLD_HINTS.update({
  "bookobject": ["Let pandas do the work inside the class: groupby for by(), assign for stressed().", "A dict comprehension over income_by_region.index fills loss_ratios with your own function."],
  "capital": ["Draw everything in a few big arrays: one grid of fake histories, one grid of counts, one array of sizes.", "np.repeat and np.bincount spread the sizes over simulation-months; cumsum along axis 1 runs the cash."],
 })
+GOLD_HINTS.update(DENSE_GOLD)
 PLAIN_HINTS.update({
  "closeday": ["One pass over the statement and one over billed is all it takes.", "Call parse_line once per line; fill received, unknown_total and a set of references in the same loop."],
 })

@@ -239,7 +239,17 @@ textarea.code{display:block;width:100%;border:0;background:var(--code);color:var
 .lprog{display:flex;gap:4px;margin:0 0 10px}
 .lprog i{flex:1;height:4px;border-radius:2px;background:var(--tile)}
 .lprog i.d{background:var(--good)}.lprog i.c{background:var(--accent)}
-.turn{margin-top:14px;border-left:4px solid var(--accent);padding:2px 0 2px 12px}
+.turn{margin-top:16px;border:1.5px solid var(--accent);border-radius:10px;padding:10px 14px 12px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.turnhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:4px}
+.turnhead b{color:var(--accent);text-transform:uppercase;letter-spacing:.05em;font-size:13px}
+.turnhead span{font-size:13px;color:var(--soft)}
+.edbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:8px;font-size:14px}
+.edwho{color:var(--soft);font-size:13px}.edwho b{color:var(--ink);margin-left:6px;font-size:14px}
+.edstat{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.edstat i{width:8px;height:8px;border-radius:50%;background:var(--soft);flex:none}
+.edstat.live i{background:var(--good)}.edstat.changed i{background:#d4932a}.edstat.jam i{background:var(--brick)}
+.edstat.live{border-color:color-mix(in srgb,var(--good) 50%,var(--line))}.edstat.changed{border-color:#d4932a}.edstat.jam{border-color:var(--brick)}
+#edlive{margin-left:auto}
 .turn>b{display:block;font-size:15px}
 .turn p{margin:4px 0}
 #lin{height:78px}
@@ -440,7 +450,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
    <div class="row"><button id="lrun" class="slim">Run the example</button><span class="small">Runs on a sample inbox. Free.</span></div>
    <div class="log" id="llog" aria-live="polite"></div>
    <div class="turn" id="lturn">
-    <b>Your turn</b><div id="ltask"></div>
+    <div class="turnhead"><b>Lesson checkpoint</b><span>Answer in the box below. Your task script on the right stays as it is.</span></div><div id="ltask"></div>
     <div class="box"><textarea class="code" id="lin" spellcheck="false" aria-label="Your answer"></textarea></div>
     <div class="row"><button class="go slim" id="lcheck">Check</button><button class="slim" id="lshow">Show me</button><span id="lmark" aria-live="polite"></span></div>
    </div>
@@ -468,6 +478,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
  </section>
 
  <section class="pane right" aria-label="Your script">
+  <div class="edbar" id="edbar" aria-live="polite"><span class="edwho">Task script<b id="edname"></b></span><span class="edstat" id="edstat"></span><button class="slim" id="edlive" hidden>Back to the live version</button></div>
   <div class="ed" id="ed"></div>
   <div class="row">
    <button class="go" id="test">Test on today's inbox</button>
@@ -1137,7 +1148,21 @@ function renderSide() {
   $("side").innerHTML = html;
 }
 
+const sameCode = (a, b) => (a || "").replace(/[ \t]+$/gm, "").trim() === (b || "").replace(/[ \t]+$/gm, "").trim();
+function renderEdBar() {
+  const d = D(); if (!d || !$("edstat")) return;
+  const st = taskState(d.id), live = save.live[d.id], el = $("edstat");
+  $("edname").textContent = d.name;
+  let cls = "", txt;
+  if (st === "jam") { cls = "jam"; txt = "<b>Jammed.</b> The version on the floor broke and is off the floor. Fix it and test again."; }
+  else if (st === "on" && sameCode(getCode(), live)) { cls = "live"; txt = "<b>Live.</b> This is the version working on the floor."; }
+  else if (st === "on") { cls = "changed"; txt = "<b>Draft, changed.</b> The floor keeps running the last version that passed until this one passes a test."; }
+  else txt = "<b>Draft.</b> Not on the floor yet. Pass a test to put it to work.";
+  el.className = "edstat " + cls; el.innerHTML = `<i aria-hidden="true"></i><span>${txt}</span>`;
+  $("edlive").hidden = !(live != null && !sameCode(getCode(), live));
+}
 function renderDeskState() {
+  renderEdBar();
   const d = D(), el = $("dstate"), st = taskState(d.id);
   const rows = rowsFor(d.id, save.book);
   const base = `<div class="facts"><span><b>${num(rows)}</b> rows a day</span><span>earns <b>${rand(fee(d.id, rows))}</b> a day</span><span>wages <b>${rand2(wage())}</b> a tick</span></div>`;
@@ -1392,6 +1417,17 @@ const TRIES = {
   statement: ["names[0], amounts[0], due_dates[0]"],
   monthclose: ["month", "open(\"bank.csv\").read()[:300]"],
   supertoolkit: ["open(\"events.jsonl\").read()[:400]"],
+  bandfees: ["premium[:6], edges, rates", "np.searchsorted(edges, premium[:6], side=\"right\") - 1", "np.searchsorted(edges, [2000.0, 2001.0], side=\"right\")"],
+  loyaltyidx: ["years[:8]", "np.minimum(years[:8], 10)", "discount_by_year"],
+  sexrates: ["qx.shape", "sex[:6], age[:6]", "qx[sex[:6], age[:6]]"],
+  claimgrid: ["region[:8], product[:8]", "(region * 4 + product)[:8]", "np.bincount(region, minlength=5)"],
+  ratereview: ["rates", "rates[3:, :]", "increase, cap", "np.minimum(rates * increase, cap)"],
+  discgrid: ["rates", "(1 + rates[:, None]) ** -np.arange(4)", "payment[:5], term[:5]"],
+  coveropts: ["covers, loading", "(qx[age[:3]][:, None] * covers * loading).round(2)", "budget[:3]"],
+  nearest: ["branch_x, branch_y", "(client_x[:3, None] - branch_x).round(1)", "np.array([[4, 1, 9], [3, 8, 2]]).argmin(axis=1)"],
+  survcurve: ["age[:3]", "np.cumprod([0.9, 0.8, 0.5])", "np.cumprod(1 - qx[age[0] + np.arange(5)])"],
+  paygrid: ["paid.shape", "paid[:3]", "paid[:3].sum(axis=1)", "(paid[:3] == 0).sum(axis=1)"],
+  annuityval: ["age[:4], interest", "(1 + interest) ** -np.arange(1, 6)", "np.cumprod(1 - qx[age[0] + np.arange(5)])"],
   pensaudit: ["age[:5], ax[age[:5]]", "(quoted / (pension * ax[age]))[:5]", "np.argmax([3, 9, 2])"],
   twoway: ["rates", "((age - 20) // 10)[:5], (term // 5 - 1)[:5]"],
   ratemoves: ["old_rates", "new_rates - old_rates", "np.unravel_index(5, (5, 4))"],
@@ -1598,6 +1634,7 @@ async function tryPortfolio(id) {
 
 function switchDesk(id, tab) {
   if (!owns(id) || busy) return;
+  flushEditor();
   save.cur = id; persist(); renderDesk();
   showLeft(tab || (lsteps(id).length && !save.ldone[id] && !save.staffed[id] ? "lesson" : "task"));
   if (!shiftOn) { floor.layout(); say("Ready when you are", `Press Test to try this task's script on today's inbox. A correct script goes onto the floor and earns every day of the shift.`); }
@@ -2304,9 +2341,18 @@ function editorHelp(c) {
   c.getScrollerElement().addEventListener("scroll", () => { tip.hidden = true; if (!c.state.completionActive) hideDoc(); });
 }
 
+let edTimer = null, edFor = null;
+function flushEditor() {
+  if (!edTimer) return;
+  clearTimeout(edTimer); edTimer = null;
+  if (edFor === save.cur) { save.code[edFor] = getCode(); persist(); }
+}
 async function bootEditor() {
-  let t;
-  const keep = () => { clearTimeout(t); t = setTimeout(() => { save.code[save.cur] = getCode(); persist(); }, 400); };
+  const keep = () => {
+    edFor = save.cur; clearTimeout(edTimer);
+    edTimer = setTimeout(() => { edTimer = null; if (edFor === save.cur) { save.code[edFor] = getCode(); persist(); } }, 400);
+    renderEdBar();
+  };
   try {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js");
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js");
@@ -2334,6 +2380,7 @@ async function bootEditor() {
 }
 
 $("test").onclick = test;
+$("edlive").onclick = () => { const v = save.live[save.cur]; if (v == null) return; setCode(v); save.code[save.cur] = v; persist(); renderEdBar(); };
 $("tourb").onclick = () => tour(0);
 $("shift").onclick = () => shiftOn ? stopShift() : startShift();
 $("hintb").onclick = () => { showLeft("task"); $("hint").hidden = !$("hint").hidden; if (!$("hint").hidden) $("hint").scrollIntoView({block: "nearest"}); };

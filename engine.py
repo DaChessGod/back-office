@@ -94,7 +94,11 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "bigcover", "newcols", "multiagg", "joinrates", "pdates", "readcsv", "pivot", "superpandas",
          "policyclass", "typed1", "typed2", "modules1", "modules2", "linechart", "testfix", "superoop",
          "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "trend", "chisq", "supersim",
-         "closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital"]
+         "closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital",
+         "bandfees", "loyaltyidx", "sexrates", "claimgrid", "ratereview", "discgrid", "coveropts", "nearest",
+         "survcurve", "paygrid", "annuityval"]
+DENSE_FIRST = "bandfees"
+PENDING_DESKS = ["minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -220,6 +224,8 @@ def _make(desk, day, n, event):
     q = QX
     shock = PANDEMIC_SHOCK if event == "pandemic" else 1.0
     qs = np.minimum(QX * shock, 1.0)    # the mortality the answers use today
+    if desk in DENSE_DESKS:     # tasks added later go straight to their own makers (no pandas import on the way)
+        return _make_dense(desk, day, n, event, rng, erng, m, q, qs)
     if desk == "billing":
         age = rng.integers(20, 86, m)
         prem = np.round(_sa(rng, m) * q[age] * 1.35 + 600, 2)
@@ -2079,7 +2085,192 @@ def _make_bosses(desk, day, n, event, rng, erng, m, q, qs):
                  "test_seed": test_seed, "seed": seed, "sims": sims},
                 {"lam": lam, "mu": mu, "sigma": sigma, "p_value": p_value, "verdict": "Poisson fits" if p_value >= 0.05 else "too spread out",
                  "p_ruin": p, "ruin_ci": np.array([p - half, p + half]), "extra_capital": float(max(0.0, -np.quantile(low, 0.005)))})
+    return _make_dense(desk, day, n, event, rng, erng, m, q, qs)
+
+
+# ---------------------------------------------------------------- extra practice added later, stage by stage
+COMM_EDGES = np.array([0.0, 2_000.0, 6_000.0, 15_000.0, 40_000.0])
+COMM_RATES = np.array([0.12, 0.10, 0.08, 0.06, 0.05])
+LOYAL_DISC = np.array([0.0, 0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.10])
+COVER_OPTIONS = np.array([250_000.0, 500_000.0, 1_000_000.0, 2_000_000.0])
+
+
+DENSE_DESKS = set(DESKS[DESKS.index(DENSE_FIRST):]) | set(PENDING_DESKS)
+
+
+def _make_dense(desk, day, n, event, rng, erng, m, q, qs):
+    for f in (_dense_lookups, _dense_numpy):
+        r = f(desk, rng, m, q)
+        if r is not None:
+            return r
     raise KeyError(desk)
+
+
+def lump_tax_rule(amount):
+    """Tax on a retirement lump sum: the first R550 000 free, 18% up to R770 000, 27% up to R1 155 000, 36% above."""
+    a = np.asarray(amount, dtype=float)
+    t = (0.18 * np.clip(a - 550_000, 0, 220_000) + 0.27 * np.clip(a - 770_000, 0, 385_000)
+         + 0.36 * np.maximum(a - 1_155_000, 0))
+    return t if np.ndim(amount) else float(t)
+
+
+def _dense_numpy(desk, rng, m, q):
+    if desk == "minprem":
+        age = rng.integers(18, 70, m)
+        prem = np.round(_sa(rng, m) * q[age] * rng.uniform(0.6, 1.6, m), 2)
+        floor = float(rng.choice([300.0, 400.0, 500.0]))
+        new = np.round(np.maximum(prem, floor))
+        return ({"premium": prem, "minimum": floor},
+                {"charged": new, "n_floored": int((prem < floor).sum()), "uplift": float((new - prem).sum())})
+    if desk == "referrals":
+        age = rng.integers(18, 76, m)
+        sa = _sa(rng, m)
+        bmi = np.round(rng.normal(27, 5, m), 1)
+        diab = rng.random(m) < 0.08
+        refer = ((age >= 50) & (sa > 1_500_000)) | (bmi >= 38) | (diab & ~(age < 30))
+        return ({"age": age, "sum_assured": sa, "bmi": bmi, "diabetic": diab},
+                {"refer": refer, "n_refer": int(refer.sum()), "refer_cover": float(sa[refer].sum())})
+    if desk == "riskclass":
+        age = rng.integers(18, 76, m)
+        smoker = rng.random(m) < 0.2
+        bmi = np.round(rng.normal(27, 5, m), 1)
+        rated = smoker | (bmi >= 35)
+        preferred = ~smoker & (age < 40) & (bmi < 30)
+        standard = ~rated & ~preferred
+        return ({"age": age, "smoker": smoker, "bmi": bmi},
+                {"n_preferred": int(preferred.sum()), "n_standard": int(standard.sum()), "n_rated": int(rated.sum()),
+                 "rated_share": float(rated.mean())})
+    if desk == "outliers":
+        claims = np.round(rng.lognormal(np.log(18_000), 0.8, m), 2)
+        q1, q3 = np.percentile(claims, [25, 75])
+        hi = q3 + 1.5 * (q3 - q1)
+        out = claims > hi
+        return ({"claims": claims},
+                {"limit": float(hi), "n_outliers": int(out.sum()), "typical_mean": float(claims[~out].mean()),
+                 "outlier_share": float(claims[out].sum() / claims.sum())})
+    if desk == "taxfn":
+        amount = np.round(rng.lognormal(np.log(700_000), 0.7, m), -2)
+        tax = lump_tax_rule(amount)
+        cases = [((500_000.0,), 0.0), ((600_000.0,), 9_000.0), ((800_000.0,), 39_600.0 + 8_100.0),
+                 ((2_000_000.0,), 39_600.0 + 103_950.0 + 304_200.0),
+                 ((np.array([550_000.0, 770_000.0, 1_155_000.0]),), [0.0, 39_600.0, 39_600.0 + 103_950.0])]
+        return ({"amount": amount}, {"lump_tax": cases, "tax": tax, "total_tax": float(tax.sum()),
+                                     "n_free": int((amount <= 550_000).sum())})
+    if desk == "topclaims":
+        claims = np.round(rng.lognormal(np.log(25_000), 1.0, m), 2)
+        order = np.argsort(claims)[::-1]
+        top = order[:10]
+        return ({"claims": claims},
+                {"top10": claims[top], "top10_pos": top, "top10_share": float(claims[top].sum() / claims.sum())})
+    if desk == "brokercodes":
+        k = 40
+        weights = rng.dirichlet(np.ones(k) * 0.6)
+        broker = rng.choice(np.arange(100, 100 + k), m, p=weights)
+        prem = np.round(rng.lognormal(np.log(4000), 0.7, m), 2)
+        codes = np.unique(broker)
+        totals = np.array([prem[broker == c].sum() for c in codes])
+        best = codes[np.argsort(totals)[::-1][:5]]
+        return ({"broker": broker, "premium": prem},
+                {"n_brokers": int(len(codes)), "top5": best.astype(float), "top5_share": float(np.sort(totals)[::-1][:5].sum() / prem.sum())})
+    if desk == "paretoclaims":
+        claims = np.round(rng.lognormal(np.log(20_000), 1.3, m), 2)
+        big = np.sort(claims)[::-1]
+        run = np.cumsum(big) / big.sum()
+        k = int(np.searchsorted(run, 0.5) + 1)
+        return ({"claims": claims},
+                {"running_share": run, "n_half": k, "share_of_claims": float(k / len(claims))})
+    return None
+
+
+def _dense_lookups(desk, rng, m, q):
+    if desk == "bandfees":
+        prem = np.round(rng.lognormal(np.log(7000), 0.9, m), -2)
+        band = np.searchsorted(COMM_EDGES, prem, side="right") - 1
+        comm = prem * COMM_RATES[band]
+        return ({"premium": prem, "edges": COMM_EDGES.copy(), "rates": COMM_RATES.copy()},
+                {"band": band, "commission": comm, "total": float(comm.sum())})
+    if desk == "loyaltyidx":
+        years = rng.integers(0, 26, m)
+        prem = np.round(rng.lognormal(np.log(5500), 0.6, m), 2)
+        disc = LOYAL_DISC[np.minimum(years, 10)]
+        new = prem * (1 - disc)
+        return ({"years": years, "premium": prem, "discount_by_year": LOYAL_DISC.copy()},
+                {"discount": disc, "new_premium": new, "saved": float((prem - new).sum())})
+    if desk == "sexrates":
+        age = rng.integers(20, 91, m)
+        sex = rng.integers(0, 2, m)
+        sa = _sa(rng, m)
+        e = QX2[sex, age] * sa
+        return ({"age": age, "sex": sex, "sum_assured": sa, "qx": QX2.copy()},
+                {"expected": float(e.sum()), "men_expected": float(e[sex == 0].sum()), "women_share": float(e[sex == 1].sum() / e.sum())})
+    if desk == "claimgrid":
+        region = rng.choice(5, m, p=rng.permutation([0.36, 0.22, 0.2, 0.12, 0.1]))
+        product = rng.choice(4, m, p=rng.permutation([0.4, 0.3, 0.2, 0.1]))
+        counts = np.bincount(region * 4 + product, minlength=20).reshape(5, 4)
+        return ({"region": region, "product": product},
+                {"counts": counts.astype(float), "busiest_region": int(counts.sum(axis=1).argmax()),
+                 "busiest_product": int(counts.sum(axis=0).argmax())})
+    if desk == "ratereview":
+        age = rng.integers(20, 70, m)
+        term = rng.choice([5, 10, 15, 20], m)
+        cover = rng.choice(COVER_OPTIONS, m)
+        up = float(np.round(rng.uniform(1.05, 1.2), 2))
+        cap = float(np.round(rng.uniform(15, 20), 1))
+        new = TERM_RATES.copy()
+        new[3:, :] = new[3:, :] * up
+        new = np.minimum(new, cap)
+        r, c = (age - 20) // 10, term // 5 - 1
+        prem = new[r, c] * cover / 1000
+        return ({"age": age, "term": term, "cover": cover, "rates": TERM_RATES.copy(), "increase": up, "cap": cap},
+                {"new_rates": new, "premium": prem, "extra": float((prem - TERM_RATES[r, c] * cover / 1000).sum())})
+    if desk == "discgrid":
+        rates = np.round(np.sort(rng.uniform(0.03, 0.12, 5)), 4)
+        payment = np.round(rng.lognormal(np.log(40_000), 0.6, m), -2)
+        term = rng.integers(1, 31, m)
+        table = np.cumsum((1 + rates[:, None]) ** -np.arange(31), axis=1) - 1
+        pv = payment[:, None] * table[:, term].T
+        tot = pv.sum(axis=0)
+        return ({"rates": rates, "payment": payment, "term": term},
+                {"factors": table, "pv": pv, "spread": float(tot[0] - tot[-1])})
+    if desk == "coveropts":
+        age = rng.integers(20, 71, m)
+        budget = np.round(rng.lognormal(np.log(1500), 0.7, m), 2)
+        loading = 1.35
+        grid = q[age][:, None] * COVER_OPTIONS * loading
+        ok = grid <= budget[:, None]
+        return ({"age": age, "budget": budget, "qx": q.copy(), "covers": COVER_OPTIONS.copy(), "loading": loading},
+                {"premium": grid, "affordable": ok.sum(axis=0).astype(float), "best_cover": np.where(ok, COVER_OPTIONS, 0.0).max(axis=1)})
+    if desk == "nearest":
+        bx = np.round(rng.uniform(0, 100, 8), 1)
+        by = np.round(rng.uniform(0, 100, 8), 1)
+        cx = np.round(rng.uniform(0, 100, m), 1)
+        cy = np.round(rng.uniform(0, 100, m), 1)
+        d = np.sqrt((cx[:, None] - bx) ** 2 + (cy[:, None] - by) ** 2)
+        near = d.argmin(axis=1)
+        return ({"client_x": cx, "client_y": cy, "branch_x": bx, "branch_y": by},
+                {"nearest": near, "per_branch": np.bincount(near, minlength=8).astype(float), "farthest": float(d.min(axis=1).max())})
+    if desk == "survcurve":
+        age = rng.integers(20, 86, m)
+        s = np.cumprod(1 - q[age[:, None] + np.arange(20)], axis=1)
+        return ({"age": age, "qx": q.copy()},
+                {"survival": s, "expected_years": s.sum(axis=1), "n_likely": int((s[:, -1] > 0.9).sum())})
+    if desk == "paygrid":
+        prem = np.round(rng.lognormal(np.log(600), 0.5, m), 2)
+        miss = rng.random((m, 12)) < rng.uniform(0.03, 0.12, (m, 1))
+        paid = np.where(miss, 0.0, prem[:, None])
+        per_month = paid.sum(axis=0)
+        return ({"paid": paid},
+                {"per_policy": paid.sum(axis=1), "per_month": per_month,
+                 "n_missed3": int(((paid == 0).sum(axis=1) >= 3).sum()), "worst_month": int(per_month.argmin())})
+    if desk == "annuityval":
+        age = rng.integers(55, 91, m)
+        pension = np.round(rng.lognormal(np.log(90_000), 0.5, m), -2)
+        i = float(np.round(rng.uniform(0.04, 0.09), 3))
+        s = np.cumprod(1 - q[age[:, None] + np.arange(30)], axis=1)
+        a = (s * (1 + i) ** -np.arange(1, 31)).sum(axis=1)
+        return ({"age": age, "pension": pension, "qx": q.copy(), "interest": i},
+                {"annuity": a, "total_cost": float((pension * a).sum()), "share_over_10": float((a > 10).mean())})
+    return None
 
 
 def schedule_spec(annual, payments=12):
@@ -2400,6 +2591,25 @@ SPEC = {
     "recoveries": [("recovery_by_product", "series"), ("total_recovery", "num"), ("by_year", "frame"), ("summary", "str")],
     "bookobject": [("portfolio_tools", "modfile"), ("Portfolio", "portfolio"), ("loss_ratio", "typed"), ("tests", "tests"),
                    ("income_by_region", "series"), ("stressed_income", "num"), ("loss_ratios", "series"), ("fig", "fig")],
+    "minprem": [("charged", "arr"), ("n_floored", "int"), ("uplift", "num")],
+    "referrals": [("refer", "arr"), ("n_refer", "int"), ("refer_cover", "num")],
+    "riskclass": [("n_preferred", "int"), ("n_standard", "int"), ("n_rated", "int"), ("rated_share", "num")],
+    "outliers": [("limit", "num"), ("n_outliers", "int"), ("typical_mean", "num"), ("outlier_share", "num")],
+    "taxfn": [("lump_tax", "func"), ("tax", "arr"), ("total_tax", "num"), ("n_free", "int")],
+    "topclaims": [("top10", "arr"), ("top10_pos", "arr"), ("top10_share", "num")],
+    "brokercodes": [("n_brokers", "int"), ("top5", "arr"), ("top5_share", "num")],
+    "paretoclaims": [("running_share", "arr"), ("n_half", "int"), ("share_of_claims", "num")],
+    "bandfees": [("band", "arr"), ("commission", "arr"), ("total", "num")],
+    "loyaltyidx": [("discount", "arr"), ("new_premium", "arr"), ("saved", "num")],
+    "sexrates": [("expected", "num"), ("men_expected", "num"), ("women_share", "num")],
+    "claimgrid": [("counts", "arr"), ("busiest_region", "int"), ("busiest_product", "int")],
+    "ratereview": [("new_rates", "arr"), ("premium", "arr"), ("extra", "num")],
+    "discgrid": [("factors", "arr"), ("pv", "arr"), ("spread", "num")],
+    "coveropts": [("premium", "arr"), ("affordable", "arr"), ("best_cover", "arr")],
+    "nearest": [("nearest", "arr"), ("per_branch", "arr"), ("farthest", "num")],
+    "survcurve": [("survival", "arr"), ("expected_years", "arr"), ("n_likely", "int")],
+    "paygrid": [("per_policy", "arr"), ("per_month", "arr"), ("n_missed3", "int"), ("worst_month", "int")],
+    "annuityval": [("annuity", "arr"), ("total_cost", "num"), ("share_over_10", "num")],
     "capital": [("lam", "num"), ("mu", "num"), ("sigma", "num"), ("p_value", "num"), ("verdict", "str"),
                 ("p_ruin", "num"), ("ruin_ci", "arr"), ("extra_capital", "num")],
 }

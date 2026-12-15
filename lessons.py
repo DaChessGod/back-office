@@ -1148,3 +1148,146 @@ REFERENCE += [
   ("t = np.arange(6).reshape(2, 3)\nt.sum(axis=1), t.sum(axis=0)", "axis=1 adds along each row (one per simulation), axis=0 down each column."),
  ]),
 ]
+
+
+# ---------------------------------------------------------------- added so the later stages are as full as the first
+INTROS["lookups"] = {"desk": "valuation", "steps": [
+ step("Tables you look things up in",
+  "<p>Actuarial work runs on tables: mortality rates by age, premium rates by age band and term, annuity values by sex and age. "
+  "This stage is about reading them the numpy way: hand the table a whole array of positions and get every answer back in one line, with no loop.</p>"
+  "<p><code>qx</code> here is a mortality table: position 40 holds the chance a 40-year-old dies in the next year.</p>",
+  "print(qx.shape)\nprint(qx[30], qx[60], qx[90])\nqx[[30, 60, 90]]\n"),
+ step("What's in this stage",
+  "<p>Four ideas, one after the other: looking up by an index array (including bands and capped indexes), looking up a grid by row and column, "
+  "<b>broadcasting</b> a column against a row to make a whole table at once, and running totals and products along one direction of a table. "
+  "Each idea's first task is required for the boss; the rest are extra practice with the same tools.</p>",
+  "np.array([20, 30, 40])[:, None] + np.arange(3)\n"),
+]}
+
+LESSONS.update({
+"bandfees": [
+ step("Which band? np.searchsorted",
+  "<p><code>np.searchsorted(edges, x, side=\"right\")</code> counts how many edges are at or below each value of <code>x</code>. With edges <code>[0, 2000, 6000]</code>, a premium of 2 500 has two edges at or below it, so it lands in band 2 &minus; 1 = 1.</p>"
+  "<p><code>side=\"right\"</code> matters when a value sits exactly on an edge: 2 000 counts the 2 000 edge too, so it goes in the band that starts there.</p>",
+  "e = np.array([0, 2000, 6000])\nnp.searchsorted(e, np.array([500, 2000, 2500, 9000]), side=\"right\") - 1\n",
+  "<p>Make <code>b</code>: the band of each of today's premiums, using <code>edges</code>.</p>",
+  "np.array_equal(b, np.searchsorted(edges, premium, side='right') - 1)",
+  "b = np.searchsorted(edges, premium, side=\"right\") - 1"),
+],
+"claimgrid": [
+ step("Counting with np.bincount",
+  "<p><code>np.bincount(x)</code> counts how often each whole number 0, 1, 2, &hellip; appears in <code>x</code>. Position k of the answer is the count of k. "
+  "<code>minlength=</code> makes sure the answer is at least that long, even if the biggest numbers never show up.</p>",
+  "np.bincount(np.array([0, 2, 2, 3, 2]), minlength=6)\n",
+  "<p>Make <code>per_region</code>: how many claims each region 0 to 4 has today, as an array of 5.</p>",
+  "np.array_equal(per_region, np.bincount(region, minlength=5))",
+  "per_region = np.bincount(region, minlength=5)"),
+ step("Folding a row into a grid: reshape",
+  "<p><code>.reshape(rows, cols)</code> lays a flat array out row by row. Twelve numbers become a 3 by 4 grid.</p>",
+  "np.arange(12).reshape(3, 4)\n"),
+],
+"nearest": [
+ step("Every pair at once",
+  "<p>A column minus a row is a table of every difference. With 3 clients and 2 branches that's a 3 by 2 table; with today's book it's every client against all 8 branches.</p>",
+  "c = np.array([0.0, 10.0, 50.0])\nb = np.array([5.0, 40.0])\nc[:, None] - b\n",
+  "<p>Make <code>dx</code>: every client's <code>client_x</code> minus every branch's <code>branch_x</code>, one row per client.</p>",
+  "dx.shape == (len(client_x), 8) and np.allclose(dx, client_x[:, None] - branch_x)",
+  "dx = client_x[:, None] - branch_x"),
+ step("Smallest in each row: argmin(axis=1)",
+  "<p><code>.min(axis=1)</code> is the smallest value in each row; <code>.argmin(axis=1)</code> is the column it's in.</p>",
+  "t = np.array([[4, 1, 9], [3, 8, 2]])\nt.min(axis=1), t.argmin(axis=1)\n"),
+],
+"discgrid": [
+ step("A table from a column of rates",
+  "<p><code>rates[:, None]</code> is a column, <code>np.arange(4)</code> a row. Raised to a power together they broadcast: one row per rate, one column per year.</p>",
+  "r = np.array([0.05, 0.10])\n(1 + r[:, None]) ** -np.arange(4)\n",
+  "<p>Make <code>v</code>: the 5 by 31 table of <code>(1 + rate) ** -t</code> for today's <code>rates</code> and t from 0 to 30.</p>",
+  "v.shape == (5, 31) and np.allclose(v, (1 + rates[:, None]) ** -np.arange(31))",
+  "v = (1 + rates[:, None]) ** -np.arange(31)"),
+ step("Picking columns, and turning a table round",
+  "<p><code>table[:, cols]</code> picks whole columns, one for each number in <code>cols</code>. <code>.T</code> swaps rows and columns.</p>",
+  "t = np.arange(12).reshape(3, 4)\nprint(t[:, [3, 0]])\nt[:, [3, 0]].T\n"),
+],
+"survcurve": [
+ step("Running products: np.cumprod",
+  "<p><code>np.cumsum</code> gives running totals; <code>np.cumprod</code> gives running products. If the chances of surviving each of three years are 0.9, 0.8 and 0.5, "
+  "the chances of being alive after one, two and three years are 0.9, 0.9 &times; 0.8 and 0.9 &times; 0.8 &times; 0.5.</p>",
+  "np.cumprod(np.array([0.9, 0.8, 0.5]))\n",
+  "<p>Make <code>s1</code>: the first policyholder's chance of being alive after each of the next 20 years. Their yearly survival chances are <code>1 - qx[age[0] + np.arange(20)]</code>.</p>",
+  "np.allclose(s1, np.cumprod(1 - qx[age[0] + np.arange(20)]))",
+  "s1 = np.cumprod(1 - qx[age[0] + np.arange(20)])"),
+ step("Along each row: axis=1",
+  "<p>On a table, <code>np.cumprod(t, axis=1)</code> runs the product along each row separately. <code>axis=0</code> would run it down each column instead, which here would mix different people.</p>",
+  "t = np.array([[0.9, 0.8, 0.5], [0.99, 0.98, 0.97]])\nprint(np.cumprod(t, axis=1))\nnp.cumprod(t, axis=0)\n",
+  "<p>Make <code>first5</code>: survival curves for just the first 5 policyholders, as a 5 by 20 table.</p>",
+  "first5.shape == (5, 20) and np.allclose(first5, np.cumprod(1 - qx[age[:5, None] + np.arange(20)], axis=1))",
+  "first5 = np.cumprod(1 - qx[age[:5, None] + np.arange(20)], axis=1)"),
+ step("Now the task",
+  "<p><code>survival</code> is the same table for everyone. Then add each row for <code>expected_years</code>, and look at the last column, <code>survival[:, -1]</code>, for <code>n_likely</code>.</p>",
+  "age[:5]\n"),
+],
+})
+
+REFERENCE += [
+ _sec("npstats", "numpy statistics and sorting", "describe", "Summaries of a whole array, each in one call.", [
+  ("a = np.array([5.0, 3.0, 8.0, 3.0, 11.0])\nnp.median(a), a.std(), a.var()", "The middle value, the spread (standard deviation) and its square."),
+  ("a = np.array([5.0, 3.0, 8.0, 3.0, 11.0])\nnp.percentile(a, 90), np.percentile(a, [25, 50, 75])", "The value that 90% of items are at or below, or several percentiles at once."),
+  ("a = np.array([5.0, 3.0, 8.0, 3.0, 11.0])\n(a - a.mean()) / a.std()", "z-scores: how many standard deviations each item is from the mean."),
+  ("a = np.array([5, 3, 8, 3, 11])\nnp.argsort(a), a[np.argsort(a)]", "argsort gives the positions that would sort the array; use them to sort it, or to sort another array in the same order."),
+  ("a = np.array([5, 3, 8, 3, 11])\nnp.sort(a)[::-1][:3], np.argsort(a)[::-1][:3]", "The three biggest values, and where they are."),
+  ("a = np.array([5, 3, 8, 3, 11])\nnp.diff(a)", "The change from each item to the next."),
+  ("a = np.array([5, 3, 8, 3, 11])\nnp.cumsum(a), np.cumsum(a)[-1] == a.sum()", "Running totals; the last one is the whole sum."),
+  ("a = np.array([5.0, -3.0, 8.0])\nnp.clip(a, 0, 6), np.abs(a)", "Keep every item between a low and a high, or drop the minus signs."),
+  ("a = np.array([5.0, np.nan, 8.0])\nnp.isnan(a), np.nanmean(a), np.nan_to_num(a)", "Find gaps (nan), average without them, or turn them into 0."),
+  ("np.concatenate([np.array([1, 2]), np.array([3])]), np.round(np.linspace(0, 1, 5), 2)", "Join arrays end to end; evenly spaced numbers between two values."),
+ ]),
+ _sec("maskmore", "More with masks", "claims", "Questions you can ask a mask, and masks with more than two outcomes.", [
+  ("a = np.array([5, 3, 8, 3])\n(a > 6).any(), (a > 2).all()", "Is any item True? Are they all?"),
+  ("a = np.array([5, 3, 8, 3])\nnp.count_nonzero(a > 4), np.flatnonzero(a > 4)", "How many are True, and at which positions."),
+  ("a = np.array([5, 3, 8, 3])\nnp.isin(a, [3, 8])", "True where the item is one of a list of values."),
+  ("a = np.array([5, 30, 80, 3])\nnp.select([a < 10, a < 50], [\"small\", \"medium\"], default=\"large\")", "Several conditions in order: the first that's True picks the value."),
+  ("a = np.array([5, 3, 8, 3])\nb = np.array([1, 9, 2, 7])\nnp.where(a > b, a, b), np.maximum(a, b)", "Item by item, pick from one array or the other."),
+  ("a = np.array([5.0, 3.0, 8.0, 3.0])\nw = a > 4\na[w].mean(), a[~w].mean()", "Average the items that pass, and those that don't."),
+ ]),
+ _sec("idx", "Looking things up", "valuation", "Hand an array a list or array of positions and it gives back one value for each.", [
+  ("qx = np.array([0.001, 0.002, 0.004, 0.009])\nqx[2], qx[[0, 3, 3]]", "One position, or many at once: repeats are fine."),
+  ("qx = np.array([0.001, 0.002, 0.004, 0.009])\nages = np.array([3, 1, 1])\nqx[ages]", "An array of positions gives an array of answers, in the same order."),
+  ("qx = np.array([0.001, 0.002, 0.004, 0.009])\nqx[-1], qx[1:3], qx[::-1]", "Counting from the end, a slice, and the table backwards."),
+  ("years = np.array([2, 7, 15, 30])\nnp.minimum(years, 10), np.clip(years, 3, 10)", "Cap positions before a lookup, so nothing runs off the end of the table."),
+  ("edges = np.array([0, 2000, 6000])\nnp.searchsorted(edges, np.array([500, 2000, 9000]), side=\"right\") - 1", "Which band each value falls in, given where the bands start."),
+  ("edges = np.array([2000, 6000])\nnp.digitize(np.array([500, 2000, 9000]), edges)", "np.digitize does the same with the inside edges only: 0 below the first, 1 from there to the next, and so on."),
+  ("rates = np.array([0.12, 0.10, 0.08])\nband = np.array([2, 0, 1, 1])\nrates[band] * 100", "Look a band up in a table of rates."),
+  ("a = np.array([40, 10, 30])\nnames = np.array([\"Ann\", \"Ben\", \"Cara\"])\nnames[a.argmax()], names[np.argsort(a)]", "Use one array's positions to read another, like the name of the biggest."),
+ ]),
+ _sec("grid", "2D arrays", "twoway", "A grid of rows and columns. Each index has a row part and a column part.", [
+  ("t = np.arange(12).reshape(3, 4)\nt, t.shape, t.ndim", "Lay 12 numbers out as 3 rows of 4."),
+  ("t = np.arange(12).reshape(3, 4)\nt[1, 2], t[1], t[:, 2]", "One cell, a whole row, a whole column."),
+  ("t = np.arange(12).reshape(3, 4)\nt[1:, :2]", "A block: rows from 1 on, the first two columns."),
+  ("t = np.arange(12).reshape(3, 4)\nt[[0, 2, 2], [3, 0, 1]]", "Two index arrays pick one cell per pair: (0, 3), (2, 0), (2, 1)."),
+  ("t = np.arange(12).reshape(3, 4).astype(float)\nu = t.copy()\nu[2, :] = u[2, :] * 10\nu", "Copy first, then change a block by assigning to its slice."),
+  ("t = np.arange(12).reshape(3, 4)\nt.T, t.T.shape", "Turn the grid round: rows become columns."),
+  ("t = np.array([[3, 9, 2], [7, 1, 8]])\nnp.unravel_index(t.argmax(), t.shape)", "argmax counts cells along the rows; unravel_index turns that count into a (row, column) pair."),
+  ("r = np.array([0, 1, 1, 2])\nc = np.array([1, 0, 0, 1])\nnp.bincount(r * 2 + c, minlength=6).reshape(3, 2)", "Count into a grid: number each cell, bincount, reshape."),
+  ("np.zeros((2, 3)), np.ones((2, 2)) * 5", "Ready-made grids."),
+ ]),
+ _sec("bcast", "Broadcasting", "quotes", "When shapes differ, numpy stretches the length-1 directions so they match.", [
+  ("a = np.array([20, 30, 40])\na.shape, a[:, None].shape, a[None, :].shape", "[:, None] makes a column, [None, :] a row."),
+  ("np.array([20, 30, 40])[:, None] + np.arange(4)", "A column plus a row is a whole table."),
+  ("np.array([1.0, 2.0])[:, None] * np.array([10.0, 100.0, 1000.0])", "A column times a row: every pairing, like a times table."),
+  ("t = np.arange(6).reshape(2, 3)\nt * np.array([1, 10, 100])", "A table times a row scales each column."),
+  ("t = np.arange(6).reshape(2, 3)\nt - t.mean(axis=1)[:, None]", "Take each row's mean off that row: turn the means into a column first."),
+  ("budget = np.array([100, 250])\nprice = np.array([80, 120, 300])\nprice <= budget[:, None]", "Compare a column with a row: a table of True and False."),
+  ("x = np.array([0.0, 3.0])\nbx = np.array([0.0, 4.0, 10.0])\nnp.abs(x[:, None] - bx)", "Every distance between two sets of points."),
+  ("r = np.array([0.05, 0.10])\n(1 + r[:, None]) ** -np.arange(4)", "Discount factors for several rates and years at once."),
+ ]),
+ _sec("axis", "Along an axis", "survcurve", "axis=1 works along each row, giving one answer per row; axis=0 works down each column.", [
+  ("t = np.array([[1, 2, 3], [4, 5, 6]])\nt.sum(axis=1), t.sum(axis=0), t.sum()", "Row totals, column totals, everything."),
+  ("t = np.array([[1, 2, 3], [4, 5, 6]])\nt.mean(axis=0), t.max(axis=1)", "Any summary takes an axis."),
+  ("t = np.array([[4, 1, 9], [3, 8, 2]])\nt.argmax(axis=1), t.argmin(axis=0)", "Where the biggest is in each row, or the smallest in each column."),
+  ("t = np.array([[1, 2, 3], [4, 5, 6]])\nnp.cumsum(t, axis=1)", "Running totals along each row."),
+  ("t = np.array([[0.9, 0.8, 0.5], [0.99, 0.98, 0.97]])\nnp.cumprod(t, axis=1)", "Running products along each row: survival to each year."),
+  ("t = np.array([[1, 0, 3], [0, 0, 6]])\n(t == 0).sum(axis=1), (t > 0).all(axis=1)", "Count or test something in every row."),
+  ("t = np.array([[1, 2, 3], [4, 5, 6]])\nt / t.sum(axis=1, keepdims=True)", "keepdims keeps the answer as a column, so it divides each row by its own total."),
+  ("t = np.array([[3, 1], [2, 5]])\nnp.sort(t, axis=1)", "Sort each row on its own."),
+ ]),
+]

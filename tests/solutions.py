@@ -2918,3 +2918,7 @@ for p, c in zip(product, cover):
     premiums.append(premium)
     total = total + premium
 """
+
+# Extra practice added later lives in its own file, to keep this one readable.
+import os as _os
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "solutions_dense.py")).read(), "solutions_dense.py", "exec"))
