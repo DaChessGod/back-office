@@ -240,9 +240,17 @@ textarea.code{display:block;width:100%;border:0;background:var(--code);color:var
 .chipsrow button{min-height:32px;padding:0 10px;font:13px "JetBrains Mono",monospace;border-width:1px;border-radius:999px}
 
 /* lesson */
-.lprog{display:flex;gap:4px;margin:0 0 10px}
-.lprog i{flex:1;height:4px;border-radius:2px;background:var(--tile)}
-.lprog i.d{background:var(--good)}.lprog i.c{background:var(--accent)}
+.lprog{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.lprog button{min-width:30px;height:30px;padding:0 9px;border-radius:15px;border:1px solid var(--line);background:var(--panel);color:var(--soft);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.lprog button:hover:not(:disabled){border-color:var(--accent);color:var(--ink)}
+.lprog button.d{background:color-mix(in srgb,var(--good) 12%,var(--panel));border-color:color-mix(in srgb,var(--good) 45%,var(--line));color:var(--good)}
+.lprog button.c{background:var(--accent);border-color:var(--accent);color:#fff}
+.lprog button.c .nm{display:inline}
+.lprog button .nm{display:none;font-weight:600;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lprog button.q::after{content:"?";font-size:11px;opacity:.8}
+.lprog button:disabled{cursor:default;opacity:.55}
+.lnext-up{font-size:13px;color:var(--soft)}
+.lnext-up b{color:var(--ink);font-weight:600}
 .turn{margin-top:16px;border:1.5px solid var(--accent);border-radius:10px;padding:10px 14px 12px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 .turnhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:4px}
 .turnhead b{color:var(--accent);text-transform:uppercase;letter-spacing:.05em;font-size:13px}
@@ -460,7 +468,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
   </div>
 
   <div role="tabpanel" id="p-lesson" aria-labelledby="t-lesson">
-   <div class="lprog" id="lprog" aria-hidden="true"></div>
+   <ol class="lprog" id="lprog" aria-label="Lesson steps"></ol>
    <p class="kicker" id="lkick"></p>
    <h3 id="lhead"></h3>
    <div class="brief" id="lbody"></div>
@@ -472,7 +480,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
     <div class="box"><textarea class="code" id="lin" spellcheck="false" aria-label="Your answer"></textarea></div>
     <div class="row"><button class="go slim" id="lcheck">Check</button><button class="slim" id="lshow">Show me</button><span id="lmark" aria-live="polite"></span></div>
    </div>
-   <div class="row"><button id="lback" class="slim">Back</button><button id="lnext" class="slim">Next</button><span class="grow"></span><span class="small" id="lcount"></span></div>
+   <div class="row"><button id="lback" class="slim">Back</button><button id="lnext" class="slim">Next</button><span class="grow"></span><span class="lnext-up" id="lcount"></span></div>
   </div>
 
   <div role="tabpanel" id="p-task" aria-labelledby="t-task" hidden>
@@ -584,7 +592,7 @@ const ticksTxt = n => num(n) + (Math.round(n) === 1 ? " tick" : " ticks");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ------------------------------------------------------------ saved state */
-const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, ldone: {}, lpass: {}, tab: "lesson",
+const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, lmax: {}, ldone: {}, lpass: {}, tab: "lesson",
   medal: {}, event: null, lastEvent: 0, crisisDue: 0, dueDay: 0, lastCrisisAt: 0, eventLog: [], hintLv: {}, toured: false, chart: null, chartFrom: "", charts: [], hist: [], beat: {}, grand: {}, shut: {}});
 let save = fresh(), migrated = false, migrated3 = false;
 try {
@@ -2015,7 +2023,7 @@ function report(res, d, code) {
   if (top.length && res.ticks > 0) {
     const mx = top[0][1];
     // Each line's cost, split into the times it ran (a tick each) and any built-in that walked a list on it.
-    const walks = Object.fromEntries(res.walk || []), lines = code.split("\n"), daily = dayFee(d.id), wages = res.ticks * wage();
+    const walks = Object.fromEntries(res.walk || []), lines = code.split("\n"), daily = fee(d.id, res.rows), wages = res.ticks * wage();
     const why = (ln, c) => {
       const w = walks[ln] || 0, ran = c - w, bits = [];
       if (ran) bits.push(`ran ${num(ran)} time${ran === 1 ? "" : "s"}${ran >= res.rows * 0.9 && res.rows > 1 ? ", about once per row" : ""}`);
@@ -2174,7 +2182,15 @@ function renderLesson(reset) {
   const left = st.filter(x => x.task && !save.lpass[lkey(d, x)]).length;
   if (!save.ldone[d] && left) $("lbadge").textContent = String(left);
   const stepDone = (x, j) => x.task ? !!save.lpass[lkey(d, x)] : j < i;
-  $("lprog").innerHTML = st.map((x, j) => `<i class="${j === i ? "c" : stepDone(x, j) ? "d" : ""}"></i>`).join("");
+  // Steps you've reached (or finished) can be opened again; later ones wait until you get there.
+  save.lmax = save.lmax || {};
+  const reach = Math.max(save.lmax[d] || 0, i, save.ldone[d] ? st.length - 1 : 0);
+  save.lmax[d] = reach;
+  $("lprog").innerHTML = st.map((x, j) => {
+    const cls = j === i ? "c" : stepDone(x, j) ? "d" : "", open = j <= reach && j !== i;
+    const tip = `Step ${j + 1}: ${x.title}${x.task ? (save.lpass[lkey(d, x)] ? " (checkpoint done)" : " (has a checkpoint)") : ""}${j > reach ? ". Reach it with Next" : ""}`;
+    return `<li><button class="${cls}${x.task && !save.lpass[lkey(d, x)] && j !== i ? " q" : ""}" data-ls="${j}" title="${esc(tip)}" aria-label="${esc(tip)}"${j === i ? ' aria-current="step"' : ""}${open || j === i ? "" : " disabled"}>${stepDone(x, j) && j !== i ? "&#10003;" : j + 1}<span class="nm">${esc(x.title)}</span></button></li>`;
+  }).join("");
   const intro = INTRO_OF[d] && i < INTRO_OF[d].length;
   $("lkick").textContent = `${intro ? `Stage ${D().stage + 1} intro` : "Lesson"}: step ${i + 1} of ${st.length}`;
   $("lhead").textContent = s.title;
@@ -2189,7 +2205,7 @@ function renderLesson(reset) {
   const last = i === st.length - 1;
   $("lnext").textContent = last ? "On to the task" : passed ? "Next" : "Skip this one";
   $("lnext").className = "slim" + (passed ? " go" : "");
-  $("lcount").textContent = s.task && !passed ? "Try it, or skip ahead" : "";
+  $("lcount").innerHTML = last ? "Last step. Then the task." : `Next: <b>${esc(st[i + 1].title)}</b>`;
 }
 function lessonGo(k) {
   const d = save.cur, st = lsteps(d), i = lcur(d);
@@ -2575,6 +2591,12 @@ $("lrun").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s) l
 $("lcheck").onclick = lessonCheck;
 $("lshow").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s && s.answer) $("lin").value = s.answer; };
 $("lback").onclick = () => lessonGo(-1);
+$("lprog").addEventListener("click", e => {
+  const b = e.target.closest("button[data-ls]"); if (!b || b.disabled) return;
+  const d = save.cur, j = +b.dataset.ls, i = lcur(d); if (j === i) return;
+  save.lstep[d] = j; persist(); renderLesson(true);
+  $("p-lesson").closest(".pane").scrollTop = 0;
+});
 $("lnext").onclick = () => lessonGo(1);
 $("lin").addEventListener("keydown", e => {
   if (e.key === "Tab") { e.preventDefault(); $("lin").setRangeText("    ", $("lin").selectionStart, $("lin").selectionEnd, "end"); }
