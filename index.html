@@ -1950,7 +1950,7 @@ function goldHelp(d, res, m) {
   const hints = d.gold_hints || [], lv = Math.min(save.hintLv[d.id] || 0, hints.length);
   for (let i = 0; i < lv; i++) h += `<p><b>Hint ${i + 1}:</b> ${ticked(hints[i])}</p>`;
   if (lv < hints.length) h += `<p><button class="slim" id="goldhint">${lv ? "A more specific hint" : "Hint for gold"}</button> <span class="small">Free. ${lv ? "Still not the answer." : "A nudge, not the answer."}</span></p>`;
-  else h += `<p class="small">That's all the hints. "Show one way" in the task tab has a full answer if you want it.</p>`;
+  else h += `<p class="small">That's all the hints. The "Show one way" button under the editor has a full answer if you want it.</p>`;
   return h + `</div>`;
 }
 function report(res, d, code) {
