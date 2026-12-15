@@ -50,4 +50,4 @@ Files:
 - Browser test (jsdom): /home/user/jt/run5.mjs, not kept in this folder.
 
 Rebuild: python make_desks.py && python build.py && python tests/test_desks.py && python tests/test_lessons.py && python tests/test_no_pandas.py
-Live at https://dachessgod.github.io/back-office/ (repo DaChessGod/back-office, index.html copied in).
+Live at https://dachessgod.github.io/def-insure/ (repo DaChessGod/def-insure, index.html copied in).
