@@ -6585,7 +6585,7 @@ function renderShop() {
   rows.push(...modelRows(next));
   if (later) rows.push(`<li class="soon">${later} more upgrade${later > 1 ? "s" : ""} open later, as you pass more tasks and stages.</li>`);
   $("shop").innerHTML = rows.join("");
-  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages (less on tasks whose topics you've finished in Training). A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.${curModelId() !== "standard" ? ` The office runs on the ${curModel().name.toLowerCase()} model.` : ""}`;
+  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages (less on tasks whose topics you've finished in Training). A shift day takes about ${(dayBase() / 1000).toFixed(1).replace(/\.0$/, "")} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.${curModelId() !== "standard" ? ` The office runs on the ${curModel().name.toLowerCase()} model, which scales those two. Times and closing figures in the upgrades below are before that.` : ""}`;
   $("omoney").textContent = rand(save.money);
   renderPeek();
 }
@@ -6733,7 +6733,7 @@ async function tryPortfolio(id) {
   const days = gain > 0 ? Math.ceil(it.price / gain) : null;
   say(`Try ${it.name}`, `<p>Tomorrow's inbox (day ${num(day)}) for your working ${esc(line.toLowerCase())} tasks, as they are now and with the portfolio:</p>`
     + `<table class="evhist"><thead><tr><th>Task</th><th>Now</th><th>With it</th></tr></thead><tbody>${rows}</tbody></table>`
-    + `<p>After wages that's ${gain >= 0 ? "+" : ""}${rand(Math.round(gain))} a shift day${days ? `, so it pays for itself in about ${num(days)} shift days at this book` : ""}.${days > 400 && save.book < 30000 ? " Its price is set for a bigger book than yours, so it pays back much faster once your book grows." : ""}</p>`
+    + `<p>After wages that's ${gain >= 0 ? "+" : ""}${rand(Math.round(gain))} a shift day${days ? `, so it pays for itself in ${days > 10000 ? "more than 10 000" : "about " + num(days)} shift days at this book` : ""}.${days > 400 && save.book < 30000 ? " Its price is set for a bigger book than yours, so it pays back much faster once your book grows." : ""}</p>`
     + (jams.length ? `<p><b>${esc(jams.join(", "))}</b> would jam with the extra rows. Fix ${jams.length > 1 ? "those scripts" : "that script"} first, or the fines eat the gain.</p>` : "")
     + (close.length ? `<p>${esc(close.join(", "))} would use more than 80% of closing time (${num(closing())} ticks), so a crisis or a month-end could tip ${close.length > 1 ? "them" : "it"} over.</p>` : "")
     + `<p>Nothing has changed yet. The month-end rush would also reach these tasks.</p>`, jams.length > 0);
@@ -7235,6 +7235,8 @@ async function shiftLoop() {
     if (otab === "contracts") renderContracts();
     if (rtab === "hq") renderHQ();
     if (otab) $("omoney").textContent = rand(save.money);
+    // paused while this day was finishing: it still counts, so say which day it stopped after
+    if (!shiftOn && /^Paused after day /.test($("dayinfo").textContent)) $("dayinfo").textContent = `Paused after day ${num(save.day)}.`;
     if (monthEndOn(day + 1)) addLedgerNote(`Tomorrow, day ${num(day + 1)}, is month-end: the month-end rush tasks get five times the rows.`);
     $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
     addLedger(day, net, lines);
