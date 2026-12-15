@@ -21,6 +21,15 @@ OLD_BOSSES values are lists.
   in a drawer from the header with Events. Upgrades come in tiers ("after" names the tier before); early
   tiers are 5-10%. Saves that owned an old one-step upgrade get its price back once (REFUND_PERKS, save.perks2).
   tools/simulate_economy.py checks a sensible player's upgrades never delay a bigger book.
+- Contracts (CONTRACTS): 1-3 slots from stages 2/4/6; a bonus (share of the covered tasks' fees) on each
+  day the standard holds. tests/test_contracts.py.
+- Acquisitions (kind "port"): a portfolio multiplies one line's rows (1.5x then 2x) and joins the month-end
+  rush; "Try it first" runs tomorrow's inbox with it. tests/test_acquisitions.py.
+- Operating models (MODELS, ECON model_*): Standard, Lean (day x0.8, closing x0.6) and High throughput
+  (rows x1.2, closing x1.5, each tick slows the day 3x). Open at stage 3; switching costs 5 days of office
+  takings and locks for 20 shift days; "Try it first" compares R a minute. Risk controlled was tried in the
+  sim and dropped because it never paid more than Standard. MODEL=lean tools/simulate_economy.py plays one.
+  tests/test_models.py checks every task's fast answer at the model's rows.
 - Crises (EVENTS in make_desks.py, EVENT_DESKS in engine.py): data glitch (None values), pandemic
   (shock = 1.5 on mortality desks), duplicate rows, rush (5x rows). They start at random from day 6
   and last 2 to 3 days; scripts that don't handle them fail on the floor.

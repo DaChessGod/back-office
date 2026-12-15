@@ -13,15 +13,18 @@ BOOKS = sorted({300} | {it["book"] for it in SHOP if it["kind"] == "book"})
 
 rewards = []   # (stage, task, boss?, first-pass reward, income a minute just before it)
 VOL = {}   # line -> volume factor from acquisitions (set ACQ=1 to buy them)
+MODELS = {m["id"]: m for m in G.get("models", [])}
+FX = {}    # the operating model in force (set MODEL=lean, volume or safe to switch to it once it opens)
+fx = lambda k: FX.get(k, 1)
 
 def rows(d, n):
     k = DESK[d]["rows_kind"]
     m = {"fifth": max(60, n // 5), "cap": min(n, 2000), "double": 2 * n, "members": max(30, n // 20),
          "claims": max(30, min(n // 10, 400))}.get(k, n)
-    return int(m * VOL.get(DESK[d].get("line"), 1))
+    return int(int(m * VOL.get(DESK[d].get("line"), 1)) * fx("vol"))
 
 def ticks(d, n, fast):
-    n = int(n * VOL.get(DESK[d].get("line"), 1))
+    n = int(n * VOL.get(DESK[d].get("line"), 1) * fx("vol"))
     t = T[d][str(n)] if str(n) in T[d] else None
     if t is None:   # book size not measured: scale the nearest one
         m = min(T[d], key=lambda x: abs(int(x) - n)); t = T[d][m]; s = n / int(m)
@@ -37,7 +40,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
         must = st.get("core") or st["tasks"][:st["need"]]   # core tasks if the stage has groups
         plan += [(k, t, False) for t in (st["tasks"] if os.environ.get("ALLTASKS") else must)] + [(k, st["boss"], True)]
         if os.environ.get("SUPERS") and st.get("super"): plan.append((k, st["super"], False))
-    VOL.clear()
+    VOL.clear(); FX.clear(); jammed = set()
     money, book, minute, day = E["start_money"], E["start_book"], 0.0, 0
     staffed, fast = [], {}
     log, crises, due, last_crisis_end = [], [], 0, -1e9
@@ -66,12 +69,15 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
     def income_day():
         # fast scripts count as gold medals, so the gold client programme pays on them
         f = w = tk = 0
-        f += sum(con_day(CON[c]) for c in signed)
+        f += sum(con_day(CON[c]) for c in signed) * fx("con")
+        close = perk("closing", 100000) * fx("closing")
         for d in staffed:
             r = rows(d, book); t = ticks(d, book, fast[d])
+            if t > close:   # a loop that can't finish jams; a sensible player takes it off until it's rewritten
+                jammed.add(d); continue
             f += DESK[d]["rate"] * r * (perk("gold_fee") if fast[d] else 1); w += t * E["wage"] * perk("wage")
             el = DESK[d].get("eff_lin"); tk += max(0, t - (el[0] + el[1] * r)) if el else t
-        return f - w, min(E["max_day_ms"], E["day_ms"] * perk("day") + tk * E["ms_per_tick"]) / 60000
+        return f - w, min(E["max_day_ms"], E["day_ms"] * perk("day") * fx("day") + tk * E["ms_per_tick"] * fx("tick")) / 60000
     shop_times = {}
     rewards.clear()
     for (k, d, boss) in plan:
@@ -115,6 +121,9 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
                     if c["id"] in signed or open_stage + 1 < c["opens"] or len(ids) < c.get("min_tasks", 0) or con_day(c) <= 0: continue
                     price = max(500, E["contract_sign_days"] * con_day(c))
                     if money - price >= reserve: money -= price; signed[c["id"]] = day; shop_times.setdefault("contract " + c["id"], {"opens_min": round(minute), "money_at_open": round(money)})["bought_min"] = round(minute)
+            want = os.environ.get("MODEL")
+            if want and not FX and want in MODELS and open_stage + 1 >= E.get("model_stage", 3):
+                money -= E.get("model_switch_days", 5) * max(0, income_day()[0]); FX.update(MODELS[want]["fx"]); FX["on"] = 1
             # crisis check (mirrors the page): due after CRISIS_EVERY new passes from stage 2, not while reading a lesson
             in_lesson = (minute - (t_end - work)) < work * 0.4    # first ~40% of a task is the lesson
             if due >= E["crisis_every"] and not in_lesson and minute - last_crisis_end >= E["crisis_gap_min"]:
@@ -146,6 +155,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             open_stage = k + 1
             net, dmin = income_day()
             log.append((k + 1, round(minute), round(money), book, round(net / dmin)))
+    play.jammed = sorted(jammed)
     return log, shop_times, crises, round(minute), round(money)
 
 if __name__ == "__main__":

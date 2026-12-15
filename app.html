@@ -535,6 +535,14 @@ const EVMAP = Object.fromEntries((G.events || []).map(e => [e.id, e]));
 // Acquisitions: a bought portfolio multiplies one line's rows (after the caps) and brings that line into the
 // month-end rush. volTry lets the shop's "Try it first" ask what a portfolio would do before you buy it.
 let volTry = null;
+// Operating models change how the whole office runs: shift-day length, closing time, rows and how much
+// each tick slows the day. modelTry lets "Try it first" run tomorrow's inbox under a model before you switch.
+const MODELS = G.models || [], MODELMAP = Object.fromEntries(MODELS.map(m => [m.id, m]));
+let modelTry = null;
+const curModelId = () => (save.model && MODELMAP[save.model.id]) ? save.model.id : "standard";
+const curModel = () => MODELMAP[modelTry || curModelId()] || {fx: {}};
+const mfx = k => { const v = (curModel().fx || {})[k]; return v == null ? 1 : v; };
+const msTick = () => E.ms_per_tick * mfx("tick");
 function volFor(d) {
   const l = DESKS[d] && DESKS[d].line;
   if (!l) return 1;
@@ -545,18 +553,20 @@ function volFor(d) {
 }
 const rushBase = () => (EVMAP.rush || {desks: []}).desks;
 const rushHits = d => rushBase().includes(d) || volFor(d) > 1;
+const volAll = d => volFor(d) * mfx("vol");
 let portSent = "";
 function syncPortfolio() {
   // Tell the engine which tasks have bought-in volume. The engine ignores a spec it already has.
   if (!py) return;
-  const acq = ORDER.filter(d => volFor(d) > 1), spec = JSON.stringify({vol: Object.fromEntries(acq.map(d => [d, volFor(d)])), rush: acq});
+  const acq = ORDER.filter(d => volFor(d) > 1), more = ORDER.filter(d => volAll(d) !== 1);
+  const spec = JSON.stringify({vol: Object.fromEntries(more.map(d => [d, volAll(d)])), rush: acq});
   if (spec !== portSent) { py.globals.get("set_portfolio")(spec); portSent = spec; }
 }
 function rowsFor(d, n, ev) {
   const k = DESKS[d].rows_kind;
   let m = k === "fifth" ? Math.max(60, Math.floor(n / 5)) : k === "cap" ? Math.min(n, 2000) : k === "double" ? 2 * n
         : k === "members" ? Math.max(30, Math.floor(n / 20)) : k === "claims" ? Math.max(30, Math.min(Math.floor(n / 10), 400)) : n;
-  const v = volFor(d);
+  const v = volAll(d);
   if (v !== 1) m = Math.floor(m * v);
   if (ev === "rush" && rushHits(d)) m *= 5;
   return m;
@@ -617,8 +627,8 @@ const starsHtml = id => {
 const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
   .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
 const wage = () => E.wage * perk("wage", 1);
-const dayBase = () => Math.round(E.day_ms * perk("day", 1));
-const closing = () => perk("closing", 100000);
+const dayBase = () => Math.round(E.day_ms * perk("day", 1) * mfx("day"));
+const closing = () => Math.round(perk("closing", 100000) * mfx("closing"));
 const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ? perk("gold_fee", 1) : 1));
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
@@ -646,7 +656,7 @@ function officePerMin(skip) {
     net += fee(id, r) - t * wage();
     ticks += d.eff_lin ? Math.max(0, t - (d.eff_lin[0] + d.eff_lin[1] * r)) : t;
   }
-  return Math.max(0, net) / (Math.min(E.max_day_ms, dayBase() + ticks * E.ms_per_tick) / 60000);
+  return Math.max(0, net) / (Math.min(E.max_day_ms, dayBase() + ticks * msTick()) / 60000);
 }
 const kindOf = d => d.super ? "super" : d.boss ? "boss" : "task";
 const firstPassPay = (d, daily) => Math.round(Math.max((d.super ? E.super_bonus_days : BONUS_DAYS) * daily, officePerMin(d.id) * (FPM[kindOf(d)] || 0)));
@@ -1208,11 +1218,101 @@ function renderShop() {
     if (cat === "bonus") shown.push(`<li><span class="nm">Show one way</span><div class="side2"><span class="pr">from ${rand(Math.round(E.peek_min * perk("peek", 1)))}</span></div><span class="bl">Each task's "Show one way" button reveals a worked answer. It costs about ${E.peek_days * perk("peek", 1)} days of that task's fees, and stays free after that.</span></li>`);
     if (shown.length) rows.push(`<li class="cat">${esc(title)}</li>`, ...shown);
   }
+  rows.push(...modelRows(next));
   if (later) rows.push(`<li class="soon">${later} more upgrade${later > 1 ? "s" : ""} open at later stages.</li>`);
   $("shop").innerHTML = rows.join("");
-  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages. A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.`;
+  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages. A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.${curModelId() !== "standard" ? ` The office runs on the ${curModel().name.toLowerCase()} model.` : ""}`;
   $("omoney").textContent = rand(save.money);
   renderPeek();
+}
+// Operating model: one way of running the whole office at a time. Opens at stage E.model_stage, with a peek
+// one stage earlier. Switching costs a few days of the office's takings and then locks for a while.
+const modelOpen = () => MODELS.length > 1 && stageOpen(E.model_stage - 1);
+const modelLockedTo = () => save.model && save.model.day != null ? save.model.day + E.model_lock : 0;
+const officeNetDay = () => staffedList().reduce((a, id) => a + fee(id, rowsFor(id, save.book)) - (save.best[id] || 0) * wage(), 0);
+const modelPrice = () => Math.max(1000, Math.round(E.model_switch_days * Math.max(0, officeNetDay()) / 100) * 100);
+function modelRows(next) {
+  if (!MODELS.length) return [];
+  if (!modelOpen()) {
+    if (next !== E.model_stage - 1) return [];
+    return [`<li class="cat">Operating model</li>`, `<li class="later"><span class="nm">Choose how the office runs</span><div class="side2"><span class="pr">later</span></div><span class="bl">${MODELS.length - 1} other ways to run the office, each trading one number for another. Opens when stage ${E.model_stage} (${esc(STAGES[E.model_stage - 1].name)}) opens.</span></li>`];
+  }
+  const cur = curModelId(), lock = modelLockedTo(), price = modelPrice();
+  const out = [`<li class="cat">Operating model</li>`];
+  for (const m of MODELS) {
+    let side;
+    if (m.id === cur) side = `<span class="pr">running now</span>`;
+    else if (save.day < lock) side = `<span class="pr">from day ${num(lock)}</span><button class="slim" data-mtry="${m.id}">Try it first</button>`;
+    else {
+      const short = price - save.money;
+      side = `<button class="slim ${short <= 0 ? "go" : ""}" data-model="${m.id}" ${short > 0 ? "disabled" : ""}>Switch for ${rand(price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}<button class="slim" data-mtry="${m.id}">Try it first</button>`;
+    }
+    out.push(`<li class="${m.id === cur ? "owned" : ""}"><span class="nm">${esc(m.name)}</span><div class="side2">${side}</div><span class="bl"><b>Gain:</b> ${esc(m.gain)} <b>Cost:</b> ${esc(m.cost)} <b>Suits:</b> ${esc(m.suits)}</span></li>`);
+  }
+  out.push(`<li class="soon">Switching costs about ${E.model_switch_days} shift days of the office's takings, and then you keep that model for at least ${E.model_lock} shift days.${save.day < lock ? ` You can switch again from day ${num(lock)}.` : ""}</li>`);
+  return out;
+}
+function switchModel(id) {
+  const m = MODELMAP[id], price = modelPrice();
+  if (shiftOn) { say("The shift is running", "<p>Pause the shift first, then switch.</p>"); showRight("result"); return; }
+  if (!m || busy || !modelOpen() || id === curModelId() || save.day < modelLockedTo() || save.money < price) return;
+  save.money -= price; save.model = {id, day: save.day};
+  persist(); renderHud(); renderShop(); renderDeskState(); renderPeek();
+  if (!shiftOn) floor.layout();
+  say(`The office now runs on: ${m.name}`, `<p>${esc(m.gain)} ${esc(m.cost)}</p><p>It works from the next shift day. Closing time is now ${num(closing())} ticks, and a shift day takes about ${(dayBase() / 1000).toFixed(1)} seconds plus the time your scripts spend. You can switch again from day ${num(modelLockedTo())}.</p>`);
+  showRight("result");
+}
+// Same idea as a portfolio's "Try it first", but for the whole floor: every working task on tomorrow's inbox,
+// under the current model and under this one, with the money per real minute each way.
+async function tryModel(id) {
+  const m = MODELMAP[id];
+  if (!m || busy) return;
+  if (shiftOn) { say("The shift is running", "<p>Pause the shift first, then try it.</p>"); showRight("result"); return; }
+  if (!py) { say("Python is still loading", "<p>Give it a moment, then try again.</p>"); showRight("result"); return; }
+  const ids = ORDER.filter(working);
+  if (!ids.length) { say(`Try ${m.name}`, "<p>None of your tasks is working on the floor yet, so there's nothing to try it on.</p>"); showRight("result"); return; }
+  busy = true;
+  say(`Trying ${m.name}`, `<p>Running ${ids.length} task${ids.length > 1 ? "s" : ""} on tomorrow's inbox both ways…</p>`); showRight("result");
+  await sleep(30);
+  const day = save.day + 1, both = {now: [], with: []}, look = {};
+  try {
+    if (!(await ready())) throw new Error("A Python package didn't load");
+    for (const [k, mid] of [["now", null], ["with", id]]) {
+      modelTry = mid;
+      look[k] = {close: closing(), base: dayBase(), ms: msTick()};
+      for (const d of ids) { const r = pyRun(d, day, save.live[d], false); r.d = d; both[k].push(r); }
+      modelTry = null;
+    }
+  } catch (e) {
+    modelTry = null; say("That didn't run", `<p>${esc(e.message || String(e))}</p>`, true); showRight("result"); return;
+  } finally { modelTry = null; syncPortfolio(); busy = false; }
+  const ok = r => !r.error && r.correct;
+  const sum = (k) => {
+    let net = 0, ticks = 0, jams = [], close = [];
+    for (const r of both[k]) {
+      const dd = DESKS[r.d], f = fee(r.d, r.rows), w = r.ticks * wage();
+      ticks += dd.eff_lin ? Math.max(0, r.ticks - (dd.eff_lin[0] + dd.eff_lin[1] * r.rows)) : r.ticks;
+      if (ok(r)) { net += f - w; if (r.ticks > 0.8 * look[k].close) close.push(dd.name); }
+      else { net -= Math.round(Math.max(50, f) * perk("fine", 1)) + w; jams.push(dd.name); }
+    }
+    const ms = Math.min(E.max_day_ms, look[k].base + ticks * look[k].ms);
+    return {net, ms, perMin: net / (ms / 60000), jams, close};
+  };
+  const a = sum("now"), b = sum("with"), cur = curModel().name || "Standard";
+  const row = (lab, f) => `<tr><td>${lab}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+  const newJams = b.jams.filter(x => !a.jams.includes(x));
+  say(`Try ${m.name}`, `<p>Tomorrow's inbox (day ${num(day)}) for all ${ids.length} working tasks, on ${esc(cur.toLowerCase())} and on ${esc(m.name.toLowerCase())}:</p>`
+    + `<table class="evhist"><thead><tr><th></th><th>${esc(cur)}</th><th>${esc(m.name)}</th></tr></thead><tbody>`
+    + `<tr><td>Closing time</td><td>${num(look.now.close)} ticks</td><td>${num(look.with.close)} ticks</td></tr>`
+    + row("Takings a day, after wages", r => rand(Math.round(r.net)))
+    + row("Shift day", r => `${(r.ms / 1000).toFixed(1)} s`)
+    + row("Per real minute", r => rand(Math.round(r.perMin)))
+    + `</tbody></table>`
+    + `<p>${b.perMin > a.perMin ? `That's ${rand(Math.round(b.perMin - a.perMin))} more a minute with ${esc(m.name.toLowerCase())}` : b.perMin < a.perMin ? `That's ${rand(Math.round(a.perMin - b.perMin))} less a minute with ${esc(m.name.toLowerCase())}` : "That's the same money a minute"}, at your current scripts and book.</p>`
+    + (newJams.length ? `<p><b>${esc(newJams.join(", "))}</b> would jam under ${esc(m.name.toLowerCase())}. Fix ${newJams.length > 1 ? "those scripts" : "that script"} first, or the fines eat the gain.</p>` : "")
+    + (b.close.length ? `<p>${esc(b.close.join(", "))} would use more than 80% of closing time, so a crisis or a month-end could tip ${b.close.length > 1 ? "them" : "it"} over.</p>` : "")
+    + `<p>Nothing has changed yet.</p>`, newJams.length > 0);
+  showRight("result");
 }
 function renderDecor() {
   const mine = SHOP.filter(it => it.kind === "office" && save.owned[it.id]);
@@ -1655,7 +1755,7 @@ async function shiftLoop() {
       }
     }
     for (const l of settleContracts(day, runs)) { net += l.amt; lines.push(l); }
-    const dayMs = Math.min(E.max_day_ms, dayBase() + totalTicks * E.ms_per_tick);
+    const dayMs = Math.min(E.max_day_ms, dayBase() + totalTicks * msTick());
     $("dayinfo").textContent = `Day ${num(day)} on the floor`;
     $("daylen").textContent = `${(dayMs / 1000).toFixed(1)} s a day`;
     const t0 = performance.now();
@@ -1975,6 +2075,8 @@ for (const b of document.querySelectorAll("[data-otab]")) b.onclick = () => open
 $("shop").addEventListener("click", e => {
   const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy);
   const t = e.target.closest("button[data-try]"); if (t) tryPortfolio(t.dataset.try);
+  const mb = e.target.closest("button[data-model]"); if (mb) switchModel(mb.dataset.model);
+  const mt = e.target.closest("button[data-mtry]"); if (mt) tryModel(mt.dataset.mtry);
 });
 $("contracts").addEventListener("click", e => { const b = e.target.closest("button[data-sign],button[data-cancel]"); if (!b) return; if (b.dataset.sign) sign(b.dataset.sign); else cancelContract(b.dataset.cancel); });
 $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";

@@ -6575,7 +6575,10 @@
     6,
     3
    ]
-  ]
+  ],
+  "model_stage": 3,
+  "model_switch_days": 5,
+  "model_lock": 20
  },
  "lines": {
   "brokers": "Brokers",
@@ -6641,6 +6644,39 @@
    "book": 10000,
    "client": "A large insurer outsources its back office to you, as long as the whole office keeps running.",
    "terms": "Your book holds at least 10 000 policies, and every core task of every open stage works on the shift day."
+  }
+ ],
+ "models": [
+  {
+   "id": "standard",
+   "name": "Standard",
+   "fx": {},
+   "gain": "Nothing changes.",
+   "cost": "Nothing.",
+   "suits": "Anyone. This is how the office runs until you pick a model."
+  },
+  {
+   "id": "lean",
+   "name": "Lean",
+   "fx": {
+    "day": 0.8,
+    "closing": 0.6
+   },
+   "gain": "Shift days run 20% shorter, so the money comes in faster.",
+   "cost": "Closing time drops to 60% of normal, so heavy loops jam sooner.",
+   "suits": "An office where every script works on whole arrays."
+  },
+  {
+   "id": "volume",
+   "name": "High throughput",
+   "fx": {
+    "vol": 1.2,
+    "closing": 1.5,
+    "tick": 3
+   },
+   "gain": "20% more rows on every task, so 20% more fees, and closing time goes up by half.",
+   "cost": "Every tick slows the day three times as much, so loops drag the whole shift.",
+   "suits": "Big books, and scripts that work but still loop over rows."
   }
  ],
  "lessons": {

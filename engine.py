@@ -1275,7 +1275,7 @@ def _make_toolkit(desk, day, n, event, rng, erng, m, q, qs):
         return ({"age": [int(a) for a in age], "cover": [float(c) for c in cover], "rate_per_1000": list(QUOTE_RATES)},
                 {"quote": cases, "total": float(sum(prems)), "n_refused": bad})
     if desk == "fixscript":
-        pols = [f"POL-{_pol(rng)}" for _ in range(max(10, m // 4))]
+        pols = list(dict.fromkeys(f"POL-{_pol(rng)}" for _ in range(max(10, m // 4))))
         due = {p: float(np.round(rng.uniform(150, 2500), 2)) for p in pols}
         pays = []
         for _ in range(m):

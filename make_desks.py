@@ -1448,7 +1448,28 @@ ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5,
         # client contracts: a signing fee of so many days of the expected bonus, a wait before signing one
         # you cancelled again, a month-end every so many shift days, and how many you can hold by stage
-        "contract_sign_days": 20, "contract_cooldown": 20, "monthend_every": 20, "contract_slots": [[2, 1], [4, 2], [6, 3]]}
+        "contract_sign_days": 20, "contract_cooldown": 20, "monthend_every": 20, "contract_slots": [[2, 1], [4, 2], [6, 3]],
+        # operating models: one at a time from this stage; switching costs so many days of the office's income
+        # and locks the choice for so many shift days
+        "model_stage": 3, "model_switch_days": 5, "model_lock": 20}
+
+# Operating models. Each one changes how the shift plays, not just a price. Numbers multiply the normal ones:
+# day = the shift day's base length, closing = closing time, vol = rows on every task, tick = how much each
+# tick slows the day. A risk-controlled model (smaller fines, shorter crises, contracts paying through a jam's
+# first day) was tried in the economy simulation and dropped: it never paid more than standard, because a jam
+# costs about one day's fee and a crisis lasts a few seconds of real time.
+MODELS = [
+    {"id": "standard", "name": "Standard", "fx": {},
+     "gain": "Nothing changes.", "cost": "Nothing.", "suits": "Anyone. This is how the office runs until you pick a model."},
+    {"id": "lean", "name": "Lean", "fx": {"day": 0.8, "closing": 0.6},
+     "gain": "Shift days run 20% shorter, so the money comes in faster.",
+     "cost": "Closing time drops to 60% of normal, so heavy loops jam sooner.",
+     "suits": "An office where every script works on whole arrays."},
+    {"id": "volume", "name": "High throughput", "fx": {"vol": 1.2, "closing": 1.5, "tick": 3},
+     "gain": "20% more rows on every task, so 20% more fees, and closing time goes up by half.",
+     "cost": "Every tick slows the day three times as much, so loops drag the whole shift.",
+     "suits": "Big books, and scripts that work but still loop over rows."},
+]
 
 # Lines of business. A task's line says which client contracts (and later, acquisitions) it belongs to.
 # Tasks not listed here are general office work: they count for the contracts that cover the whole office.
@@ -1764,5 +1785,5 @@ for line, name, s1, s2, boss, blurb in ACQUISITIONS:
         elif boss:
             it["boss"] = boss
         SHOP.append(it)
-json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "models": MODELS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")
