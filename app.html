@@ -86,7 +86,7 @@ header{background:var(--band);color:var(--band-ink)}
 .slots ul{list-style:none;margin:0;padding:0}.slots li{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .slots .who{flex:1;min-width:180px}.slots .who b{font-size:15px}.slots .who span{display:block;font-size:13px;color:var(--soft)}
 .slots .now{font-size:12px;font-weight:600;color:var(--accent,#1f5fbf);margin-left:6px}
-.slots .row{justify-content:flex-end;margin-top:8px;display:flex}
+.slots .sbtn{display:flex;gap:6px;flex-wrap:nowrap}.slots .row{justify-content:flex-end;margin-top:8px;display:flex}
 .tourcard h3{margin:0 0 6px;font-size:19px}.tourcard p{margin:0 0 8px;font-size:15px}
 .tourcard .row{justify-content:flex-end;margin-top:10px}
 .tourcard .step{font-size:12.5px;color:var(--soft);margin-right:auto}
@@ -387,6 +387,8 @@ let SLOT = 1;
 try { SLOT = +(localStorage.getItem(SLOT_KEY) || 1); } catch (e) {}
 if (!SLOTS.includes(SLOT)) SLOT = 1;
 const KEY = slotKey(SLOT);
+let brandNew = true;
+try { brandNew = !localStorage.getItem(KEY); } catch (e) {}
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const num = n => Math.round(n).toLocaleString("en-ZA").replace(/[ ,  ]/g, " ");
 const rand = n => (n < 0 ? "-R" : "R") + num(Math.abs(n));
@@ -1439,7 +1441,7 @@ function showSlots(onLoad) {
     if (!sum) btns += `<button class="slim" data-play="${n}">Start a game here</button>`;
     if (sum) btns += `<button class="slim" data-wipe="${n}">New game</button>`;
     if (sum && !cur) btns += `<button class="slim" data-del="${n}">Delete</button>`;
-    return `<li><div class="who"><b>Slot ${n}</b>${cur ? `<span class="now" style="display:inline">playing now</span>` : ""}<span>${sum ? esc(sum) : "Empty"}</span></div>${btns}</li>`;
+    return `<li><div class="who"><b>Slot ${n}</b>${cur ? ` <span class="now" style="display:inline">playing now</span>` : ""}<span>${sum ? esc(sum) : "Empty"}</span></div><div class="sbtn">${btns}</div></li>`;
   }).join("");
   root.innerHTML = `<div class="tourback" data-close="1"></div><div class="slots" role="dialog" aria-modal="true" aria-labelledby="slotsh"><h3 id="slotsh">${onLoad ? "Which save?" : "Save slots"}</h3>` +
     `<p>Three separate games, each with its own money, stages and code. They're kept in this browser.</p><ul>${rows}</ul>` +
@@ -1516,7 +1518,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   // A new game in another slot skips the tour if any slot has already seen it.
-  if (!save.toured && !save.at && SLOTS.some(n => n !== SLOT && (readSlot(n) || {}).toured)) { save.toured = true; persist(); }
+  if (!save.toured && brandNew && SLOTS.some(n => n !== SLOT && (readSlot(n) || {}).toured)) { save.toured = true; persist(); }
   if (!save.toured) tour(0);
   else if (usedSlots().length > 1) showSlots(true);
 })();
