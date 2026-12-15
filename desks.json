@@ -365,7 +365,7 @@
    ],
    "starter": "# qx[a] is the chance someone aged a dies this year.\nexpected_claims = 0\nfor i in range(len(age)):\n    expected_claims = expected_claims + ...\n",
    "hint": "<p>You can index an array with another array. <code>qx[age]</code> looks up every policy's rate at once and gives back an array as long as <code>age</code>. That's the numpy version of a lookup table.</p><p>Then it's arrays times arrays, and <code>.sum()</code>.</p>",
-   "solution": "expected_claims = (qx[age] * sum_assured).sum()\n",
+   "solution": "q = np.minimum(qx * shock, 1)\nexpected_claims = (q[age] * sum_assured).sum()\n",
    "gold": 3,
    "rows_kind": "all",
    "stage": 2
@@ -435,7 +435,7 @@
    ],
    "starter": "# p10[i] = chance applicant i survives the next 10 years\np10 = []\nfor a in age:\n    p = 1.0\n    for k in range(10):\n        p = p * ...\n    p10.append(p)\n",
    "hint": "<p>Make a grid: one row per applicant, one column per year. <code>age[:, None]</code> turns ages into a column, <code>np.arange(10)</code> is a row of 0 to 9, and adding them <em>broadcasts</em> into a table of every age each applicant passes through.</p><p>Look the grid up in <code>qx</code>, take <code>1 - </code> that, and multiply along each row with <code>.prod(axis=1)</code>.</p>",
-   "solution": "ages = age[:, None] + np.arange(10)\np10 = (1 - qx[ages]).prod(axis=1)\n",
+   "solution": "q = np.minimum(qx * shock, 1)\np10 = (1 - q[age[:, None] + np.arange(10)]).prod(axis=1)\n",
    "gold": 4,
    "rows_kind": "fifth",
    "stage": 2
@@ -476,7 +476,7 @@
    ],
    "starter": "q = ...        # one row per policy, one column per year: qx at age + t\nalive = ...    # chance each life is alive at the start of each year\nby_year = ...\ntotal = ...\n",
    "hint": "<p><code>q = qx[age[:, None] + np.arange(5)]</code> is the table of rates. Survival to the end of each year is <code>np.cumprod(1 - q, axis=1)</code>; to get survival to the <i>start</i> of each year, divide that by <code>(1 - q)</code>.</p><p>Then <code>(alive * q * sum_assured[:, None]).sum(axis=0)</code> adds down the policies, leaving one number per year.</p>",
-   "solution": "q = qx[age[:, None] + np.arange(5)]\nalive = np.cumprod(1 - q, axis=1) / (1 - q)\nby_year = (alive * q * sum_assured[:, None]).sum(axis=0)\ntotal = by_year.sum()\n",
+   "solution": "qx = np.minimum(qx * shock, 1)\nq = qx[age[:, None] + np.arange(5)]\nalive = np.cumprod(1 - q, axis=1) / (1 - q)\nby_year = (alive * q * sum_assured[:, None]).sum(axis=0)\ntotal = by_year.sum()\n",
    "gold": 6,
    "rows_kind": "all",
    "stage": 2,
@@ -870,7 +870,7 @@
    ],
    "starter": "rng = np.random.default_rng(seed)\ndied = rng.random((sims, len(age))) < qx[age]   # True where a life dies in that year\nclaims = ...      # total claims in each simulated year\nvar995 = ...      # the 99.5th percentile of claims\n",
    "hint": "<p><code>died</code> is a table of True/False with one row per year and one column per life. Multiplying by <code>sum_assured</code> broadcasts the cover across every row, and <code>.sum(axis=1)</code> adds along each row.</p><p><code>np.quantile(claims, 0.995)</code> gives the 1-in-200 year.</p>",
-   "solution": "rng = np.random.default_rng(seed)\ndied = rng.random((sims, len(age))) < qx[age]\nclaims = (died * sum_assured).sum(axis=1)\nvar995 = np.quantile(claims, 0.995)\n",
+   "solution": "rng = np.random.default_rng(seed)\nq = np.minimum(qx * shock, 1)\ndied = rng.random((sims, len(age))) < q[age]\nclaims = (died * sum_assured).sum(axis=1)\nvar995 = np.quantile(claims, 0.995)\n",
    "gold": 6,
    "rows_kind": "cap",
    "stage": 5
@@ -976,7 +976,7 @@
    ],
    "starter": "rng = np.random.default_rng(seed)\ndied = ...\ncats = ...\nlosses = ...\nmean_loss = ...\nvar995 = ...\ncapital = ...\n",
    "hint": "<p>It's the Risk task plus one line: <code>cats = rng.poisson(cat_rate, sims)</code>, drawn <i>after</i> the deaths. Add <code>cats * cat_size</code> to each year's death claims.</p><p><code>np.quantile(losses, 0.995)</code> gives the 1-in-200 year.</p>",
-   "solution": "rng = np.random.default_rng(seed)\ndied = rng.random((sims, len(age))) < qx[age]\ncats = rng.poisson(cat_rate, sims)\nlosses = (died * sum_assured).sum(axis=1) + cats * cat_size\nmean_loss = losses.mean()\nvar995 = np.quantile(losses, 0.995)\ncapital = var995 - mean_loss\n",
+   "solution": "rng = np.random.default_rng(seed)\nq = np.minimum(qx * shock, 1)\ndied = rng.random((sims, len(age))) < q[age]\ncats = rng.poisson(cat_rate, sims)\nlosses = (died * sum_assured).sum(axis=1) + cats * cat_size\nmean_loss = losses.mean()\nvar995 = np.quantile(losses, 0.995)\ncapital = var995 - mean_loss\n",
    "gold": 11,
    "rows_kind": "cap",
    "stage": 5,
@@ -1640,7 +1640,7 @@
     },
     {
      "title": "The last stage",
-     "body": "<p>Both tasks here simulate thousands of possible years and ask how bad a bad one gets. Get <b>both</b> working and the corner office is yours.</p>",
+     "body": "<p>Both tasks here simulate thousands of possible years and ask how bad a bad one gets. Get <b>both</b> working to open the last boss, then beat it for the corner office.</p>",
      "example": "np.random.default_rng(seed).integers(1, 7, 10)\n"
     }
    ]

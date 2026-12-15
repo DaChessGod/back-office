@@ -1,7 +1,7 @@
 """Writes desks.json: the desks, the shop and the economy. Edit here, not in the JSON."""
 import json, math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests"))
-from solutions import FAST, PLAIN
+from solutions import FAST, PLAIN, FIXED
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lessons import LESSONS, INTROS
 import engine
@@ -338,6 +338,9 @@ for d in D:
     d["gold"] = max(r["ticks"] + 2, math.ceil(r["ticks"] * 1.5))
     if d["id"] == "codereview":
         d["gold"] = 60    # more tests shouldn't cost a medal
+    # "Show one way" for pandemic-hit tasks uses `shock`, so it still passes during a pandemic.
+    if d["id"] in engine.SHOCKED:
+        d["solution"] = FIXED["pandemic"][d["id"]]
     d["rows_kind"] = "fifth" if d["id"] in engine.ROWS_FIFTH else "cap" if d["id"] in engine.ROWS_CAP else "all"
 
 here = os.path.dirname(os.path.abspath(__file__))

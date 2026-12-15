@@ -457,7 +457,7 @@ FIXED = {
  "quotes": "q = np.minimum(qx * shock, 1)\np10 = (1 - q[age[:, None] + np.arange(10)]).prod(axis=1)\n",
  "risk": "rng = np.random.default_rng(seed)\nq = np.minimum(qx * shock, 1)\ndied = rng.random((sims, len(age))) < q[age]\nclaims = (died * sum_assured).sum(axis=1)\nvar995 = np.quantile(claims, 0.995)\n",
  "fullval": "qx = np.minimum(qx * shock, 1)\n" + FAST["fullval"],
- "orsa": "qx = np.minimum(qx * shock, 1)\n" + FAST["orsa"],
+ "orsa": "rng = np.random.default_rng(seed)\nq = np.minimum(qx * shock, 1)\ndied = rng.random((sims, len(age))) < q[age]\ncats = rng.poisson(cat_rate, sims)\nlosses = (died * sum_assured).sum(axis=1) + cats * cat_size\nmean_loss = losses.mean()\nvar995 = np.quantile(losses, 0.995)\ncapital = var995 - mean_loss\n",
 },
 "duplicates": {
  "reports": "policies = policies.drop_duplicates()\n" + FAST["reports"],

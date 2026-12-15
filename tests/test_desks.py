@@ -89,6 +89,12 @@ expect(a != b, "days differ")
 r = run("billing", 2, 300, f"total = {a!r}", ALL); expect(not r["correct"], "hard-coding fails")
 # events kept for animation
 r = json.loads(engine.run_day("billing", 1, 300, LOOP["billing"], ALL, True)); expect(len(r["events"]) > 100, "events")
+# "Show one way" on pandemic-hit tasks passes on a pandemic day too, and still earns gold
+SHOWN = {d["id"]: d for d in G["desks"]}
+for d in engine.SHOCKED:
+    for ev in ("", "pandemic"):
+        r = run(d, 5, 300, SHOWN[d]["solution"], ALL, ev)
+        expect(r["correct"] and r["ticks"] <= SHOWN[d]["gold"], f"shown answer for {d} event={ev!r}: {r['ticks']} {r['error']}")
 
 # scratchpad: notebook-style, remembers variables, never charged
 s = json.loads(engine.scratch("reports", 1, 300, "policies.shape", ALL, True)); expect(s["value"] == "(300, 6)", "scratch value " + str(s))

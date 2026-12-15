@@ -443,7 +443,7 @@ INTROS = {
   "np.array_equal(u, np.random.default_rng(seed).random(5))",
   "u = np.random.default_rng(seed).random(5)"),
  step("The last stage",
-  "<p>Both tasks here simulate thousands of possible years and ask how bad a bad one gets. Get <b>both</b> working and the corner office is yours.</p>",
+  "<p>Both tasks here simulate thousands of possible years and ask how bad a bad one gets. Get <b>both</b> working to open the last boss, then beat it for the corner office.</p>",
   "np.random.default_rng(seed).integers(1, 7, 10)\n"),
 ]},
 }
