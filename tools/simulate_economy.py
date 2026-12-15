@@ -11,12 +11,16 @@ E, SHOP, STAGES = G["econ"], G["shop"], G["stages"]
 DESK = {d["id"]: d for d in G["desks"]}
 BOOKS = sorted({300} | {it["book"] for it in SHOP if it["kind"] == "book"})
 
+VOL = {}   # line -> volume factor from acquisitions (set ACQ=1 to buy them)
+
 def rows(d, n):
     k = DESK[d]["rows_kind"]
-    return {"fifth": max(60, n // 5), "cap": min(n, 2000), "double": 2 * n, "members": max(30, n // 20),
-            "claims": max(30, min(n // 10, 400))}.get(k, n)
+    m = {"fifth": max(60, n // 5), "cap": min(n, 2000), "double": 2 * n, "members": max(30, n // 20),
+         "claims": max(30, min(n // 10, 400))}.get(k, n)
+    return int(m * VOL.get(DESK[d].get("line"), 1))
 
 def ticks(d, n, fast):
+    n = int(n * VOL.get(DESK[d].get("line"), 1))
     t = T[d][str(n)] if str(n) in T[d] else None
     if t is None:   # book size not measured: scale the nearest one
         m = min(T[d], key=lambda x: abs(int(x) - n)); t = T[d][m]; s = n / int(m)
@@ -31,6 +35,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
     for k, st in enumerate(STAGES):
         must = st.get("core") or st["tasks"][:st["need"]]   # core tasks if the stage has groups
         plan += [(k, t, False) for t in (st["tasks"] if os.environ.get("ALLTASKS") else must)] + [(k, st["boss"], True)]
+    VOL.clear()
     money, book, minute, day = E["start_money"], E["start_book"], 0.0, 0
     staffed, fast = [], {}
     log, crises, due, last_crisis_end = [], [], 0, -1e9
@@ -79,17 +84,19 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             for it in SHOP:
                 if it["id"] in owned or (it["kind"] == "book" and it["book"] <= book): continue
                 if it.get("after") and it["after"] not in owned: continue
+                if it["kind"] == "port" and (not os.environ.get("ACQ") or (it.get("boss") and open_stage <= DESK[it["boss"]]["stage"])): continue
                 need = int(it["needs"].split(":")[1]) - 1 if it.get("needs") else 0
                 if stage_open(need):
                     shop_times.setdefault(it["id"], {"opens_min": round(minute), "money_at_open": round(money)})
                     avail.append(it)
             books = sorted((it for it in avail if it["kind"] == "book"), key=lambda it: it["book"])
-            perks = sorted((it for it in avail if it["kind"] == "perk"), key=lambda it: it["price"])
+            perks = sorted((it for it in avail if it["kind"] in ("perk", "port")), key=lambda it: it["price"])
             decor = sorted((it for it in avail if it["kind"] == "office"), key=lambda it: it["price"])
             def take(it):
                 nonlocal money, book
                 money -= it["price"]; owned.add(it["id"]); shop_times[it["id"]]["bought_min"] = round(minute)
                 if it["kind"] == "book": book = it["book"]
+                if it["kind"] == "port": VOL[it["line"]] = it["factor"]
             if books and money >= books[0]["price"]: take(books[0]); books = books[1:]
             reserve = books[0]["price"] if books else 0
             for it in perks:

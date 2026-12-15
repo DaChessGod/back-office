@@ -86,6 +86,7 @@ header{background:var(--band);color:var(--band-ink)}
 .perf .pos{fill:var(--good)}.perf .neg{fill:var(--brick)}.perf .jamdot{fill:var(--brick)}.perf .zero{stroke:var(--line);stroke-width:1}
 .shelves{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .shelf{width:86px;text-align:center;font-size:12px;color:var(--soft)}
+.shelf.wide{width:140px}
 .shelf i{display:block;height:26px;border:2px solid light-dark(#8b6a45,#5a4632);border-top:0;border-radius:0 0 3px 3px;margin-bottom:2px}
 .shelf.full i{background:repeating-linear-gradient(90deg,light-dark(#c9a46a,#8a6a3a) 0 7px,light-dark(#e8d6b0,#b89a66) 7px 9px)}
 .plaques{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
@@ -531,20 +532,42 @@ if (allDone()) save.won = true;
 
 const staffedList = () => ORDER.filter(d => owns(d) && save.staffed[d] && save.live[d] != null && !save.jam[d]);
 const EVMAP = Object.fromEntries((G.events || []).map(e => [e.id, e]));
+// Acquisitions: a bought portfolio multiplies one line's rows (after the caps) and brings that line into the
+// month-end rush. volTry lets the shop's "Try it first" ask what a portfolio would do before you buy it.
+let volTry = null;
+function volFor(d) {
+  const l = DESKS[d] && DESKS[d].line;
+  if (!l) return 1;
+  if (volTry && volTry[l]) return volTry[l];
+  let f = 1;
+  for (const it of SHOP) if (it.kind === "port" && it.line === l && save.owned[it.id]) f = Math.max(f, it.factor);
+  return f;
+}
+const rushBase = () => (EVMAP.rush || {desks: []}).desks;
+const rushHits = d => rushBase().includes(d) || volFor(d) > 1;
+let portSent = "";
+function syncPortfolio() {
+  // Tell the engine which tasks have bought-in volume. The engine ignores a spec it already has.
+  if (!py) return;
+  const acq = ORDER.filter(d => volFor(d) > 1), spec = JSON.stringify({vol: Object.fromEntries(acq.map(d => [d, volFor(d)])), rush: acq});
+  if (spec !== portSent) { py.globals.get("set_portfolio")(spec); portSent = spec; }
+}
 function rowsFor(d, n, ev) {
   const k = DESKS[d].rows_kind;
   let m = k === "fifth" ? Math.max(60, Math.floor(n / 5)) : k === "cap" ? Math.min(n, 2000) : k === "double" ? 2 * n
         : k === "members" ? Math.max(30, Math.floor(n / 20)) : k === "claims" ? Math.max(30, Math.min(Math.floor(n / 10), 400)) : n;
-  if (ev === "rush" && EVMAP.rush.desks.includes(d)) m *= 5;
+  const v = volFor(d);
+  if (v !== 1) m = Math.floor(m * v);
+  if (ev === "rush" && rushHits(d)) m *= 5;
   return m;
 }
 /* office crises: one at a time, for a few shift days */
 const eventOn = day => save.event && day >= save.event.start && day <= save.event.until ? save.event.id : "";
 const evFor = (d, day) => {
   const e = eventOn(day);
-  if (e && EVMAP[e] && EVMAP[e].desks.includes(d)) return e;
+  if (e && EVMAP[e] && (EVMAP[e].desks.includes(d) || (e === "rush" && rushHits(d)))) return e;
   // A month-end under the month-end service agreement brings the rush to the rush tasks.
-  return monthEndOn(day) && EVMAP.rush && EVMAP.rush.desks.includes(d) ? "rush" : "";
+  return monthEndOn(day) && EVMAP.rush && rushHits(d) ? "rush" : "";
 };
 // Crises follow progress: none in stage 1. From stage 2, one becomes due after every few first passes,
 // then waits until you're out of a lesson and a few real minutes have gone by since the last one ended.
@@ -599,10 +622,17 @@ const closing = () => perk("closing", 100000);
 const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ? perk("gold_fee", 1) : 1));
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
-const unlocked = it => { const k = stageNeed(it); return (k == null || stageOpen(k)) && (!it.after || !!save.owned[it.after]); };
+const bossBeaten = id => !!save.staffed[id] || !!save.grand[STAGES[DESKS[id].stage].id];
+const unlocked = it => { const k = stageNeed(it); return (k == null || stageOpen(k)) && (!it.after || !!save.owned[it.after]) && (!it.boss || bossBeaten(it.boss)); };
 // A tier is replaced in the list by the next one once that one is bought.
 const superseded = it => SHOP.some(x => x.after === it.id && save.owned[x.id]);
-const needsText = it => { const k = stageNeed(it); return k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens`; };
+const bossName = id => DESKS[id].name.replace(/^Boss: /, "");
+const needsText = it => {
+  const k = stageNeed(it);
+  if (it.boss && (k == null || stageOpen(k))) return `you beat ${bossName(it.boss)}`;
+  const st = k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens`;
+  return it.boss ? `${st} and you beat its boss, ${bossName(it.boss)}` : st;
+};
 const peekPrice = d => { const m = perk("peek", 1); return Math.max(Math.round(E.peek_min * m), Math.round(E.peek_days * dayFee(d) * m / 100) * 100); };
 const BONUS_DAYS = E.bonus_days || 5;
 
@@ -615,7 +645,7 @@ const contractSlots = () => (E.contract_slots || []).reduce((a, [st, n]) => open
 const nextSlotAt = () => ((E.contract_slots || []).find(([st]) => openCount() < st) || [])[0];
 const passed = d => owns(d) && !!save.staffed[d];
 const working = d => passed(d) && save.live[d] != null && !save.jam[d];
-const RUSHED = () => (EVMAP.rush || {desks: []}).desks;
+const RUSHED = () => ORDER.filter(rushHits);
 const coreAll = () => STAGES.flatMap((s, k) => stageOpen(k) ? (s.core || []) : []).filter(owns);
 function covered(c) {
   if (c.line) return ORDER.filter(d => DESKS[d].line === c.line && passed(d));
@@ -959,7 +989,9 @@ function hqStillJammed() {
 function hqArchive() {
   const tiers = [E.start_book].concat(SHOP.filter(it => it.kind === "book").map(it => it.book)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
   const shelves = tiers.map(t => `<li class="shelf${save.book >= t ? " full" : ""}" title="${num(t)} policies"><i aria-hidden="true"></i><span>${num(t)}</span></li>`).join("");
-  return `<p class="small">${num(save.book)} policies on file. Each shelf fills when the book reaches it.</p><ul class="shelves">${shelves}</ul>`;
+  const ports = SHOP.filter(it => it.kind === "port" && save.owned[it.id] && !superseded(it));
+  const acq = ports.length ? `<p class="small">Acquired portfolios: ${esc(ports.map(it => `${it.name} (${LINES[it.line].toLowerCase()}, ${it.factor === 2 ? "twice" : "one and a half times"} the rows)`).join(", "))}.</p><ul class="shelves">${ports.map(it => `<li class="shelf full wide" title="${esc(it.name)}"><i aria-hidden="true"></i><span>${esc(it.name.replace(/ I+$/, ""))}</span></li>`).join("")}</ul>` : "";
+  return `<p class="small">${num(save.book)} policies on file. Each shelf fills when the book reaches it.</p><ul class="shelves">${shelves}</ul>${acq}`;
 }
 function hqPlaques() {
   const out = [];
@@ -1138,13 +1170,13 @@ function renderShop() {
   for (const [cat, title] of SHOP_CATS) {
     const items = SHOP.filter(it => (it.cat || "books") === cat), shown = [];
     for (const it of items) {
-      const owned = hasItem(it), open = unlocked(it), soon = !open && stageNeed(it) === next && (!it.after || !!save.owned[it.after]);
+      const owned = hasItem(it), open = unlocked(it), soon = !open && (stageNeed(it) === next || (it.boss && stageOpen(stageNeed(it)))) && (!it.after || !!save.owned[it.after]);
       if (owned && superseded(it)) continue;
       if (!owned && !open && !soon) { later++; continue; }
       const short = it.price - save.money;
       let side;
       if (owned) side = `<span class="pr">${it.kind === "office" ? "yours" : "done"}</span>`;
-      else if (open) side = `<button class="slim ${short <= 0 ? "go" : ""}" data-buy="${it.id}" ${short > 0 ? "disabled" : ""}>Buy for ${rand(it.price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}`;
+      else if (open) side = `<button class="slim ${short <= 0 ? "go" : ""}" data-buy="${it.id}" ${short > 0 ? "disabled" : ""}>Buy for ${rand(it.price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}${it.kind === "port" ? `<button class="slim" data-try="${it.id}">Try it first</button>` : ""}`;
       else side = `<span class="pr">${rand(it.price)}</span>`;
       const needs = soon ? ` Opens when ${esc(needsText(it))}.` : "";
       shown.push(`<li class="${owned ? "owned" : open ? "" : "later"}"><span class="nm">${it.icon ? it.icon + " " : ""}${esc(it.name)}</span><div class="side2">${side}</div><span class="bl">${esc(it.blurb)}${needs}</span></li>`);
@@ -1171,10 +1203,53 @@ function buy(id) {
   if (it.kind === "book") save.book = Math.max(save.book, it.book);
   persist(); renderHud(); renderShop(); renderDeskState(); renderPeek(); renderDecor();
   if (!shiftOn) floor.layout();
-  if (it.kind === "book") say(`The book is now ${num(it.book)} policies`, `<p>From the next day every task's inbox grows to match ${num(it.book)} policies, and its fees grow with it. So does the time any loop takes, and its wages. A script that can't finish before closing time (${num(closing())} ticks) jams its task.</p>`);
+  if (it.kind === "port") say(`Bought: ${it.name}`, `<p>From the next day every task on the ${esc(LINES[it.line].toLowerCase())} line gets ${it.factor === 2 ? "twice" : "one and a half times"} its usual rows, and earns that much more. Its loops take that much longer too, and closing time is still ${num(closing())} ticks. Those tasks also join the month-end rush.</p>`);
+  else if (it.kind === "book") say(`The book is now ${num(it.book)} policies`, `<p>From the next day every task's inbox grows to match ${num(it.book)} policies, and its fees grow with it. So does the time any loop takes, and its wages. A script that can't finish before closing time (${num(closing())} ticks) jams its task.</p>`);
   else if (it.kind === "office") say(`${it.icon} ${it.name}, delivered`, `<p>It's on the office floor now. It changes nothing but the view.</p>`);
   else say(`Bought: ${it.name}`, `<p>${esc(it.blurb)}</p><p>It works from now on.</p>`);
   showRight(it.kind === "office" ? "floor" : "result");
+}
+
+// "Try it first": run each working task on that line on tomorrow's inbox, as it is and with the portfolio,
+// so you can see the extra fees and whether any loop runs into closing time before you pay.
+async function tryPortfolio(id) {
+  const it = SHOP.find(s => s.id === id), line = LINES[it.line];
+  if (busy) return;
+  if (shiftOn) { say("The shift is running", "<p>Pause the shift first, then try it.</p>"); showRight("result"); return; }
+  if (!py) { say("Python is still loading", "<p>Give it a moment, then try again.</p>"); showRight("result"); return; }
+  const ids = ORDER.filter(d => DESKS[d].line === it.line && working(d));
+  if (!ids.length) { say(`Try ${it.name}`, `<p>None of your ${esc(line.toLowerCase())} tasks is working on the floor yet, so there's nothing to try it on.</p>`); showRight("result"); return; }
+  busy = true;
+  const day = save.day + 1, out = [];
+  try {
+    if (!(await ready())) throw new Error("A Python package didn't load");
+    for (const d of ids) {
+      const now = pyRun(d, day, save.live[d], false);
+      volTry = {[it.line]: it.factor};
+      let after;
+      try { after = pyRun(d, day, save.live[d], false); } finally { volTry = null; }
+      out.push({d, now, after});
+    }
+  } catch (e) {
+    say("That didn't run", `<p>${esc(e.message || String(e))}</p>`, true); showRight("result"); return;
+  } finally { volTry = null; syncPortfolio(); busy = false; }
+  const ok = r => !r.error && r.correct, net = r => ok(r) ? fee(r.d, r.rows) - r.ticks * wage() : 0;
+  let gain = 0, jams = [], close = [];
+  const rows = out.map(({d, now, after}) => {
+    now.d = after.d = d;
+    gain += net(after) - net(now);
+    if (!ok(after)) jams.push(DESKS[d].name); else if (after.ticks > 0.8 * closing()) close.push(DESKS[d].name);
+    const cell = r => ok(r) ? `${num(r.rows)} rows, ${rand(fee(d, r.rows))}, ${ticksTxt(r.ticks)}` : (r.capped ? "jams at closing time" : "jams");
+    return `<tr><td>${esc(DESKS[d].name)}</td><td>${cell(now)}</td><td>${cell(after)}</td></tr>`;
+  }).join("");
+  const days = gain > 0 ? Math.ceil(it.price / gain) : null;
+  say(`Try ${it.name}`, `<p>Tomorrow's inbox (day ${num(day)}) for your working ${esc(line.toLowerCase())} tasks, as they are now and with the portfolio:</p>`
+    + `<table class="evhist"><thead><tr><th>Task</th><th>Now</th><th>With it</th></tr></thead><tbody>${rows}</tbody></table>`
+    + `<p>After wages that's ${gain >= 0 ? "+" : ""}${rand(Math.round(gain))} a shift day${days ? `, so it pays for itself in about ${num(days)} shift days at this book` : ""}.</p>`
+    + (jams.length ? `<p><b>${esc(jams.join(", "))}</b> would jam with the extra rows. Fix ${jams.length > 1 ? "those scripts" : "that script"} first, or the fines eat the gain.</p>` : "")
+    + (close.length ? `<p>${esc(close.join(", "))} would use more than 80% of closing time (${num(closing())} ticks), so a crisis or a month-end could tip ${close.length > 1 ? "them" : "it"} over.</p>` : "")
+    + `<p>Nothing has changed yet. The month-end rush would also reach these tasks.</p>`, jams.length > 0);
+  showRight("result");
 }
 
 function switchDesk(id, tab) {
@@ -1351,7 +1426,7 @@ async function ready() {
   if (ok) setStatus("Office open", "on");
   return ok;
 }
-const pyRun = (desk, day, code, events) => (py.globals.set("CLOSING", closing()), JSON.parse(py.globals.get("run_day")(desk, day, save.book, code, tools(), events, evFor(desk, day))));
+const pyRun = (desk, day, code, events) => (syncPortfolio(), py.globals.set("CLOSING", closing()), JSON.parse(py.globals.get("run_day")(desk, day, save.book, code, tools(), events, evFor(desk, day))));
 
 /* ------------------------------------------------------------ testing a task */
 async function test() {
@@ -1402,7 +1477,7 @@ function sturdyCheck(d, code) {
   const runs = [[save.day + 501, Math.min(save.book, 1000)], [save.day + 777, 300], [save.day + 1003, 30]];
   for (const [day, book] of runs) {
     let r;
-    try { py.globals.set("CLOSING", closing()); r = JSON.parse(py.globals.get("run_day")(d.id, day, book, code, tools(), false, "")); }
+    try { syncPortfolio(); py.globals.set("CLOSING", closing()); r = JSON.parse(py.globals.get("run_day")(d.id, day, book, code, tools(), false, "")); }
     catch (e) { return {ok: false, why: "The office crashed: " + (e.message || e), rows: book}; }
     if (r.error || !r.correct) return {ok: false, rows: r.rows, why: r.error ? r.error.split("\n").filter(Boolean).pop() : (r.checks.find(c => !c.ok) || {msg: "a check failed"}).msg};
   }
@@ -1615,7 +1690,7 @@ function stopShift(msg) {
 // slot "pad" is the scratchpad (today's inbox); slot "lesson" uses a fixed sample inbox (day 0) so its variables survive the shift.
 function pyScratch(code, slot, fresh) {
   const day = slot === "lesson" ? 0 : save.day + 1;
-  try { py.globals.set("CLOSING", closing()); return JSON.parse(py.globals.get("scratch")(save.cur, day, save.book, code, tools(), !!fresh, slot, slot === "lesson" ? "" : evFor(save.cur, day))); }
+  try { syncPortfolio(); py.globals.set("CLOSING", closing()); return JSON.parse(py.globals.get("scratch")(save.cur, day, save.book, code, tools(), !!fresh, slot, slot === "lesson" ? "" : evFor(save.cur, day))); }
   catch (e) { return {out: "", value: null, error: String(e.message || e)}; }
 }
 const notReady = () => loadError ? "Python didn't load, so this can't run." : "Python is still loading. Try again in a moment.";
@@ -1873,7 +1948,10 @@ $("shopb").onclick = () => otab === "shop" || otab === "contracts" ? closeOffice
 $("eventsb").onclick = () => toggleOffice("events");
 $("oclose").onclick = closeOffice;
 for (const b of document.querySelectorAll("[data-otab]")) b.onclick = () => openOffice(b.dataset.otab);
-$("shop").addEventListener("click", e => { const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy); });
+$("shop").addEventListener("click", e => {
+  const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy);
+  const t = e.target.closest("button[data-try]"); if (t) tryPortfolio(t.dataset.try);
+});
 $("contracts").addEventListener("click", e => { const b = e.target.closest("button[data-sign],button[data-cancel]"); if (!b) return; if (b.dataset.sign) sign(b.dataset.sign); else cancelContract(b.dataset.cancel); });
 $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
 $("tries").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { $("scr").value = TRIES[save.cur][+b.dataset.i]; scratch(); } });

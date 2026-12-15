@@ -5622,7 +5622,7 @@
    "id": "book1000",
    "kind": "book",
    "cat": "books",
-   "name": "Grow the book to 1 000 policies",
+   "name": "Take over Mopani Mutual (book grows to 1 000 policies)",
    "price": 8000,
    "needs": "stage:1",
    "book": 1000,
@@ -5632,7 +5632,7 @@
    "id": "book3000",
    "kind": "book",
    "cat": "books",
-   "name": "Grow the book to 3 000 policies",
+   "name": "Take over Silverleaf Life (book grows to 3 000 policies)",
    "price": 750000,
    "needs": "stage:2",
    "book": 3000,
@@ -5642,7 +5642,7 @@
    "id": "book10000",
    "kind": "book",
    "cat": "books",
-   "name": "Grow the book to 10 000 policies",
+   "name": "Take over Kestrel Assurance (book grows to 10 000 policies)",
    "price": 12000000,
    "needs": "stage:3",
    "book": 10000,
@@ -5652,7 +5652,7 @@
    "id": "book30000",
    "kind": "book",
    "cat": "books",
-   "name": "Grow the book to 30 000 policies",
+   "name": "Take over Baobab General (book grows to 30 000 policies)",
    "price": 400000000,
    "needs": "stage:6",
    "book": 30000,
@@ -5901,12 +5901,110 @@
    "needs": "stage:7",
    "icon": "✈",
    "blurb": "For the office, and the long game after the corner office. Shows on the office floor."
+  },
+  {
+   "id": "acq_brokers1",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Broker network I",
+   "price": 520000,
+   "needs": "stage:2",
+   "line": "brokers",
+   "factor": 1.5,
+   "blurb": "An independent broker network moves its new business and commission runs onto your desks. Every brokers task gets half as many rows again, so it earns that much more and its loops run that much longer. Brokers tasks also join the month-end rush."
+  },
+  {
+   "id": "acq_brokers2",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Broker network II",
+   "price": 3100000,
+   "needs": "stage:4",
+   "line": "brokers",
+   "factor": 2.0,
+   "blurb": "Every brokers task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Brokers tasks also join the month-end rush.",
+   "after": "acq_brokers1"
+  },
+  {
+   "id": "acq_pensions1",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Pension fund administration I",
+   "price": 6700000,
+   "needs": "stage:3",
+   "line": "pensions",
+   "factor": 1.5,
+   "blurb": "You take on the administration of a retirement fund: member records, valuations and benefit statements. Every pensions task gets half as many rows again, so it earns that much more and its loops run that much longer. Pensions tasks also join the month-end rush."
+  },
+  {
+   "id": "acq_pensions2",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Pension fund administration II",
+   "price": 11000000,
+   "needs": "stage:5",
+   "line": "pensions",
+   "factor": 2.0,
+   "blurb": "Every pensions task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Pensions tasks also join the month-end rush.",
+   "after": "acq_pensions1"
+  },
+  {
+   "id": "acq_group1",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Corporate group schemes I",
+   "price": 6500000,
+   "needs": "stage:3",
+   "line": "group",
+   "factor": 1.5,
+   "blurb": "Employers move their staff cover to you, scheme by scheme. Every group schemes task gets half as many rows again, so it earns that much more and its loops run that much longer. Group schemes tasks also join the month-end rush.",
+   "boss": "groupcover"
+  },
+  {
+   "id": "acq_group2",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Corporate group schemes II",
+   "price": 63000000,
+   "needs": "stage:6",
+   "line": "group",
+   "factor": 2.0,
+   "blurb": "Every group schemes task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Group schemes tasks also join the month-end rush.",
+   "after": "acq_group1"
+  },
+  {
+   "id": "acq_reinsurance1",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Inwards reinsurance I",
+   "price": 3800000,
+   "needs": "stage:5",
+   "line": "reinsurance",
+   "factor": 1.5,
+   "blurb": "Smaller insurers cede part of their risk to you, with bordereaux and recoveries to match. Every reinsurance task gets half as many rows again, so it earns that much more and its loops run that much longer. Reinsurance tasks also join the month-end rush.",
+   "boss": "bordereau"
+  },
+  {
+   "id": "acq_reinsurance2",
+   "kind": "port",
+   "cat": "acq",
+   "name": "Inwards reinsurance II",
+   "price": 36000000,
+   "needs": "stage:7",
+   "line": "reinsurance",
+   "factor": 2.0,
+   "blurb": "Every reinsurance task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Reinsurance tasks also join the month-end rush.",
+   "after": "acq_reinsurance1"
   }
  ],
  "shop_cats": [
   [
    "books",
-   "Bigger books"
+   "Insurer takeovers"
+  ],
+  [
+   "acq",
+   "Acquisitions"
   ],
   [
    "staff",

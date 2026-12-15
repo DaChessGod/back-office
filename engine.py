@@ -132,6 +132,35 @@ def _ids(n):
     return [f"P{i:05d}" for i in range(1, n + 1)]
 
 
+# Acquisitions: the page tells the engine which tasks have bought-in volume (desk -> factor) and which
+# extra tasks the month-end rush now reaches. The factor is applied after the row caps, so capped tasks grow too.
+PORTFOLIO = {}
+RUSH_ALSO = set()
+_VOL_ON = [True]
+
+
+def set_portfolio(spec):
+    """spec is JSON: {"vol": {desk: factor}, "rush": [desk, ...]}."""
+    global PORTFOLIO, RUSH_ALSO
+    d = json.loads(spec) if isinstance(spec, str) else dict(spec)
+    vol = {k: float(v) for k, v in (d.get("vol") or {}).items() if float(v) != 1.0}
+    rush = set(d.get("rush") or [])
+    if vol == PORTFOLIO and rush == RUSH_ALSO:
+        return
+    PORTFOLIO, RUSH_ALSO = vol, rush
+    _CACHE.clear()
+
+
+def vol_of(desk):
+    return PORTFOLIO.get(desk, 1.0) if _VOL_ON[0] else 1.0
+
+
+def _event_hits(event, desk):
+    if event not in EVENT_DESKS:
+        return False
+    return desk in EVENT_DESKS[event] or (event == "rush" and _VOL_ON[0] and desk in RUSH_ALSO)
+
+
 def rows_for(desk, n, event=""):
     """How many rows land on a desk when the whole book has n policies."""
     if desk in ROWS_FIFTH:
@@ -146,7 +175,10 @@ def rows_for(desk, n, event=""):
         m = max(30, min(n // 10, 400))
     else:
         m = n
-    if event == "rush" and desk in EVENT_DESKS["rush"]:
+    v = vol_of(desk)
+    if v != 1.0:
+        m = int(m * v)
+    if event == "rush" and _event_hits("rush", desk):
         m *= 5
     return m
 
@@ -171,7 +203,7 @@ def _dupe(rng, df):
 
 def make(desk, day, n, event=""):
     """Today's inbox for a desk: (data the player sees, the right answers)."""
-    if event not in EVENT_DESKS or desk not in EVENT_DESKS[event]:
+    if not _event_hits(event, desk):
         event = ""
     data, exp = _make(desk, day, n, event)
     if desk in SHOCKED:
@@ -1816,7 +1848,7 @@ _CACHE = {}
 
 
 def _get(desk, day, n, event=""):
-    key = (desk, int(day), int(n), event or "")
+    key = (desk, int(day), int(n), event or "", vol_of(desk), _event_hits(event or "", desk))
     if key not in _CACHE:
         if len(_CACHE) > 24:
             _CACHE.clear()
@@ -2917,7 +2949,7 @@ def run_day(desk, day, n, code, tools, want_events=True, event=""):
     code, mods = split_files(code)
     ns, exp = _namespace(desk, day, n, tools, charging, event=event, modules=mods)
     ns["__modules__"] = mods
-    if event and event in EVENT_DESKS and desk not in EVENT_DESKS[event]:
+    if event and not _event_hits(event, desk):
         event = ""
     res = {"ticks": 0, "closing": CLOSING, "error": None, "capped": False,
            "checks": [], "correct": False, "rows": rows_for(desk, int(n), event),
@@ -2975,11 +3007,19 @@ _SCRATCH = {}
 
 
 def scratch(desk, day, n, code, tools, fresh=False, slot="pad", event=""):
+    _VOL_ON[0] = slot != "lesson"    # lessons always use the plain sample inbox
+    try:
+        return _scratch(desk, day, n, code, tools, fresh, slot, event)
+    finally:
+        _VOL_ON[0] = True
+
+
+def _scratch(desk, day, n, code, tools, fresh=False, slot="pad", event=""):
     """Free console: runs code on today's inbox, keeps its variables, costs nothing.
     If the last line is an expression, its value is shown, like a notebook.
     Each slot (the scratchpad, the lesson) keeps its own variables."""
     import ast
-    key = (desk, int(day), int(n), tools, event or "")
+    key = (desk, int(day), int(n), tools, event or "", vol_of(desk))
     box = _SCRATCH.setdefault(slot, {})
     code, mods = split_files(code)
     if mods:

@@ -1259,13 +1259,13 @@ for ev in EVENTS:
 # "needs": "stage:N" means stage N (counting from 1) must be open.
 SHOP = [
  # Bigger books: more rows on every task, so more fees, and slower loops.
- {"id": "book1000", "kind": "book", "cat": "books", "name": "Grow the book to 1 000 policies", "price": 8000, "needs": "stage:1", "book": 1000,
+ {"id": "book1000", "kind": "book", "cat": "books", "name": "Take over Mopani Mutual (book grows to 1 000 policies)", "price": 8000, "needs": "stage:1", "book": 1000,
   "blurb": "Every task gets more than three times the rows and earns more than three times the fees. A loop also takes three times as long, and its wages grow with it."},
- {"id": "book3000", "kind": "book", "cat": "books", "name": "Grow the book to 3 000 policies", "price": 750000, "needs": "stage:2", "book": 3000,
+ {"id": "book3000", "kind": "book", "cat": "books", "name": "Take over Silverleaf Life (book grows to 3 000 policies)", "price": 750000, "needs": "stage:2", "book": 3000,
   "blurb": "Three times the rows again. Worth it once your scripts hand whole arrays to numpy, because then a bigger book costs no extra wages."},
- {"id": "book10000", "kind": "book", "cat": "books", "name": "Grow the book to 10 000 policies", "price": 12000000, "needs": "stage:3", "book": 10000,
+ {"id": "book10000", "kind": "book", "cat": "books", "name": "Take over Kestrel Assurance (book grows to 10 000 policies)", "price": 12000000, "needs": "stage:3", "book": 10000,
   "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."},
- {"id": "book30000", "kind": "book", "cat": "books", "name": "Grow the book to 30 000 policies", "price": 400000000, "needs": "stage:6", "book": 30000,
+ {"id": "book30000", "kind": "book", "cat": "books", "name": "Take over Baobab General (book grows to 30 000 policies)", "price": 400000000, "needs": "stage:6", "book": 30000,
   "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
  # Upgrades come in tiers: each tier opens at a later stage, once you own the one before ("after").
  # Early tiers are small, so the game's balance comes from your scripts, not the shop.
@@ -1296,7 +1296,7 @@ SHOP = [
 ]
 # What the old one-step upgrades cost. A save that owned one gets that money back once, to buy the new tiers.
 REFUND_PERKS = {"juniors": 15000, "overtime": 4000000, "express": 60000000, "legal": 250000, "drplan": 400000, "training": 3000, "goldclients": 8000000}
-SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
+SHOP_CATS = [["books", "Insurer takeovers"], ["acq", "Acquisitions"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
@@ -1317,6 +1317,22 @@ LINES = {
  "claims": ("Claims", "excess claimq claims describe worstweek jsonread datesdue pdates experience superpandas trend bootstrap fitmom supertoolkit supernumpy"),
  "collections": ("Collections", "billing overdue behindfn streaks doublepay debitrun csvread regexids monthclose statement policyclass bankbal reconcile lapses"),
 }
+
+# Acquisitions: buy a portfolio and one line's tasks get more rows (and more fees) for good, and that line
+# joins the month-end rush. Tier II needs tier I. "boss" means that stage's boss must be beaten too.
+# Prices are set below from what the line earns: so many days of the extra income at a typical book for that stage.
+ACQUISITIONS = [
+ ("brokers", "Broker network", 2, 4, None,
+  "An independent broker network moves its new business and commission runs onto your desks."),
+ ("pensions", "Pension fund administration", 3, 5, None,
+  "You take on the administration of a retirement fund: member records, valuations and benefit statements."),
+ ("group", "Corporate group schemes", 3, 6, "groupcover",
+  "Employers move their staff cover to you, scheme by scheme."),
+ ("reinsurance", "Inwards reinsurance", 5, 7, "bordereau",
+  "Smaller insurers cede part of their risk to you, with bordereaux and recoveries to match."),
+]
+ACQ_DAYS = {1: 150, 2: 250}
+ACQ_BOOK = {2: 3000, 3: 10000, 4: 10000, 5: 10000, 6: 30000, 7: 30000}
 
 # Client contracts: optional agreements that pay a bonus on every shift day their standard holds.
 # The bonus is a share of the fees the covered tasks earned that day, so it grows with the business.
@@ -1564,5 +1580,32 @@ assert set(LINE_OF) <= {d["id"] for d in D}, "every line task exists"
 for d in D:
     if d["id"] in LINE_OF:
         d["line"] = LINE_OF[d["id"]]
+
+
+def _sig2(x):
+    from math import floor, log10
+    p = 10 ** (floor(log10(x)) - 1)
+    return int(round(x / p) * p)
+
+
+def line_fee(line, stage, book):
+    """What one line's tasks open by `stage` (counting from 1) earn in a day at `book` policies."""
+    return sum(d["rate"] * engine.rows_for(d["id"], book) for d in D if d.get("line") == line and d["stage"] < stage)
+
+
+for line, name, s1, s2, boss, blurb in ACQUISITIONS:
+    for tier, st, factor in ((1, s1, 1.5), (2, s2, 2.0)):
+        fee = line_fee(line, st, ACQ_BOOK[st])
+        it = {"id": f"acq_{line}{tier}", "kind": "port", "cat": "acq", "name": f"{name} {'I' * tier}",
+              "price": _sig2(ACQ_DAYS[tier] * 0.5 * fee), "needs": f"stage:{st}", "line": line, "factor": factor,
+              "blurb": (blurb + " " if tier == 1 else "") +
+                       f"Every task on the {LINES[line][0].lower()} line gets {'half as many rows again' if tier == 1 else 'twice its usual rows'}"
+                       f"{'' if tier == 1 else ' (up from one and a half times)'}, so it earns that much more and its loops run that much longer. "
+                       "Those tasks also join the month-end rush."}
+        if tier == 2:
+            it["after"] = f"acq_{line}1"
+        elif boss:
+            it["boss"] = boss
+        SHOP.append(it)
 json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")
