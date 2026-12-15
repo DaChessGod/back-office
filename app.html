@@ -275,6 +275,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
 .news p{margin:0 0 6px}.news p:last-child{margin:0}
 .win{background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:14px 16px;margin-bottom:10px}
 .win h3{font-size:21px;margin-bottom:4px}
+.win.mini{padding:8px 14px}.win.mini h3{font-size:15px;margin:0}.win.mini h3::before{content:"\2605  "}.win.mini p{display:none}
 
 /* shop */
 .shop{list-style:none;margin:0;padding:0}
@@ -367,6 +368,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
 .task.flash{animation:flashok 1.2s}
 @keyframes flashok{0%{background:light-dark(#cfeccf,#1f4a28)}100%{background:transparent}}
 
+.grp .glk{font-size:11px;font-weight:600;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:8px;text-transform:none;letter-spacing:0}
 /* the task card */
 .deskstate{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .deskstate.jam{border-color:var(--brick)}
@@ -379,7 +381,8 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
 #p-result{position:relative}
 .verdict.pop{animation:popin .35s ease-out}
 @keyframes popin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.stamp{position:absolute;top:-4px;right:4px;font:800 15px/1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border:3px solid currentColor;border-radius:6px;transform:rotate(-9deg);opacity:.85;pointer-events:none;mix-blend-mode:multiply}
+.vrow{position:relative;padding-right:150px}
+.stamp{position:absolute;top:50%;right:6px;margin-top:-16px;font:800 15px/1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border:3px solid currentColor;border-radius:6px;transform:rotate(-9deg);opacity:.85;pointer-events:none;mix-blend-mode:multiply}
 @media(prefers-color-scheme:dark){.stamp{mix-blend-mode:normal}}
 :root[data-theme=dark] .stamp{mix-blend-mode:normal}
 .stamp.ok{color:var(--good)}.stamp.no{color:var(--brick)}
@@ -479,7 +482,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
   </div>
   <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
    <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital boss. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
-   <span class="stamp" id="stamp" aria-hidden="true" hidden></span><p class="verdict" id="verdict">Ready when you are</p>
+   <div class="vrow"><p class="verdict" id="verdict">Ready when you are</p><span class="stamp" id="stamp" aria-hidden="true" hidden></span></div>
    <div id="rbody" class="small">Press Test to try this task's script on today's inbox.</div>
   </div>
   <div role="tabpanel" id="p-floor" aria-labelledby="t-floor" hidden>
@@ -1056,7 +1059,7 @@ function renderHud(last) {
 const taskState = id => save.jam[id] ? "jam" : (save.staffed[id] && save.live[id] != null) ? "on" : "";
 // Which stages are expanded in the task list. Kept in memory only, so saves don't change:
 // by default only the stage of the task you have open is expanded.
-const uiStage = {};
+const uiStage = {}, uiGroup = {};
 function renderSide() {
   let html = "", nextShown = false;
   STAGES.forEach((s, k) => {
@@ -1088,10 +1091,11 @@ function renderSide() {
     const groupList = (groups, keyPre) => {
       for (const [gname, gtasks] of groups) {
         if (!gtasks.length) continue;
-        const gkey = s.id + ":" + keyPre + gname, shut = !!(save.shut || {})[gkey] && !gtasks.includes(save.cur);
+        const gkey = s.id + ":" + keyPre + gname, allLocked = gtasks.every(t => locked(t));
+        const shut = !gtasks.includes(save.cur) && (!!(save.shut || {})[gkey] || (allLocked && !uiGroup[gkey]));
         if (gname) {
           const gw = gtasks.filter(t => save.staffed[t]).length;
-          html += `<button class="grp" data-g="${esc(gkey)}" aria-expanded="${!shut}"><span class="gar" aria-hidden="true">${shut ? "&#9656;" : "&#9662;"}</span>${esc(gname)}<span class="gc">${gw}/${gtasks.length}</span></button>`;
+          html += `<button class="grp" data-g="${esc(gkey)}" aria-expanded="${!shut}"><span class="gar" aria-hidden="true">${shut ? "&#9656;" : "&#9662;"}</span>${esc(gname)}${allLocked && shut ? `<span class="glk" title="Every task here builds on a required task you haven't got working yet">locked</span>` : ""}<span class="gc">${gw}/${gtasks.length}</span></button>`;
         }
         if (shut) continue;
         for (const id of gtasks) html += taskBtn(id, gname, "");
@@ -1888,7 +1892,7 @@ function report(res, d, code) {
       const nk = openCount() - 1, ns = STAGES[nk];
       html += `<div class="news"><p><b>Stage ${nk + 1} is open: ${esc(ns.name)}.</b> ${esc(ns.blurb)}</p><p><button class="go slim" id="gostage">Start stage ${nk + 1}</button></p></div>`;
     } else if (!save.won && allDone()) {
-      save.won = true; $("win").hidden = false;
+      save.won = true; $("win").hidden = false; $("win").classList.remove("mini");
       html += `<div class="news"><p><b>That was the final boss.</b> The whole back office runs itself now, and the corner office is yours.</p></div>`;
     } else if (!bossBefore && bossOpen(k) && !save.staffed[s.boss]) {
       html += `<div class="news"><p><b>The stage ${k + 1} boss is open: ${esc(DESKS[s.boss].name.replace(/^Boss: /, ""))}.</b> It takes this stage's ideas to a new, harder problem. Beat it to open ${k + 1 < STAGES.length ? `stage ${k + 2}, ${esc(STAGES[k + 1].name)}` : "the corner office"}.</p><p><button class="go slim" id="goboss">Take on the boss</button></p></div>`;
@@ -2415,7 +2419,11 @@ $("side").addEventListener("click", e => {
   const sh = e.target.closest("button[data-stage]");
   if (sh) { const k = +sh.dataset.stage; uiStage[k] = sh.getAttribute("aria-expanded") !== "true"; renderSide(); return; }
   const g = e.target.closest("button[data-g]");
-  if (g) { save.shut = save.shut || {}; const k = g.dataset.g; if (save.shut[k]) delete save.shut[k]; else save.shut[k] = true; persist(); renderSide(); return; }
+  if (g) {
+    save.shut = save.shut || {}; const k = g.dataset.g;
+    if (g.getAttribute("aria-expanded") === "true") { save.shut[k] = true; delete uiGroup[k]; } else { delete save.shut[k]; uiGroup[k] = true; }
+    persist(); renderSide(); return;
+  }
   const b = e.target.closest("button[data-d]"); if (!b) return;
   if (b.dataset.lock && locked(b.dataset.d) && !busy) {
     const id = b.dataset.d, left = needsLeft(id), go = openNeed(id);
@@ -2480,7 +2488,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
   try {
     $("newgame").textContent = `Saves (slot ${SLOT})`;
     renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
-    if (save.won) $("win").hidden = false;
+    if (save.won) { $("win").hidden = false; $("win").classList.add("mini"); }
     if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
     else if (stageNews.length || supersNews) say("Back Office has grown again", `${stageNews.length ? `<p>A new stage, <b>${stageNews.map(s => esc(s.name)).join(" and ")}</b>, now sits before pandas: try and except, CSV and JSON files, dates, regular expressions, f-string reports and comprehensions. You'd already gone past it, so it counts as passed and nothing locks. Its tasks are open whenever you want the practice.</p>` : ""}<p>Every idea now has a few tasks, grouped in the list on the left, and each stage has an optional <b>super boss</b>: one long, tough problem that opens once you've beaten the stage's boss and pays a big bonus the first time it passes.</p>`);
     else if (refunded.length) {
