@@ -15,12 +15,18 @@ OLD_BOSSES values are lists.
   Python in stage 1 before numpy, from eff_plain) and Sturdy (passes 3 unseen days, one tiny). 1.5 days' fees each, or a quarter
   of a real minute of the rest of the office's income, whichever is more.
 - First-pass bonus: 5 days' fees (super boss 40), or at least first_pass_minutes of what the rest of the
-  office earns a real minute (task 0.5, boss 4, super 10), so bosses keep up with passive income.
+  office earns a real minute (task 0.5, boss 8, super 20), so bosses keep up with passive income.
   SUPERS=1 tools/simulate_economy.py logs each reward in seconds of idle income.
 - Shop: books, staff, speed, crisis protection, bonuses and office items (SHOP, SHOP_CATS), opened by stage,
-  in a drawer from the header with Events. Upgrades come in tiers ("after" names the tier before); early
-  tiers are 5-10%. Saves that owned an old one-step upgrade get its price back once (REFUND_PERKS, save.perks2).
-  tools/simulate_economy.py checks a sensible player's upgrades never delay a bigger book.
+  in a drawer from the header with Events. "into" opens an upgrade partway through its stage, after that many
+  passes from that stage on, so there's something to save for all through a stage. Upgrades come in tiers
+  ("after" names the tier before). Saves that owned an old one-step upgrade get its price back once
+  (REFUND_PERKS, save.perks2).
+- Balance: tools/balance.py plays 19 kinds of player through the whole game (plain loops, whole arrays, a mix;
+  quick, slow, core tasks only; shop, contract, acquisition, model and training paths; idling), counting how
+  long the browser takes to run every script each day (tools/runtime.json, from tools/runtime.py).
+  tools/calibrate.py prices each upgrade so it pays for itself in 35-60 minutes for the player it helps most
+  (TUNED_PRICES in make_desks.py). `python tools/balance.py items "steady, mix"` lists every item's wait and payback.
 - Contracts (CONTRACTS): 1-3 slots from stages 2/4/6; a bonus (share of the covered tasks' fees) on each
   day the standard holds. tests/test_contracts.py.
 - Acquisitions (kind "port"): a portfolio multiplies one line's rows (1.5x then 2x) and joins the month-end

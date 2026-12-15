@@ -8960,7 +8960,7 @@
    "kind": "book",
    "cat": "books",
    "name": "Take over Kestrel Assurance (book grows to 10 000 policies)",
-   "price": 12000000,
+   "price": 200000000,
    "needs": "stage:3",
    "book": 10000,
    "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."
@@ -8970,7 +8970,7 @@
    "kind": "book",
    "cat": "books",
    "name": "Take over Baobab General (book grows to 30 000 policies)",
-   "price": 400000000,
+   "price": 1200000000,
    "needs": "stage:6",
    "book": 30000,
    "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."
@@ -8992,12 +8992,13 @@
    "kind": "perk",
    "cat": "staff",
    "name": "Hire junior clerks II",
-   "price": 150000,
+   "price": 1000000,
    "needs": "stage:2",
+   "into": 3,
    "effect": {
-    "wage": 0.93
+    "wage": 0.9
    },
-   "blurb": "Wages drop another 7%, from R0.095 to R0.088 a tick.",
+   "blurb": "Wages drop another 10%, from R0.095 to R0.086 a tick.",
    "after": "juniors"
   },
   {
@@ -9005,12 +9006,13 @@
    "kind": "perk",
    "cat": "staff",
    "name": "Hire junior clerks III",
-   "price": 20000000,
+   "price": 6000000,
    "needs": "stage:5",
+   "into": 15,
    "effect": {
-    "wage": 0.9
+    "wage": 0.85
    },
-   "blurb": "Wages drop another 10%, from R0.088 to R0.080 a tick.",
+   "blurb": "Wages drop another 15%, from R0.086 to R0.073 a tick.",
    "after": "juniors2"
   },
   {
@@ -9018,8 +9020,9 @@
    "kind": "perk",
    "cat": "staff",
    "name": "Overtime budget I",
-   "price": 1500000,
+   "price": 4000000,
    "needs": "stage:3",
+   "into": 6,
    "effect": {
     "closing": 130000
    },
@@ -9030,8 +9033,9 @@
    "kind": "perk",
    "cat": "staff",
    "name": "Overtime budget II",
-   "price": 150000000,
+   "price": 20000000,
    "needs": "stage:6",
+   "into": 5,
    "effect": {
     "closing": 200000
    },
@@ -9043,24 +9047,26 @@
    "kind": "perk",
    "cat": "speed",
    "name": "Express post room I",
-   "price": 4000000,
+   "price": 120000000,
    "needs": "stage:3",
+   "into": 3,
    "effect": {
-    "day": 0.93
+    "day": 0.85
    },
-   "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 3.0 to 2.8 seconds, about 8% more days a minute."
+   "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 3.0 to 2.55 seconds, about 18% more days a minute when your scripts are quick."
   },
   {
    "id": "express2",
    "kind": "perk",
    "cat": "speed",
    "name": "Express post room II",
-   "price": 60000000,
-   "needs": "stage:5",
+   "price": 200000000,
+   "needs": "stage:4",
+   "into": 3,
    "effect": {
-    "day": 0.9
+    "day": 0.85
    },
-   "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.8 to 2.5 seconds, about 11% more days a minute.",
+   "blurb": "Inboxes arrive faster again: the fixed wait drops from 2.55 to 2.17 seconds, another 18% more days a minute.",
    "after": "express"
   },
   {
@@ -9070,10 +9076,11 @@
    "name": "Express post room III",
    "price": 400000000,
    "needs": "stage:7",
+   "into": 3,
    "effect": {
-    "day": 0.88
+    "day": 0.85
    },
-   "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.5 to 2.2 seconds, about 14% more days a minute.",
+   "blurb": "Inboxes arrive faster again: the fixed wait drops from 2.17 to 1.84 seconds, another 18% more days a minute.",
    "after": "express2"
   },
   {
@@ -9081,8 +9088,9 @@
    "kind": "perk",
    "cat": "crisis",
    "name": "In-house legal team I",
-   "price": 60000,
+   "price": 2000000,
    "needs": "stage:2",
+   "into": 6,
    "effect": {
     "fine": 0.85
    },
@@ -9093,8 +9101,9 @@
    "kind": "perk",
    "cat": "crisis",
    "name": "In-house legal team II",
-   "price": 30000000,
-   "needs": "stage:5",
+   "price": 5000000,
+   "needs": "stage:4",
+   "into": 6,
    "effect": {
     "fine": 0.75
    },
@@ -9106,8 +9115,9 @@
    "kind": "perk",
    "cat": "crisis",
    "name": "Disaster recovery plan I",
-   "price": 100000,
+   "price": 2000000,
    "needs": "stage:2",
+   "into": 12,
    "effect": {
     "crisis_days": 0.8
    },
@@ -9118,8 +9128,9 @@
    "kind": "perk",
    "cat": "crisis",
    "name": "Disaster recovery plan II",
-   "price": 40000000,
+   "price": 12000000,
    "needs": "stage:5",
+   "into": 12,
    "effect": {
     "crisis_days": 0.75
    },
@@ -9143,8 +9154,9 @@
    "kind": "perk",
    "cat": "bonus",
    "name": "Training budget II",
-   "price": 800000,
+   "price": 3000000,
    "needs": "stage:3",
+   "into": 9,
    "effect": {
     "peek": 0.8
    },
@@ -9156,24 +9168,26 @@
    "kind": "perk",
    "cat": "bonus",
    "name": "Three-star client programme I",
-   "price": 250000,
+   "price": 60000000,
    "needs": "stage:2",
+   "into": 9,
    "effect": {
-    "gold_fee": 1.05
+    "gold_fee": 1.1
    },
-   "blurb": "Tasks with all three stars earn 5% more in fees every day. A reason to go back and polish old scripts."
+   "blurb": "Tasks with all three stars earn 10% more in fees every day. A reason to go back and polish old scripts."
   },
   {
    "id": "goldclients2",
    "kind": "perk",
    "cat": "bonus",
    "name": "Three-star client programme II",
-   "price": 60000000,
-   "needs": "stage:5",
+   "price": 250000000,
+   "needs": "stage:4",
+   "into": 9,
    "effect": {
-    "gold_fee": 1.1
+    "gold_fee": 1.15
    },
-   "blurb": "Three-star tasks earn another 10%, 16% over the base fee in all.",
+   "blurb": "Three-star tasks earn another 15%, 26% over the base fee in all.",
    "after": "goldclients"
   },
   {
@@ -9181,12 +9195,13 @@
    "kind": "perk",
    "cat": "bonus",
    "name": "Three-star client programme III",
-   "price": 300000000,
+   "price": 750000000,
    "needs": "stage:7",
+   "into": 8,
    "effect": {
-    "gold_fee": 1.1
+    "gold_fee": 1.2
    },
-   "blurb": "Three-star tasks earn another 10%, 27% over the base fee in all.",
+   "blurb": "Three-star tasks earn another 20%, 52% over the base fee in all.",
    "after": "goldclients2"
   },
   {
@@ -9194,8 +9209,9 @@
    "kind": "office",
    "cat": "office",
    "name": "Espresso machine",
-   "price": 100000000,
+   "price": 4000000000,
    "needs": "stage:5",
+   "into": 18,
    "icon": "☕",
    "blurb": "For the office. Changes nothing but morale. Shows on the office floor."
   },
@@ -9204,8 +9220,9 @@
    "kind": "office",
    "cat": "office",
    "name": "Rooftop garden",
-   "price": 1500000000,
+   "price": 12000000000,
    "needs": "stage:7",
+   "into": 14,
    "icon": "🌿",
    "blurb": "For the office. Shows on the office floor."
   },
@@ -9214,8 +9231,9 @@
    "kind": "office",
    "cat": "office",
    "name": "Company jet",
-   "price": 5000000000,
+   "price": 50000000000,
    "needs": "stage:7",
+   "into": 20,
    "icon": "✈",
    "blurb": "For the office, and the long game after the corner office. Shows on the office floor."
   },
@@ -9224,53 +9242,57 @@
    "kind": "port",
    "cat": "acq",
    "name": "Broker network I",
-   "price": 540000,
+   "price": 12000000,
    "needs": "stage:2",
    "line": "brokers",
    "factor": 1.5,
-   "blurb": "An independent broker network moves its new business and commission runs onto your desks. Every task on the brokers line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush."
+   "blurb": "An independent broker network moves its new business and commission runs onto your desks. Every task on the brokers line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
+   "into": 4
   },
   {
    "id": "acq_brokers2",
    "kind": "port",
    "cat": "acq",
    "name": "Broker network II",
-   "price": 3400000,
+   "price": 150000000,
    "needs": "stage:4",
    "line": "brokers",
    "factor": 2.0,
    "blurb": "Every task on the brokers line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
-   "after": "acq_brokers1"
+   "after": "acq_brokers1",
+   "into": 4
   },
   {
    "id": "acq_pensions1",
    "kind": "port",
    "cat": "acq",
    "name": "Pension fund administration I",
-   "price": 7000000,
+   "price": 75000000,
    "needs": "stage:3",
    "line": "pensions",
    "factor": 1.5,
-   "blurb": "You take on the administration of a retirement fund: member records, valuations and benefit statements. Every task on the pensions line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush."
+   "blurb": "You take on the administration of a retirement fund: member records, valuations and benefit statements. Every task on the pensions line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
+   "into": 4
   },
   {
    "id": "acq_pensions2",
    "kind": "port",
    "cat": "acq",
    "name": "Pension fund administration II",
-   "price": 12000000,
+   "price": 150000000,
    "needs": "stage:5",
    "line": "pensions",
    "factor": 2.0,
    "blurb": "Every task on the pensions line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
-   "after": "acq_pensions1"
+   "after": "acq_pensions1",
+   "into": 4
   },
   {
    "id": "acq_group1",
    "kind": "port",
    "cat": "acq",
    "name": "Corporate group schemes I",
-   "price": 12000000,
+   "price": 100000000,
    "needs": "stage:3",
    "line": "group",
    "factor": 1.5,
@@ -9282,19 +9304,20 @@
    "kind": "port",
    "cat": "acq",
    "name": "Corporate group schemes II",
-   "price": 90000000,
+   "price": 400000000,
    "needs": "stage:6",
    "line": "group",
    "factor": 2.0,
    "blurb": "Every task on the group schemes line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
-   "after": "acq_group1"
+   "after": "acq_group1",
+   "into": 8
   },
   {
    "id": "acq_reinsurance1",
    "kind": "port",
    "cat": "acq",
    "name": "Inwards reinsurance I",
-   "price": 7500000,
+   "price": 150000000,
    "needs": "stage:5",
    "line": "reinsurance",
    "factor": 1.5,
@@ -9306,12 +9329,13 @@
    "kind": "port",
    "cat": "acq",
    "name": "Inwards reinsurance II",
-   "price": 58000000,
+   "price": 400000000,
    "needs": "stage:7",
    "line": "reinsurance",
    "factor": 2.0,
    "blurb": "Every task on the reinsurance line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
-   "after": "acq_reinsurance1"
+   "after": "acq_reinsurance1",
+   "into": 5
   }
  ],
  "shop_cats": [
@@ -9359,8 +9383,8 @@
   "super_bonus_days": 40,
   "first_pass_minutes": {
    "task": 0.5,
-   "boss": 4,
-   "super": 10,
+   "boss": 8,
+   "super": 20,
    "star": 0.25
   },
   "crisis_start_stage": 2,

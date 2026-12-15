@@ -1473,28 +1473,28 @@ SHOP = [
  # Upgrades come in tiers: each tier opens at a later stage, once you own the one before ("after").
  # Early tiers are small, so the game's balance comes from your scripts, not the shop.
  {"id": "juniors", "kind": "perk", "cat": "staff", "name": "Hire junior clerks I", "price": 4000, "needs": "stage:1", "effect": {"wage": 0.95}, "blurb": "Wages drop 5%, from R0.100 to R0.095 a tick. Small, but it adds up while your scripts still loop."},
- {"id": "juniors2", "kind": "perk", "cat": "staff", "name": "Hire junior clerks II", "price": 150000, "needs": "stage:2", "effect": {"wage": 0.93}, "blurb": "Wages drop another 7%, from R0.095 to R0.088 a tick.", "after": "juniors"},
- {"id": "juniors3", "kind": "perk", "cat": "staff", "name": "Hire junior clerks III", "price": 20000000, "needs": "stage:5", "effect": {"wage": 0.9}, "blurb": "Wages drop another 10%, from R0.088 to R0.080 a tick.", "after": "juniors2"},
- {"id": "overtime", "kind": "perk", "cat": "staff", "name": "Overtime budget I", "price": 1500000, "needs": "stage:3", "effect": {"closing": 130000}, "blurb": "Closing time moves from 100 000 to 130 000 ticks, so a slow script gets a little longer before it jams. A loop still pays a tick of wages per row."},
- {"id": "overtime2", "kind": "perk", "cat": "staff", "name": "Overtime budget II", "price": 150000000, "needs": "stage:6", "effect": {"closing": 200000}, "blurb": "Closing time moves to 200 000 ticks.", "after": "overtime"},
- {"id": "express", "kind": "perk", "cat": "speed", "name": "Express post room I", "price": 4000000, "needs": "stage:3", "effect": {"day": 0.93}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 3.0 to 2.8 seconds, about 8% more days a minute."},
- {"id": "express2", "kind": "perk", "cat": "speed", "name": "Express post room II", "price": 60000000, "needs": "stage:5", "effect": {"day": 0.9}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.8 to 2.5 seconds, about 11% more days a minute.", "after": "express"},
- {"id": "express3", "kind": "perk", "cat": "speed", "name": "Express post room III", "price": 400000000, "needs": "stage:7", "effect": {"day": 0.88}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.5 to 2.2 seconds, about 14% more days a minute.", "after": "express2"},
- {"id": "legal", "kind": "perk", "cat": "crisis", "name": "In-house legal team I", "price": 60000, "needs": "stage:2", "effect": {"fine": 0.85}, "blurb": "Fines for a jammed task drop 15%, crisis or not."},
- {"id": "legal2", "kind": "perk", "cat": "crisis", "name": "In-house legal team II", "price": 30000000, "needs": "stage:5", "effect": {"fine": 0.75}, "blurb": "Fines drop another 25%, to about two thirds of the full fine.", "after": "legal"},
- {"id": "drplan", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan I", "price": 100000, "needs": "stage:2", "effect": {"crisis_days": 0.8}, "blurb": "Crises last a fifth fewer shift days (rounded up). They still come as often."},
- {"id": "drplan2", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan II", "price": 40000000, "needs": "stage:5", "effect": {"crisis_days": 0.75}, "blurb": "Crises shrink again, to about 60% of their full length.", "after": "drplan"},
+ {"id": "juniors2", "kind": "perk", "cat": "staff", "name": "Hire junior clerks II", "price": 150000, "needs": "stage:2", "into": 3, "effect": {"wage": 0.9}, "blurb": "Wages drop another 10%, from R0.095 to R0.086 a tick.", "after": "juniors"},
+ {"id": "juniors3", "kind": "perk", "cat": "staff", "name": "Hire junior clerks III", "price": 20000000, "needs": "stage:5", "into": 15, "effect": {"wage": 0.85}, "blurb": "Wages drop another 15%, from R0.086 to R0.073 a tick.", "after": "juniors2"},
+ {"id": "overtime", "kind": "perk", "cat": "staff", "name": "Overtime budget I", "price": 1500000, "needs": "stage:3", "into": 6, "effect": {"closing": 130000}, "blurb": "Closing time moves from 100 000 to 130 000 ticks, so a slow script gets a little longer before it jams. A loop still pays a tick of wages per row."},
+ {"id": "overtime2", "kind": "perk", "cat": "staff", "name": "Overtime budget II", "price": 150000000, "needs": "stage:6", "into": 5, "effect": {"closing": 200000}, "blurb": "Closing time moves to 200 000 ticks.", "after": "overtime"},
+ {"id": "express", "kind": "perk", "cat": "speed", "name": "Express post room I", "price": 4000000, "needs": "stage:3", "into": 3, "effect": {"day": 0.85}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 3.0 to 2.55 seconds, about 18% more days a minute when your scripts are quick."},
+ {"id": "express2", "kind": "perk", "cat": "speed", "name": "Express post room II", "price": 60000000, "needs": "stage:4", "into": 3, "effect": {"day": 0.85}, "blurb": "Inboxes arrive faster again: the fixed wait drops from 2.55 to 2.17 seconds, another 18% more days a minute.", "after": "express"},
+ {"id": "express3", "kind": "perk", "cat": "speed", "name": "Express post room III", "price": 400000000, "needs": "stage:7", "into": 3, "effect": {"day": 0.85}, "blurb": "Inboxes arrive faster again: the fixed wait drops from 2.17 to 1.84 seconds, another 18% more days a minute.", "after": "express2"},
+ {"id": "legal", "kind": "perk", "cat": "crisis", "name": "In-house legal team I", "price": 60000, "needs": "stage:2", "into": 6, "effect": {"fine": 0.85}, "blurb": "Fines for a jammed task drop 15%, crisis or not."},
+ {"id": "legal2", "kind": "perk", "cat": "crisis", "name": "In-house legal team II", "price": 30000000, "needs": "stage:4", "into": 6, "effect": {"fine": 0.75}, "blurb": "Fines drop another 25%, to about two thirds of the full fine.", "after": "legal"},
+ {"id": "drplan", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan I", "price": 100000, "needs": "stage:2", "into": 12, "effect": {"crisis_days": 0.8}, "blurb": "Crises last a fifth fewer shift days (rounded up). They still come as often."},
+ {"id": "drplan2", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan II", "price": 40000000, "needs": "stage:5", "into": 12, "effect": {"crisis_days": 0.75}, "blurb": "Crises shrink again, to about 60% of their full length.", "after": "drplan"},
  {"id": "training", "kind": "perk", "cat": "bonus", "name": "Training budget I", "price": 2000, "needs": "stage:1", "effect": {"peek": 0.9}, "blurb": "Every \"Show one way\" answer costs 10% less."},
- {"id": "training2", "kind": "perk", "cat": "bonus", "name": "Training budget II", "price": 800000, "needs": "stage:3", "effect": {"peek": 0.8}, "blurb": "\"Show one way\" answers cost another 20% less.", "after": "training"},
- {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Three-star client programme I", "price": 250000, "needs": "stage:2", "effect": {"gold_fee": 1.05}, "blurb": "Tasks with all three stars earn 5% more in fees every day. A reason to go back and polish old scripts."},
- {"id": "goldclients2", "kind": "perk", "cat": "bonus", "name": "Three-star client programme II", "price": 60000000, "needs": "stage:5", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 16% over the base fee in all.", "after": "goldclients"},
- {"id": "goldclients3", "kind": "perk", "cat": "bonus", "name": "Three-star client programme III", "price": 300000000, "needs": "stage:7", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 27% over the base fee in all.", "after": "goldclients2"},
+ {"id": "training2", "kind": "perk", "cat": "bonus", "name": "Training budget II", "price": 800000, "needs": "stage:3", "into": 9, "effect": {"peek": 0.8}, "blurb": "\"Show one way\" answers cost another 20% less.", "after": "training"},
+ {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Three-star client programme I", "price": 250000, "needs": "stage:2", "into": 9, "effect": {"gold_fee": 1.1}, "blurb": "Tasks with all three stars earn 10% more in fees every day. A reason to go back and polish old scripts."},
+ {"id": "goldclients2", "kind": "perk", "cat": "bonus", "name": "Three-star client programme II", "price": 60000000, "needs": "stage:4", "into": 9, "effect": {"gold_fee": 1.15}, "blurb": "Three-star tasks earn another 15%, 26% over the base fee in all.", "after": "goldclients"},
+ {"id": "goldclients3", "kind": "perk", "cat": "bonus", "name": "Three-star client programme III", "price": 300000000, "needs": "stage:7", "into": 8, "effect": {"gold_fee": 1.2}, "blurb": "Three-star tasks earn another 20%, 52% over the base fee in all.", "after": "goldclients2"},
  # The office itself: nothing changes but the view. Something to save up for late on.
- {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 100000000, "needs": "stage:5", "icon": "☕",
+ {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 100000000, "needs": "stage:5", "into": 18, "icon": "☕",
   "blurb": "For the office. Changes nothing but morale. Shows on the office floor."},
- {"id": "garden", "kind": "office", "cat": "office", "name": "Rooftop garden", "price": 1500000000, "needs": "stage:7", "icon": "🌿",
+ {"id": "garden", "kind": "office", "cat": "office", "name": "Rooftop garden", "price": 1500000000, "needs": "stage:7", "into": 14, "icon": "🌿",
   "blurb": "For the office. Shows on the office floor."},
- {"id": "jet", "kind": "office", "cat": "office", "name": "Company jet", "price": 5000000000, "needs": "stage:7", "icon": "✈",
+ {"id": "jet", "kind": "office", "cat": "office", "name": "Company jet", "price": 5000000000, "needs": "stage:7", "into": 20, "icon": "✈",
   "blurb": "For the office, and the long game after the corner office. Shows on the office floor."},
 ]
 # What the old one-step upgrades cost. A save that owned one gets that money back once, to buy the new tiers.
@@ -1506,7 +1506,7 @@ ECON = {"wage": 0.10, "train_cut": 0.95, "day_ms": 3000, "ms_per_tick": 0.15, "m
         "bonus_days": 5, "star_days": 1.5, "super_bonus_days": 40,
         # a first pass (and each star) pays at least this many real minutes of what the whole office already earns,
         # so bosses keep up with passive income late in the game
-        "first_pass_minutes": {"task": 0.5, "boss": 4, "super": 10, "star": 0.25},
+        "first_pass_minutes": {"task": 0.5, "boss": 8, "super": 20, "star": 0.25},
         # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
         "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5,
         # client contracts: a signing fee of so many days of the expected bonus, a wait before signing one
@@ -1879,5 +1879,43 @@ for line, name, s1, s2, boss, blurb in ACQUISITIONS:
         elif boss:
             it["boss"] = boss
         SHOP.append(it)
+# Acquisitions open partway through their stage too, like the other upgrades ("into" in SHOP above).
+for _id, _n in {"acq_brokers1": 4, "acq_pensions1": 4, "acq_brokers2": 4, "acq_pensions2": 4, "acq_group2": 8, "acq_reinsurance2": 5}.items():
+    next(it for it in SHOP if it["id"] == _id)["into"] = _n
+# Prices tuned with tools/calibrate.py: each costs a set number of minutes of what a middling office
+# earns when the item opens (see MINUTES there), so there's always something worth saving for.
+TUNED_PRICES = {
+    "book3000": 750_000,
+    "book10000": 200_000_000,
+    "book30000": 1_200_000_000,
+    "juniors2": 1_000_000,
+    "juniors3": 6_000_000,
+    "overtime": 4_000_000,
+    "overtime2": 20_000_000,
+    "express": 120_000_000,
+    "express2": 200_000_000,
+    "express3": 400_000_000,
+    "legal": 2_000_000,
+    "legal2": 5_000_000,
+    "drplan": 2_000_000,
+    "drplan2": 12_000_000,
+    "training2": 3_000_000,
+    "goldclients": 60_000_000,
+    "goldclients2": 250_000_000,
+    "goldclients3": 750_000_000,
+    "espresso": 4_000_000_000,
+    "garden": 12_000_000_000,
+    "jet": 50_000_000_000,
+    "acq_brokers1": 12_000_000,
+    "acq_brokers2": 150_000_000,
+    "acq_pensions1": 75_000_000,
+    "acq_pensions2": 150_000_000,
+    "acq_group1": 100_000_000,
+    "acq_group2": 400_000_000,
+    "acq_reinsurance1": 150_000_000,
+    "acq_reinsurance2": 400_000_000,
+}
+for it in SHOP:
+    it["price"] = TUNED_PRICES.get(it["id"], it["price"])
 json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "models": MODELS, "lessons": LESSONS, "intros": INTROS, "reference": REFERENCE, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")

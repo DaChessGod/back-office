@@ -885,14 +885,19 @@ const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ?
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
 const bossBeaten = id => !!save.staffed[id] || !!save.grand[STAGES[DESKS[id].stage].id];
-const unlocked = it => { const k = stageNeed(it); return (k == null || stageOpen(k)) && (!it.after || !!save.owned[it.after]) && (!it.boss || bossBeaten(it.boss)); };
+// "into": an upgrade opens partway through its stage, once you've passed that many tasks from that stage on,
+// so there's something new to save for all through a stage, not only when it opens.
+const passedFrom = k => STAGES.reduce((a, s, j) => a + (j >= k ? passedIn(j) : 0), 0);
+const intoLeft = it => { const k = stageNeed(it); return k == null || !it.into ? 0 : Math.max(0, it.into - passedFrom(k)); };
+const unlocked = it => { const k = stageNeed(it); return (k == null || stageOpen(k)) && !intoLeft(it) && (!it.after || !!save.owned[it.after]) && (!it.boss || bossBeaten(it.boss)); };
 // A tier is replaced in the list by the next one once that one is bought.
 const superseded = it => SHOP.some(x => x.after === it.id && save.owned[x.id]);
 const bossName = id => DESKS[id].name.replace(/^Boss: /, "");
 const needsText = it => {
   const k = stageNeed(it);
   if (it.boss && (k == null || stageOpen(k))) return `you beat ${bossName(it.boss)}`;
-  const st = k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens`;
+  if (it.into && k != null && stageOpen(k)) { const n = intoLeft(it); return `you pass ${n} more task${n > 1 ? "s" : ""} from stage ${k + 1} (${STAGES[k].name}) on`; }
+  const st = k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens` + (it.into ? ` and you pass ${it.into} of its tasks` : "");
   return it.boss ? `${st} and you beat its boss, ${bossName(it.boss)}` : st;
 };
 const peekPrice = d => { const m = perk("peek", 1); return Math.max(Math.round(E.peek_min * m), Math.round(E.peek_days * dayFee(d) * m / 100) * 100); };
@@ -1626,7 +1631,7 @@ function renderShop() {
   for (const [cat, title] of SHOP_CATS) {
     const items = SHOP.filter(it => (it.cat || "books") === cat), shown = [];
     for (const it of items) {
-      const owned = hasItem(it), open = unlocked(it), soon = !open && (stageNeed(it) === next || (it.boss && stageOpen(stageNeed(it)))) && (!it.after || !!save.owned[it.after]);
+      const owned = hasItem(it), open = unlocked(it), soon = !open && ((stageNeed(it) === next && !it.into) || ((it.boss || it.into) && stageOpen(stageNeed(it)))) && (!it.after || !!save.owned[it.after]);
       if (owned && superseded(it)) continue;
       if (!owned && !open && !soon) { later++; continue; }
       const short = it.price - save.money;
@@ -1641,7 +1646,7 @@ function renderShop() {
     if (shown.length) rows.push(`<li class="cat">${esc(title)}</li>`, ...shown);
   }
   rows.push(...modelRows(next));
-  if (later) rows.push(`<li class="soon">${later} more upgrade${later > 1 ? "s" : ""} open at later stages.</li>`);
+  if (later) rows.push(`<li class="soon">${later} more upgrade${later > 1 ? "s" : ""} open later, as you pass more tasks and stages.</li>`);
   $("shop").innerHTML = rows.join("");
   $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages (less on tasks whose topics you've finished in Training). A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.${curModelId() !== "standard" ? ` The office runs on the ${curModel().name.toLowerCase()} model.` : ""}`;
   $("omoney").textContent = rand(save.money);
@@ -2232,12 +2237,16 @@ async function shiftLoop() {
     floor.layout(ids); floor.clear();
     await sleep(20);
     const runs = [];
+    let tYield = performance.now();
     for (const id of ids) {
+      // keep the page responsive while a big floor runs: hand control back every ~60 ms
+      if (performance.now() - tYield > 60) { await sleep(0); tYield = performance.now(); if (!shiftOn) break; }
       let res;
       try { res = pyRun(id, day, save.live[id], true); }
       catch (e) { res = {ticks: 0, rows: rowsFor(id, save.book), error: "The office crashed: " + (e.message || e), checks: [], correct: false, hist: [], events: []}; }
       runs.push({id, res});
     }
+    if (!shiftOn) break;   // paused mid-day: that day doesn't count
     let net = 0, totalTicks = 0;
     const lines = [];
     for (const {id, res} of runs) {
@@ -2265,10 +2274,17 @@ async function shiftLoop() {
     const t0 = performance.now();
     skip.now = false;
     const work = Math.max(400, dayMs - dayBase() * 0.5);
-    for (const {id, res} of runs) {
-      const b = floor.band(id), share = totalTicks ? res.ticks / totalTicks : 1 / runs.length;
-      const ln = lines.find(l => l.id === id);
-      await animateRun(b, res, save.live[id] || "", Math.max(200, work * share), null);
+    // Animate the busiest few tasks in turn; the rest show their result at once, so a big floor
+    // doesn't stretch the day (each animation takes at least a third of a second).
+    const ANIM = 6;
+    const busiest = new Set(runs.map((r, i) => i).sort((a, b) => runs[b].res.ticks - runs[a].res.ticks || a - b).slice(0, ANIM));
+    const animTicks = runs.reduce((s, r, i) => s + (busiest.has(i) ? r.res.ticks : 0), 0);
+    for (const [i, {id, res}] of runs.entries()) {
+      const b = floor.band(id), ln = lines.find(l => l.id === id);
+      if (busiest.has(i)) {
+        const share = animTicks ? res.ticks / animTicks : 1 / busiest.size;
+        await animateRun(b, res, save.live[id] || "", Math.max(200, work * share), null);
+      } else if (b) { floor.sweep(b, 1); }
       if (b) { b.note = (ln.amt >= 0 ? "+" : "") + rand(ln.amt); b.jam = !!save.jam[id]; floor.draw(); }
     }
     const left = dayMs - (performance.now() - t0);
