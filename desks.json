@@ -4682,6 +4682,88 @@
    "stage": 4
   },
   {
+   "id": "pdquery",
+   "name": "Claims triage",
+   "rate": 1.0,
+   "teaches": "Practice: picking rows with isin and between",
+   "brief": "<p>The claims manager is worried about two products this week, listed in <code>focus</code>. A claim is <b>urgent</b> when its product is one of those and it has been open between 30 and 90 days, both ends included: old enough to be stuck, young enough to save.</p><ul><li><code>n_urgent</code>: how many claims are urgent;</li><li><code>urgent_total</code>: their amounts added up;</li><li><code>urgent_ids</code>: their claim ids as a list, biggest amount first, so the assessors start at the top.</li></ul>",
+   "inbox": [
+    [
+     "claims",
+     "DataFrame: claim_id, product, region, amount, days_open"
+    ],
+    [
+     "focus",
+     "a list of two products"
+    ]
+   ],
+   "produce": [
+    [
+     "n_urgent",
+     "how many urgent claims"
+    ],
+    [
+     "urgent_total",
+     "their amounts added up"
+    ],
+    [
+     "urgent_ids",
+     "their ids, biggest amount first"
+    ]
+   ],
+   "starter": "n_urgent = ...\nurgent_total = ...\nurgent_ids = ...\n",
+   "hint": "<p><code>col.isin(focus)</code> is True where the value is anywhere in the list, and <code>col.between(30, 90)</code> is True from 30 to 90, both ends in. Join two masks with <code>&amp;</code>, each in brackets if you write them out.</p><p><code>.tolist()</code> turns a column into a plain list.</p>",
+   "solution": "u = claims[claims[\"product\"].isin(focus) & claims[\"days_open\"].between(30, 90)]\nn_urgent = len(u)\nurgent_total = u[\"amount\"].sum()\nurgent_ids = u.sort_values(\"amount\", ascending=False)[\"claim_id\"].tolist()\n",
+   "gold": 6,
+   "gold_hints": [
+    "Two masks joined with &, then one sort.",
+    "u = claims[claims['product'].isin(focus) & claims['days_open'].between(30, 90)]; u.sort_values('amount', ascending=False)['claim_id'].tolist()."
+   ],
+   "rows_kind": "all",
+   "stage": 4
+  },
+  {
+   "id": "pdcut",
+   "name": "Premium bands",
+   "rate": 1.6,
+   "teaches": "Practice: putting numbers into bands with pd.cut",
+   "brief": "<p>The board pack shows how many policies fall in each premium band. The band edges are in <code>edges</code> and their names in <code>labels</code>: a premium of exactly 500 goes in the band that <i>starts</i> at 500, not the one that ends there.</p><ul><li><code>band_counts</code>: how many policies in each band, as a Series with every label in order, including any band with none;</li><li><code>share_low</code>: the share of policies in the first two bands.</li></ul>",
+   "inbox": [
+    [
+     "policies",
+     "DataFrame: policy_id, premium"
+    ],
+    [
+     "edges",
+     "band edges, smallest first (the last is infinity)"
+    ],
+    [
+     "labels",
+     "one name per band"
+    ]
+   ],
+   "produce": [
+    [
+     "band_counts",
+     "policies per band, every band, in order"
+    ],
+    [
+     "share_low",
+     "share in the first two bands"
+    ]
+   ],
+   "starter": "band_counts = ...\nshare_low = ...\n",
+   "hint": "<p><code>pd.cut(col, edges, labels=labels)</code> puts each value in a band. By default a band includes its right edge; <code>right=False</code> makes it include the left edge instead.</p><p><code>.value_counts(sort=False)</code> on the bands keeps them in order and lists empty ones with 0.</p>",
+   "solution": "band = pd.cut(policies[\"premium\"], edges, labels=labels, right=False)\nband_counts = band.value_counts(sort=False)\nshare_low = band_counts.iloc[:2].sum() / len(policies)\n",
+   "gold": 5,
+   "gold_hints": [
+    "One pd.cut with right=False, then one count.",
+    "band = pd.cut(policies['premium'], edges, labels=labels, right=False); counts = band.value_counts(sort=False); counts.iloc[:2].sum() / len(policies)."
+   ],
+   "rows_kind": "all",
+   "stage": 4
+  },
+  {
    "id": "reports",
    "name": "Regional report",
    "rate": 1.0,
@@ -4790,6 +4872,43 @@
    "stage": 4,
    "harder": true,
    "line": "brokers"
+  },
+  {
+   "id": "gbtransform",
+   "name": "Share of region",
+   "rate": 1.2,
+   "teaches": "Practice: groupby with transform, a group answer on every row",
+   "brief": "<p>Each regional manager wants to see which policies carry their region. For every policy, in the same order as the table:</p><ul><li><code>share</code>: its premium over the total premium of its region;</li><li><code>n_above_avg</code>: how many policies have a premium above the average premium of their own region;</li><li><code>top_share</code>: for each region, the biggest single share (a Series by region).</li></ul>",
+   "inbox": [
+    [
+     "policies",
+     "DataFrame: policy_id, region, premium"
+    ]
+   ],
+   "produce": [
+    [
+     "share",
+     "premium over its region's total, row by row"
+    ],
+    [
+     "n_above_avg",
+     "how many beat their region's average"
+    ],
+    [
+     "top_share",
+     "the biggest share in each region"
+    ]
+   ],
+   "starter": "share = ...\nn_above_avg = ...\ntop_share = ...\n",
+   "hint": "<p><code>.sum()</code> on a groupby gives one row per region. <code>.transform(\"sum\")</code> gives the region's total on <i>every</i> row instead, lined up with the table, so you can divide straight away.</p><p>You can group a column by another Series: <code>share.groupby(policies[\"region\"]).max()</code>.</p>",
+   "solution": "g = policies.groupby(\"region\")[\"premium\"]\ns = policies[\"premium\"] / g.transform(\"sum\")\nshare = s.to_numpy()\nn_above_avg = (policies[\"premium\"] > g.transform(\"mean\")).sum()\ntop_share = s.groupby(policies[\"region\"]).max()\n",
+   "gold": 8,
+   "gold_hints": [
+    "transform puts each group's answer on its rows.",
+    "share = premium / g.transform('sum'); (premium > g.transform('mean')).sum(); share.groupby(policies['region']).max()."
+   ],
+   "rows_kind": "all",
+   "stage": 4
   },
   {
    "id": "experience",
@@ -4910,6 +5029,44 @@
    "harder": true
   },
   {
+   "id": "pdconcat",
+   "name": "Branch uploads",
+   "rate": 1.2,
+   "teaches": "Practice: stacking tables with concat, then keeping the latest row",
+   "brief": "<p>The branches send their new business in several files during the day, all with the same columns. <code>uploads</code> is the list of those tables, oldest file first. When a policy moved to another branch, it shows up again in a later file with its new branch and premium, and the later row is the right one.</p><ul><li><code>n_rows</code>: how many rows in all the files together;</li><li><code>n_policies</code>: how many different policies;</li><li><code>premium_by_branch</code>: the premium per branch, using only each policy's latest row.</li></ul>",
+   "inbox": [
+    [
+     "uploads",
+     "a list of DataFrames, each with policy_id, branch, premium"
+    ]
+   ],
+   "produce": [
+    [
+     "n_rows",
+     "rows in all files"
+    ],
+    [
+     "n_policies",
+     "different policies"
+    ],
+    [
+     "premium_by_branch",
+     "premium per branch, latest row of each policy"
+    ]
+   ],
+   "starter": "n_rows = ...\nn_policies = ...\npremium_by_branch = ...\n",
+   "hint": "<p><code>pd.concat(list_of_tables, ignore_index=True)</code> stacks tables on top of each other, in list order, with fresh row numbers.</p><p><code>.drop_duplicates(\"policy_id\", keep=\"last\")</code> keeps only the last row of each policy, which here is the newest.</p>",
+   "solution": "allrows = pd.concat(uploads, ignore_index=True)\nn_rows = len(allrows)\nlatest = allrows.drop_duplicates(\"policy_id\", keep=\"last\")\nn_policies = len(latest)\npremium_by_branch = latest.groupby(\"branch\")[\"premium\"].sum()\n",
+   "gold": 8,
+   "gold_hints": [
+    "One concat, one drop_duplicates, one groupby.",
+    "allrows = pd.concat(uploads, ignore_index=True); latest = allrows.drop_duplicates('policy_id', keep='last'); latest.groupby('branch')['premium'].sum()."
+   ],
+   "rows_kind": "all",
+   "stage": 4,
+   "harder": true
+  },
+  {
    "id": "cleanup",
    "name": "Data clean-up",
    "rate": 5.0,
@@ -5024,6 +5181,44 @@
    "line": "reinsurance"
   },
   {
+   "id": "fillgroup",
+   "name": "Missing ages",
+   "rate": 1.2,
+   "teaches": "Practice: filling gaps with a group's own median",
+   "brief": "<p>Some application forms came in without an age. Funeral clients are usually older than Disability clients, so filling every gap with one overall average would be wrong. Fill each missing age with the <b>median age of that policy's product</b>, worked out from the ages we do have.</p><ul><li><code>ages</code>: every policy's age after filling, in table order;</li><li><code>n_filled</code>: how many ages were missing;</li><li><code>mean_age</code>: the average of the filled ages column.</li></ul>",
+   "inbox": [
+    [
+     "policies",
+     "DataFrame: policy_id, product, age (blank where missing)"
+    ]
+   ],
+   "produce": [
+    [
+     "ages",
+     "ages with the gaps filled"
+    ],
+    [
+     "n_filled",
+     "how many were missing"
+    ],
+    [
+     "mean_age",
+     "average age after filling"
+    ]
+   ],
+   "starter": "ages = ...\nn_filled = ...\nmean_age = ...\n",
+   "hint": "<p><code>.median()</code> skips the blanks, so <code>policies.groupby(\"product\")[\"age\"].transform(\"median\")</code> gives each row its product's median.</p><p><code>col.fillna(other_col)</code> fills each gap with the value in the same row of the other column.</p>",
+   "solution": "med = policies.groupby(\"product\")[\"age\"].transform(\"median\")\nfilled = policies[\"age\"].fillna(med)\nages = filled.to_numpy()\nn_filled = policies[\"age\"].isna().sum()\nmean_age = filled.mean()\n",
+   "gold": 8,
+   "gold_hints": [
+    "One transform, one fillna.",
+    "ages = policies['age'].fillna(policies.groupby('product')['age'].transform('median')); policies['age'].isna().sum()."
+   ],
+   "rows_kind": "all",
+   "stage": 4,
+   "harder": true
+  },
+  {
    "id": "readcsv",
    "name": "Broker upload",
    "rate": 1.0,
@@ -5094,6 +5289,159 @@
    "rows_kind": "all",
    "stage": 4,
    "harder": true
+  },
+  {
+   "id": "crosstab",
+   "name": "Claims by cause",
+   "rate": 1.2,
+   "teaches": "Practice: counting pairs with pd.crosstab",
+   "brief": "<p>Underwriting wants to know whether some regions have more accident claims than others. Each claim has a region and a cause (Natural, Illness, Accident or Other).</p><ul><li><code>counts</code>: a table of how many claims for each region (rows) and cause (columns);</li><li><code>shares</code>: the same table, but each row as shares of that region's claims, so every row adds up to 1;</li><li><code>accident_share</code>: the Accident column of <code>shares</code>.</li></ul>",
+   "inbox": [
+    [
+     "claims",
+     "DataFrame: claim_id, region, cause"
+    ]
+   ],
+   "produce": [
+    [
+     "counts",
+     "claims per region and cause"
+    ],
+    [
+     "shares",
+     "each row as shares of that region"
+    ],
+    [
+     "accident_share",
+     "share of accident claims per region"
+    ]
+   ],
+   "starter": "counts = ...\nshares = ...\naccident_share = ...\n",
+   "hint": "<p><code>pd.crosstab(rows, cols)</code> counts how often each pair turns up: a pivot table that counts.</p><p><code>normalize=\"index\"</code> divides each row by its own total.</p>",
+   "solution": "counts = pd.crosstab(claims[\"region\"], claims[\"cause\"])\nshares = pd.crosstab(claims[\"region\"], claims[\"cause\"], normalize=\"index\")\naccident_share = shares[\"Accident\"]\n",
+   "gold": 5,
+   "gold_hints": [
+    "Two crosstabs, or one crosstab divided by its row sums.",
+    "pd.crosstab(claims['region'], claims['cause']); the same with normalize='index'; shares['Accident']."
+   ],
+   "rows_kind": "all",
+   "stage": 4
+  },
+  {
+   "id": "rolling",
+   "name": "Sales trend",
+   "rate": 1.7,
+   "teaches": "Time series: rolling windows",
+   "brief": "<p>New-business premium jumps around from day to day: weekends are quiet and Fridays are busy. The sales director wants the <b>7-day rolling average</b>, which smooths out the week.</p><ul><li><code>trend</code>: the average of each day and the 6 days before it, starting from the 7th day (the first 6 days don't have a full week behind them);</li><li><code>best_day</code>: the date where the trend was highest (the first one, if it ties);</li><li><code>n_above</code>: on how many of those days the day's premium beat its trend.</li></ul>",
+   "inbox": [
+    [
+     "sales",
+     "DataFrame: date (text, one row per day, in order), premium"
+    ]
+   ],
+   "produce": [
+    [
+     "trend",
+     "7-day rolling average, from day 7"
+    ],
+    [
+     "best_day",
+     "the date with the highest trend"
+    ],
+    [
+     "n_above",
+     "days that beat their trend"
+    ]
+   ],
+   "starter": "trend = ...\nbest_day = ...\nn_above = ...\n",
+   "hint": "<p><code>col.rolling(7).mean()</code> averages each value with the 6 before it. The first 6 come out blank (NaN); <code>.dropna()</code> or <code>.iloc[6:]</code> leaves them out.</p><p><code>.idxmax()</code> gives the row label of the biggest value, and <code>sales.loc[label, \"date\"]</code> looks up its date.</p>",
+   "solution": "tr = sales[\"premium\"].rolling(7).mean()\ntrend = tr.dropna().to_numpy()\nbest_day = sales.loc[tr.idxmax(), \"date\"]\nn_above = (sales[\"premium\"] > tr).sum()\n",
+   "gold": 6,
+   "gold_hints": [
+    "One rolling mean; a mask and idxmax do the rest.",
+    "tr = sales['premium'].rolling(7).mean(); tr.dropna(); sales.loc[tr.idxmax(), 'date']; (sales['premium'] > tr).sum() (NaN compares as False)."
+   ],
+   "rows_kind": "cap",
+   "stage": 4
+  },
+  {
+   "id": "resample",
+   "name": "Monthly collections",
+   "rate": 1.2,
+   "teaches": "Practice: dates as the index, and resample by month",
+   "brief": "<p>Finance wants the premium collected per calendar month. The payments feed arrives in no particular order, and some months may have no payments at all.</p><ul><li><code>monthly</code>: the total per month, from the first month with a payment to the last, oldest first, with 0 for a month with none;</li><li><code>busiest_month</code>: the month with the most collected, written like <code>2026-03</code>;</li><li><code>n_months</code>: how many months that is from first to last.</li></ul>",
+   "inbox": [
+    [
+     "payments",
+     "DataFrame: date (text, in no order), amount"
+    ]
+   ],
+   "produce": [
+    [
+     "monthly",
+     "total per month, oldest first, 0 for empty months"
+    ],
+    [
+     "busiest_month",
+     "the biggest month, as YYYY-MM"
+    ],
+    [
+     "n_months",
+     "months from first to last"
+    ]
+   ],
+   "starter": "monthly = ...\nbusiest_month = ...\nn_months = ...\n",
+   "hint": "<p><code>.set_index(\"date\")</code> makes the dates the row labels. Then <code>.resample(\"MS\").sum()</code> groups by month (MS means the month's start) and fills in empty months with 0. It sorts the dates for you.</p><p>A date label has <code>.strftime(\"%Y-%m\")</code>, just like a Python date.</p>",
+   "solution": "p = payments.copy()\np[\"date\"] = pd.to_datetime(p[\"date\"])\nm = p.set_index(\"date\")[\"amount\"].resample(\"MS\").sum()\nmonthly = m.to_numpy()\nbusiest_month = m.idxmax().strftime(\"%Y-%m\")\nn_months = len(m)\n",
+   "gold": 9,
+   "gold_hints": [
+    "Dates as the index, then one resample.",
+    "m = p.set_index('date')['amount'].resample('MS').sum(); m.idxmax().strftime('%Y-%m'); len(m)."
+   ],
+   "rows_kind": "cap",
+   "stage": 4,
+   "harder": true
+  },
+  {
+   "id": "fundpeak",
+   "name": "Fund peaks",
+   "rate": 1.2,
+   "teaches": "Practice: running maximums and drawdowns",
+   "brief": "<p>Policyholders in the balanced fund ask how far it has fallen from its best. The <b>drawdown</b> on a day is the unit price over the highest unit price so far, less 1: 0 at a new high, and negative below it.</p><ul><li><code>peak</code>: the highest unit price up to and including each day;</li><li><code>drawdown</code>: each day's drawdown;</li><li><code>worst_drawdown</code>: the most negative drawdown;</li><li><code>worst_day</code>: the date it happened (the first one, if it ties).</li></ul>",
+   "inbox": [
+    [
+     "fund",
+     "DataFrame: date (text, in order), unit_price"
+    ]
+   ],
+   "produce": [
+    [
+     "peak",
+     "highest unit price so far, each day"
+    ],
+    [
+     "drawdown",
+     "price over peak, less 1"
+    ],
+    [
+     "worst_drawdown",
+     "the most negative drawdown"
+    ],
+    [
+     "worst_day",
+     "its date"
+    ]
+   ],
+   "starter": "peak = ...\ndrawdown = ...\nworst_drawdown = ...\nworst_day = ...\n",
+   "hint": "<p><code>col.cummax()</code> is the biggest value so far on each row, the running cousin of <code>cumsum</code>. <code>col.expanding().max()</code> does the same thing, the long way round.</p><p><code>.idxmin()</code> gives the row label of the smallest value.</p>",
+   "solution": "peak_s = fund[\"unit_price\"].cummax()\ndd = fund[\"unit_price\"] / peak_s - 1\npeak = peak_s.to_numpy()\ndrawdown = dd.to_numpy()\nworst_drawdown = dd.min()\nworst_day = fund.loc[dd.idxmin(), \"date\"]\n",
+   "gold": 9,
+   "gold_hints": [
+    "One cummax, one division.",
+    "peak = fund['unit_price'].cummax(); dd = fund['unit_price'] / peak - 1; dd.min(); fund.loc[dd.idxmin(), 'date']."
+   ],
+   "rows_kind": "cap",
+   "stage": 4
   },
   {
    "id": "recoveries",
@@ -7289,7 +7637,9 @@
      "Picking rows and making columns",
      [
       "bigcover",
-      "newcols"
+      "newcols",
+      "pdquery",
+      "pdcut"
      ]
     ],
     [
@@ -7297,15 +7647,17 @@
      [
       "reports",
       "agents",
-      "multiagg"
+      "multiagg",
+      "gbtransform"
      ]
     ],
     [
-     "merge",
+     "merge and concat",
      [
       "experience",
       "joinrates",
-      "boardpack"
+      "boardpack",
+      "pdconcat"
      ]
     ],
     [
@@ -7313,43 +7665,69 @@
      [
       "cleanup",
       "pdates",
-      "bordereau"
+      "bordereau",
+      "fillgroup"
      ]
     ],
     [
-     "Reading files and pivot tables",
+     "Reading files, pivot tables and crosstabs",
      [
       "readcsv",
-      "pivot"
+      "pivot",
+      "crosstab"
+     ]
+    ],
+    [
+     "Time series: rolling and resample",
+     [
+      "rolling",
+      "resample",
+      "fundpeak"
      ]
     ]
    ],
-   "blurb": "pandas opens: DataFrames, groupby, merge, cleaning text and dates, CSV files and pivot tables.",
+   "blurb": "pandas opens: DataFrames, picking rows, groupby and transform, merge and concat, cleaning, CSV files, pivot tables and time series.",
    "super": "superpandas",
    "tasks": [
     "bigcover",
     "newcols",
+    "pdquery",
+    "pdcut",
     "reports",
     "agents",
     "multiagg",
+    "gbtransform",
     "experience",
     "joinrates",
     "boardpack",
+    "pdconcat",
     "cleanup",
     "pdates",
     "bordereau",
+    "fillgroup",
     "readcsv",
-    "pivot"
+    "pivot",
+    "crosstab",
+    "rolling",
+    "resample",
+    "fundpeak"
    ],
    "core": [
     "bigcover",
     "reports",
     "experience",
     "cleanup",
-    "readcsv"
+    "readcsv",
+    "rolling"
    ],
    "needs": {
     "newcols": [
+     "bigcover"
+    ],
+    "pdquery": [
+     "bigcover"
+    ],
+    "pdcut": [
      "bigcover"
     ],
     "reports": [
@@ -7362,6 +7740,9 @@
      "reports",
      "bigcover"
     ],
+    "gbtransform": [
+     "reports"
+    ],
     "experience": [
      "reports"
     ],
@@ -7371,6 +7752,9 @@
     "boardpack": [
      "experience",
      "reports"
+    ],
+    "pdconcat": [
+     "experience"
     ],
     "cleanup": [
      "bigcover"
@@ -7383,11 +7767,28 @@
      "cleanup",
      "reports"
     ],
+    "fillgroup": [
+     "cleanup",
+     "gbtransform"
+    ],
     "readcsv": [
      "reports"
     ],
     "pivot": [
      "readcsv"
+    ],
+    "crosstab": [
+     "pivot"
+    ],
+    "rolling": [
+     "reports"
+    ],
+    "resample": [
+     "rolling",
+     "pdates"
+    ],
+    "fundpeak": [
+     "rolling"
     ]
    }
   },
@@ -9319,6 +9720,118 @@
     "body": "<p><code>d.items()</code> gives (key, value) pairs. Sort those pairs with <code>key=lambda kv: kv[1]</code> and you get the dictionary in order of its values, with each name still next to its total.</p>",
     "example": "totals = {\"Botha\": 5200.0, \"Naidoo\": 9100.0, \"Smith\": 3300.0}\nprint(list(totals.items()))\nsorted(totals.items(), key=lambda kv: kv[1], reverse=True)\n"
    }
+  ],
+  "pdquery": [
+   {
+    "title": "Masks that test a list or a range",
+    "body": "<p><code>col.isin([\"Life\", \"Funeral\"])</code> is True where the value is any of the ones in the list: one mask instead of several <code>==</code> tests joined with <code>|</code>. <code>col.between(30, 90)</code> is True from 30 to 90, and both ends count.</p>",
+    "example": "df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\", \"Disability\", \"Life\"], \"days\": [12, 30, 45, 90]})\nprint(df[\"product\"].isin([\"Life\", \"Funeral\"]).tolist())\nprint(df[\"days\"].between(30, 90).tolist())\ndf[df[\"product\"].isin([\"Life\", \"Funeral\"]) & df[\"days\"].between(30, 90)]\n",
+    "task": "<p>Make <code>n_focus</code>: how many claims are for a product in <code>focus</code>, whatever their age.</p>",
+    "check": "n_focus == int(sum(p in focus for p in claims['product']))",
+    "answer": "n_focus = claims[\"product\"].isin(focus).sum()"
+   },
+   {
+    "title": "~ flips a mask",
+    "body": "<p><code>~mask</code> swaps True and False, so <code>df[~df[\"product\"].isin(focus)]</code> keeps everything <i>not</i> in the list. <code>.query()</code> writes the same filter as text, which some people find easier to read.</p>",
+    "example": "df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\", \"Disability\"], \"days\": [12, 30, 45]})\nprint(df[~df[\"product\"].isin([\"Life\"])])\ndf.query(\"days >= 30 and product != 'Life'\")\n"
+   }
+  ],
+  "pdcut": [
+   {
+    "title": "Bands with pd.cut",
+    "body": "<p><code>pd.cut(values, edges, labels=names)</code> drops every value into a band. Out of the box a band includes its right edge, so with edges 0, 200, 500 the value 200 lands in the first band. <code>right=False</code> flips that, and 200 starts the second band. Watch the edges, because that's where bands go wrong.</p>",
+    "example": "prem = pd.Series([150.0, 200.0, 499.99, 500.0])\nprint(pd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"]).tolist())\npd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"], right=False).tolist()\n",
+    "task": "<p>Make <code>n_edge</code>: how many premiums in <code>policies</code> sit exactly on one of the <code>edges</code>.</p>",
+    "check": "n_edge == int(policies['premium'].isin(edges).sum())",
+    "answer": "n_edge = policies[\"premium\"].isin(edges).sum()"
+   },
+   {
+    "title": "Counting bands in order",
+    "body": "<p>The bands pd.cut makes are a <b>category</b>: pandas knows every band, even an empty one. <code>.value_counts(sort=False)</code> counts them in band order and shows 0 for an empty band. <code>pd.qcut</code> is the sister tool: it picks the edges for you so each band holds about the same number of values.</p>",
+    "example": "prem = pd.Series([150.0, 180.0, 650.0])\nb = pd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"], right=False)\nprint(b.value_counts(sort=False))\npd.qcut(pd.Series(range(10)), 2, labels=[\"bottom half\", \"top half\"]).value_counts()\n"
+   }
+  ],
+  "gbtransform": [
+   {
+    "title": "transform: the group's answer on every row",
+    "body": "<p><code>df.groupby(\"region\")[\"premium\"].sum()</code> gives one row per region. <code>.transform(\"sum\")</code> gives the same totals, but repeated on every row of the table, in the table's order. That's what you need to compare each row with its own group.</p>",
+    "example": "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100.0, 250.0, 300.0]})\ng = df.groupby(\"region\")[\"premium\"]\nprint(g.sum())\nprint(g.transform(\"sum\").tolist())\n(df[\"premium\"] / g.transform(\"sum\")).tolist()\n",
+    "task": "<p>Make <code>region_mean</code>: every policy's region average premium, one per row, in table order.</p>",
+    "check": "len(region_mean) == len(policies) and abs(float(sum(region_mean)) - float(policies.groupby('region')['premium'].mean().reindex(policies['region']).sum())) < 1e-6",
+    "answer": "region_mean = policies.groupby(\"region\")[\"premium\"].transform(\"mean\")"
+   },
+   {
+    "title": "Other per-group tools",
+    "body": "<p><code>.rank()</code> numbers the rows within each group, <code>.cumsum()</code> runs a total within each group, and <code>.filter()</code> keeps or drops whole groups. <code>.size()</code> counts rows per group, gaps included, while <code>.count()</code> skips gaps.</p>",
+    "example": "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\", \"GP\"], \"premium\": [100.0, 250.0, 300.0, 50.0]})\ng = df.groupby(\"region\")[\"premium\"]\nprint(g.rank(ascending=False).tolist())\nprint(g.cumsum().tolist())\nprint(df.groupby(\"region\").size())\ndf.groupby(\"region\").filter(lambda t: len(t) > 1)\n"
+   }
+  ],
+  "pdconcat": [
+   {
+    "title": "Stacking tables with concat",
+    "body": "<p>merge puts tables side by side on a shared column. <code>pd.concat([a, b])</code> stacks them on top of each other instead, when they have the same columns. Each keeps its old row numbers unless you say <code>ignore_index=True</code>.</p>",
+    "example": "a = pd.DataFrame({\"policy_id\": [\"P1\", \"P2\"], \"premium\": [100.0, 200.0]})\nb = pd.DataFrame({\"policy_id\": [\"P2\", \"P3\"], \"premium\": [210.0, 50.0]})\nprint(pd.concat([a, b]))\npd.concat([a, b], ignore_index=True)\n",
+    "task": "<p>Make <code>n_files</code>: how many files are in <code>uploads</code>, and <code>first_rows</code>: how many rows the first one has.</p>",
+    "check": "n_files == len(uploads) and first_rows == len(uploads[0])",
+    "answer": "n_files = len(uploads)\nfirst_rows = len(uploads[0])"
+   },
+   {
+    "title": "Keeping the first or the last copy",
+    "body": "<p><code>drop_duplicates(\"policy_id\")</code> looks only at that column. <code>keep=\"first\"</code> (the default) keeps the earliest row of each policy, <code>keep=\"last\"</code> the latest. <code>.duplicated()</code> gives the matching mask, True for every copy that would be dropped.</p>",
+    "example": "df = pd.DataFrame({\"policy_id\": [\"P1\", \"P2\", \"P2\"], \"premium\": [100.0, 200.0, 210.0]})\nprint(df.drop_duplicates(\"policy_id\", keep=\"last\"))\ndf.duplicated(\"policy_id\", keep=\"last\").tolist()\n"
+   }
+  ],
+  "fillgroup": [
+   {
+    "title": "Filling gaps from another column",
+    "body": "<p><code>col.fillna(0)</code> fills every gap with the same number. Give it a whole column instead, and each gap gets the value from the same row of that column. Pair it with <code>transform</code> and each gap gets its own group's figure.</p>",
+    "example": "df = pd.DataFrame({\"product\": [\"Funeral\", \"Funeral\", \"Life\", \"Life\"], \"age\": [60.0, None, 35.0, None]})\nmed = df.groupby(\"product\")[\"age\"].transform(\"median\")\nprint(med.tolist())\ndf[\"age\"].fillna(med).tolist()\n",
+    "task": "<p>Make <code>n_gaps</code>: how many ages in <code>policies</code> are missing.</p>",
+    "check": "n_gaps == int(policies['age'].isna().sum())",
+    "answer": "n_gaps = policies[\"age\"].isna().sum()"
+   }
+  ],
+  "crosstab": [
+   {
+    "title": "Counting pairs with crosstab",
+    "body": "<p><code>pd.crosstab(df[\"region\"], df[\"cause\"])</code> counts how many rows have each pair of values, laid out as a grid. It's the same as a pivot table with <code>aggfunc=\"count\"</code>, but quicker to write. <code>normalize=\"index\"</code> turns each row into shares that add to 1; <code>\"columns\"</code> does each column; <code>margins=True</code> adds an All row and column.</p>",
+    "example": "df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\nprint(pd.crosstab(df[\"region\"], df[\"cause\"]))\nprint(pd.crosstab(df[\"region\"], df[\"cause\"], normalize=\"index\"))\npd.crosstab(df[\"region\"], df[\"cause\"], margins=True)\n",
+    "task": "<p>Make <code>n_regions</code>: how many different regions the claims come from.</p>",
+    "check": "n_regions == claims['region'].nunique()",
+    "answer": "n_regions = claims[\"region\"].nunique()"
+   }
+  ],
+  "rolling": [
+   {
+    "title": "A rolling window",
+    "body": "<p>A time series is a column measured once a day (or month, or year), in order. <code>col.rolling(3).mean()</code> averages each value with the 2 before it: a window of 3 that slides down the column. The first 2 rows have no full window, so they come out as NaN.</p>",
+    "example": "s = pd.Series([10.0, 20.0, 30.0, 40.0, 100.0])\nprint(s.rolling(3).mean().tolist())\ns.rolling(3).sum().tolist()\n",
+    "task": "<p>Make <code>first_week</code>: the average premium of the first 7 days in <code>sales</code>, one number.</p>",
+    "check": "abs(first_week - float(sales['premium'].iloc[:7].mean())) < 1e-6",
+    "answer": "first_week = sales[\"premium\"].iloc[:7].mean()"
+   },
+   {
+    "title": "Other window tools",
+    "body": "<p>Any summary works on a window: <code>.max()</code>, <code>.min()</code>, <code>.std()</code>. <code>min_periods=1</code> lets the first rows use what they have instead of giving NaN. <code>.shift(1)</code> moves every value down a row, so <code>s / s.shift(1) - 1</code> is the change from the day before, and <code>.pct_change()</code> is the shortcut.</p>",
+    "example": "s = pd.Series([10.0, 20.0, 30.0, 15.0])\nprint(s.rolling(2).max().tolist())\nprint(s.rolling(3, min_periods=1).mean().tolist())\nprint(s.shift(1).tolist())\ns.pct_change().tolist()\n"
+   }
+  ],
+  "resample": [
+   {
+    "title": "Dates as the row labels",
+    "body": "<p>Once the dates are real dates and the row labels, pandas can group by calendar periods. <code>.resample(\"MS\")</code> groups by month (labelled by each month's start), <code>\"W\"</code> by week, <code>\"YS\"</code> by year. Months with nothing in them still show up, with 0 for a sum.</p>",
+    "example": "df = pd.DataFrame({\"date\": [\"2026-01-05\", \"2026-03-20\", \"2026-01-28\"], \"amount\": [100.0, 50.0, 30.0]})\ndf[\"date\"] = pd.to_datetime(df[\"date\"])\nm = df.set_index(\"date\")[\"amount\"].resample(\"MS\").sum()\nprint(m)\nm.index[0].strftime(\"%Y-%m\")\n",
+    "task": "<p>Make <code>n_pay</code>: how many payments are in <code>payments</code>, and <code>first_date</code>: the earliest date, as the text in the table.</p>",
+    "check": "n_pay == len(payments) and first_date == min(payments['date'])",
+    "answer": "n_pay = len(payments)\nfirst_date = payments[\"date\"].min()"
+   }
+  ],
+  "fundpeak": [
+   {
+    "title": "Running totals and records",
+    "body": "<p><code>.cumsum()</code> runs a total down a column. Its cousins <code>.cummax()</code> and <code>.cummin()</code> keep the biggest or smallest value so far. <code>.expanding()</code> is a window that starts at the top and grows, so <code>.expanding().mean()</code> is the average so far.</p>",
+    "example": "s = pd.Series([100.0, 104.0, 98.0, 107.0, 101.0])\nprint(s.cummax().tolist())\nprint((s / s.cummax() - 1).round(3).tolist())\ns.expanding().mean().tolist()\n"
+   }
   ]
  },
  "intros": {
@@ -10387,6 +10900,58 @@
     [
      "df = pd.DataFrame({\"premium\": [100, 250, 80]})\ndf[\"vat\"] = df[\"premium\"] * 0.15\ndf",
      "Make a new column from old ones."
+    ],
+    [
+     "df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\", \"Disability\"], \"days\": [12, 30, 45]})\ndf[df[\"product\"].isin([\"Life\", \"Funeral\"])]",
+     "isin: True where the value is any of the ones in a list."
+    ],
+    [
+     "df = pd.DataFrame({\"days\": [12, 30, 45, 90, 91]})\ndf[df[\"days\"].between(30, 90)]",
+     "between: from one value to another, both ends in."
+    ],
+    [
+     "df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\"], \"days\": [12, 30]})\ndf[~df[\"product\"].isin([\"Life\"])]",
+     "~ flips a mask: everything not in the list."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 80]})\ndf[(df[\"region\"] == \"GP\") | (df[\"premium\"] > 200)]",
+     "| means or, & means and. Put each test in brackets."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\"], \"premium\": [100, 250]})\ndf.query(\"premium > 90 and region == 'WC'\")",
+     "query: the same filter written as text."
+    ],
+    [
+     "df = pd.DataFrame({\"premium\": [100, 250, 80]})\ndf.iloc[0], df.iloc[-1][\"premium\"], df.iloc[:2]",
+     "iloc picks rows by position, like a list."
+    ],
+    [
+     "df = pd.DataFrame({\"premium\": [100, 250, 80]})\ndf[\"premium\"].idxmax(), df[\"premium\"].idxmin()",
+     "The row label of the biggest or smallest value."
+    ],
+    [
+     "df = pd.DataFrame({\"premium\": [100.0, 250.0, 80.0]})\ndf[\"premium\"].describe()",
+     "Count, mean, spread and quartiles in one go."
+    ],
+    [
+     "prem = pd.Series([150.0, 200.0, 650.0])\npd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"], right=False).tolist()",
+     "pd.cut puts numbers into bands; right=False puts an edge in the band that starts there."
+    ],
+    [
+     "pd.qcut(pd.Series(range(8)), 4, labels=False).tolist()",
+     "pd.qcut picks the edges so each band holds about the same number."
+    ],
+    [
+     "df = pd.DataFrame({\"premium\": [100.0, 250.0]})\ndf.assign(annual=df[\"premium\"] * 12, vat=lambda t: t[\"premium\"] * 0.15)",
+     "assign makes new columns and gives back a new table."
+    ],
+    [
+     "df = pd.DataFrame({\"a\": [1, 2], \"b\": [3, 4]})\ndf.rename(columns={\"a\": \"policies\"}).drop(columns=[\"b\"])",
+     "Rename or drop columns."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\"], \"premium\": [100, 250]})\ndf[\"premium\"].tolist(), df[\"premium\"].to_numpy(), df.to_dict(\"records\")",
+     "Out of pandas: a list, a numpy array, or a list of row dictionaries."
     ]
    ]
   },
@@ -10407,6 +10972,42 @@
     [
      "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 80]})\ndf.groupby(\"region\")[\"premium\"].sum().idxmax()",
      "The label of the biggest group."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100.0, 250.0, 300.0]})\ndf.groupby(\"region\")[\"premium\"].transform(\"sum\").tolist()",
+     "transform: each row gets its group's answer, in table order."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100.0, 250.0, 300.0]})\n(df[\"premium\"] / df.groupby(\"region\")[\"premium\"].transform(\"sum\")).tolist()",
+     "Each row's share of its own group."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\").agg(n=(\"premium\", \"count\"), total=(\"premium\", \"sum\"))",
+     "Named answers: one column per (column, how) pair."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"product\": [\"Life\", \"Life\", \"Funeral\"], \"premium\": [100, 250, 300]})\ndf.groupby([\"region\", \"product\"])[\"premium\"].sum()",
+     "Group by two columns at once."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\")[\"premium\"].sum().reset_index()",
+     "reset_index turns the group labels back into a column."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\").size(), df.groupby(\"region\")[\"premium\"].count()",
+     "size counts rows; count skips gaps."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\")[\"premium\"].rank(ascending=False).tolist()",
+     "Rank within each group."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\").filter(lambda t: len(t) > 1)",
+     "Keep only the groups that pass a test."
+    ],
+    [
+     "s = pd.Series([0.1, 0.4, 0.3])\ns.groupby(pd.Series([\"GP\", \"WC\", \"GP\"])).max()",
+     "Group a Series by another Series of the same length."
     ]
    ]
   },
@@ -10427,6 +11028,26 @@
     [
      "df = pd.DataFrame({\"band\": [30, 30, 40], \"died\": [1, 0, 1], \"exp\": [0.4, 0.3, 0.5]})\nt = df.groupby(\"band\")[[\"died\", \"exp\"]].sum()\nt[\"died\"] / t[\"exp\"]",
      "Total several columns per group, then divide one by another."
+    ],
+    [
+     "a = pd.DataFrame({\"id\": [\"P1\", \"P2\"], \"premium\": [100.0, 200.0]})\nb = pd.DataFrame({\"id\": [\"P2\", \"P3\"], \"premium\": [210.0, 50.0]})\npd.concat([a, b], ignore_index=True)",
+     "concat stacks tables with the same columns, top to bottom."
+    ],
+    [
+     "df = pd.DataFrame({\"id\": [\"P1\", \"P2\", \"P2\"], \"premium\": [100.0, 200.0, 210.0]})\ndf.drop_duplicates(\"id\", keep=\"last\")",
+     "Keep the last row of each id (keep=\"first\" keeps the earliest)."
+    ],
+    [
+     "a = pd.DataFrame({\"policy\": [\"P1\"], \"x\": [1]})\nb = pd.DataFrame({\"id\": [\"P1\"], \"y\": [2]})\na.merge(b, left_on=\"policy\", right_on=\"id\")",
+     "Join on columns with different names."
+    ],
+    [
+     "a = pd.DataFrame({\"id\": [\"P1\", \"P2\"]})\nb = pd.DataFrame({\"id\": [\"P1\", \"P3\"]})\na.merge(b, on=\"id\", how=\"outer\", indicator=True)",
+     "how=\"outer\" keeps rows from both; indicator says where each came from."
+    ],
+    [
+     "a = pd.DataFrame({\"id\": [\"P1\"], \"premium\": [100]})\nb = pd.DataFrame({\"id\": [\"P1\"], \"premium\": [120]})\na.merge(b, on=\"id\", suffixes=(\"_old\", \"_new\"))",
+     "Same column name in both: suffixes tell them apart."
     ]
    ]
   },
@@ -10455,6 +11076,38 @@
     [
      "s = pd.Series([\"Y\", \"n\", \"yes\"])\ns.str.lower().str[0] == \"y\"",
      "Slice every string, then compare."
+    ],
+    [
+     "df = pd.DataFrame({\"product\": [\"Funeral\", \"Funeral\", \"Life\"], \"age\": [60.0, None, 35.0]})\ndf[\"age\"].fillna(df.groupby(\"product\")[\"age\"].transform(\"median\")).tolist()",
+     "Fill each gap with its own group's median."
+    ],
+    [
+     "s = pd.Series([1.0, None, None, 4.0])\ns.ffill().tolist(), s.interpolate().tolist()",
+     "Carry the last value forward, or draw a straight line across the gap."
+    ],
+    [
+     "s = pd.Series([1.0, None, 3.0])\ns.isna().sum(), s.notna().sum()",
+     "Count the gaps, or the values that are there."
+    ],
+    [
+     "s = pd.Series([\"Life\", \"life \", \"LIFE\"])\ns.str.strip().str.title().unique()",
+     "Tidy text so the same thing is spelt one way."
+    ],
+    [
+     "s = pd.Series([\"GP-001\", \"WC-017\"])\ns.str.split(\"-\", expand=True)",
+     "Split text into columns."
+    ],
+    [
+     "s = pd.Series([\"POL123\", \"x\"])\ns.str.contains(r\"\\d\"), s.str.extract(r\"(\\d+)\")",
+     "Search text with a pattern, or pull a part out."
+    ],
+    [
+     "s = pd.Series([\"Y\", \"N\", \"Y\"])\ns.map({\"Y\": True, \"N\": False}).tolist()",
+     "map swaps each value for another, using a dictionary."
+    ],
+    [
+     "pd.to_numeric(pd.Series([\"12\", \"n/a\"]), errors=\"coerce\").tolist()",
+     "Text to numbers, with NaN where it can't."
     ]
    ]
   },
@@ -10471,6 +11124,102 @@
     [
      "df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"product\": [\"Life\", \"Funeral\", \"Life\"], \"premium\": [100, 50, 80]})\ndf.pivot_table(index=\"region\", columns=\"product\", values=\"premium\", aggfunc=\"sum\", fill_value=0)",
      "One row per region, one column per product, the total in each cell."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\npd.crosstab(df[\"region\"], df[\"cause\"])",
+     "crosstab counts every pair of values."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\npd.crosstab(df[\"region\"], df[\"cause\"], normalize=\"index\")",
+     "normalize=\"index\" makes each row add up to 1."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\npd.crosstab(df[\"region\"], df[\"cause\"], margins=True)",
+     "margins=True adds All totals."
+    ],
+    [
+     "import io\npd.read_csv(io.StringIO(\"id;amount\\nP1;1 250,50\\n\"), sep=\";\", decimal=\",\", thousands=\" \")",
+     "Semicolons, decimal commas and space thousands, as South African files often have."
+    ],
+    [
+     "import io\npd.read_csv(io.StringIO(\"id,start\\nP1,2026-02-14\\n\"), parse_dates=[\"start\"]).dtypes",
+     "parse_dates reads a column as dates."
+    ],
+    [
+     "import io\nout = io.StringIO()\npd.DataFrame({\"a\": [1, 2]}).to_csv(out, index=False)\nout.getvalue()",
+     "Write a table back to CSV; index=False leaves out the row numbers."
+    ],
+    [
+     "df = pd.DataFrame({\"region\": [\"GP\", \"WC\"], \"Life\": [100, 80], \"Funeral\": [50, 20]})\ndf.melt(id_vars=\"region\", var_name=\"product\", value_name=\"premium\")",
+     "melt turns a wide grid back into one row per cell."
+    ]
+   ]
+  },
+  {
+   "id": "ts",
+   "name": "Time series: rolling and resample",
+   "after": "rolling",
+   "intro": "Columns measured over time: windows that slide, totals that run, and calendar periods.",
+   "items": [
+    [
+     "s = pd.Series([10.0, 20.0, 30.0, 40.0])\ns.rolling(3).mean().tolist()",
+     "Average of each value and the 2 before it. The first rows have no full window, so they're NaN."
+    ],
+    [
+     "s = pd.Series([10.0, 20.0, 30.0])\ns.rolling(3, min_periods=1).mean().tolist()",
+     "min_periods lets the first rows use what they have."
+    ],
+    [
+     "s = pd.Series([10.0, 25.0, 30.0, 12.0])\ns.rolling(2).max().tolist(), s.rolling(3).std().round(2).tolist()",
+     "Any summary works on a window."
+    ],
+    [
+     "s = pd.Series([10.0, 20.0, 15.0])\ns.shift(1).tolist(), s.diff().tolist()",
+     "shift moves values down a row; diff is the change from the row before."
+    ],
+    [
+     "s = pd.Series([100.0, 110.0, 99.0])\ns.pct_change().round(3).tolist()",
+     "The change as a share of the row before."
+    ],
+    [
+     "s = pd.Series([100.0, 104.0, 98.0, 107.0])\ns.cumsum().tolist(), s.cummax().tolist(), s.cummin().tolist()",
+     "Running total, highest so far, lowest so far."
+    ],
+    [
+     "s = pd.Series([100.0, 104.0, 98.0])\n(s / s.cummax() - 1).round(3).tolist()",
+     "Drawdown: how far below its best a price is."
+    ],
+    [
+     "s = pd.Series([2.0, 4.0, 6.0])\ns.expanding().mean().tolist()",
+     "A window that starts at the top and grows: the average so far."
+    ],
+    [
+     "s = pd.Series([10.0, 20.0, 30.0])\ns.ewm(span=2).mean().round(2).tolist()",
+     "An average that leans on recent values more."
+    ],
+    [
+     "df = pd.DataFrame({\"date\": pd.to_datetime([\"2026-01-05\", \"2026-03-20\"]), \"amount\": [100.0, 50.0]})\ndf.set_index(\"date\")[\"amount\"].resample(\"MS\").sum()",
+     "Dates as the row labels, then totals per month; empty months show 0."
+    ],
+    [
+     "df = pd.DataFrame({\"date\": pd.to_datetime([\"2026-01-05\", \"2026-01-07\", \"2026-01-14\"]), \"amount\": [1.0, 2.0, 3.0]})\ndf.set_index(\"date\")[\"amount\"].resample(\"W\").sum()",
+     "\"W\" groups by week, \"YS\" by year, \"QS\" by quarter."
+    ],
+    [
+     "df = pd.DataFrame({\"date\": pd.to_datetime([\"2026-01-05\", \"2026-02-07\"]), \"amount\": [1.0, 2.0]})\ndf.groupby(df[\"date\"].dt.to_period(\"M\"))[\"amount\"].sum()",
+     "Another way: group by the month as a period."
+    ],
+    [
+     "pd.date_range(\"2026-01-01\", periods=4, freq=\"MS\")",
+     "A run of dates: the start of 4 months."
+    ],
+    [
+     "s = pd.Series([1.0, 2.0], index=pd.to_datetime([\"2026-01-01\", \"2026-01-03\"]))\ns.asfreq(\"D\").tolist()",
+     "asfreq fills in the missing days, as gaps."
+    ],
+    [
+     "s = pd.Series([5.0, 9.0, 7.0], index=pd.to_datetime([\"2026-01-01\", \"2026-01-02\", \"2026-01-03\"]))\ns.idxmax().strftime(\"%Y-%m-%d\"), s[\"2026-01-02\":]",
+     "A date label works like a Python date; slice a range of dates with text."
     ]
    ]
   },

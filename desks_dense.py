@@ -328,3 +328,122 @@ desk("sortnames", "Client index", 0.8, "Practice: sorting text by a key you buil
  "<p>You can hand <code>key=</code> a function you wrote with <code>def</code>, not just a lambda.</p>")
 DENSE_GOLD["sortnames"] = ["One sort with a key function, one comprehension for the index.", "key=lambda n: (n.split(' ', 1)[1].lower(), n.split(' ', 1)[0].lower()), then f\"{last}, {first}\" for each."]
 DENSE_NEEDS["sortnames"] = ["sortkey"]
+
+# ---------------------------------------------------------------- stage 5 extras: pandas
+desk("pdquery", "Claims triage", 1.0, "Practice: picking rows with isin and between",
+ "<p>The claims manager is worried about two products this week, listed in <code>focus</code>. A claim is <b>urgent</b> when its product is one of those and it has been open between 30 and 90 days, both ends included: old enough to be stuck, young enough to save.</p>"
+ "<ul><li><code>n_urgent</code>: how many claims are urgent;</li>"
+ "<li><code>urgent_total</code>: their amounts added up;</li>"
+ "<li><code>urgent_ids</code>: their claim ids as a list, biggest amount first, so the assessors start at the top.</li></ul>",
+ [["claims", "DataFrame: claim_id, product, region, amount, days_open"], ["focus", "a list of two products"]],
+ [["n_urgent", "how many urgent claims"], ["urgent_total", "their amounts added up"], ["urgent_ids", "their ids, biggest amount first"]],
+ "urgent = claims[...]\nn_urgent = ...\nurgent_total = ...\nurgent_ids = ...\n",
+ "<p><code>col.isin(focus)</code> is True where the value is anywhere in the list, and <code>col.between(30, 90)</code> is True from 30 to 90, both ends in. Join two masks with <code>&amp;</code>, each in brackets if you write them out.</p>"
+ "<p><code>.tolist()</code> turns a column into a plain list.</p>")
+DENSE_GOLD["pdquery"] = ["Two masks joined with &, then one sort.", "u = claims[claims['product'].isin(focus) & claims['days_open'].between(30, 90)]; u.sort_values('amount', ascending=False)['claim_id'].tolist()."]
+DENSE_NEEDS["pdquery"] = ["bigcover"]
+
+desk("pdcut", "Premium bands", 1.6, "Practice: putting numbers into bands with pd.cut",
+ "<p>The board pack shows how many policies fall in each premium band. The band edges are in <code>edges</code> and their names in <code>labels</code>: a premium of exactly 500 goes in the band that <i>starts</i> at 500, not the one that ends there.</p>"
+ "<ul><li><code>band_counts</code>: how many policies in each band, as a Series with every label in order, including any band with none;</li>"
+ "<li><code>share_low</code>: the share of policies in the first two bands.</li></ul>",
+ [["policies", "DataFrame: policy_id, premium"], ["edges", "band edges, smallest first (the last is infinity)"], ["labels", "one name per band"]],
+ [["band_counts", "policies per band, every band, in order"], ["share_low", "share in the first two bands"]],
+ "band = pd.cut(policies[\"premium\"], ...)\nband_counts = ...\nshare_low = ...\n",
+ "<p><code>pd.cut(col, edges, labels=labels)</code> puts each value in a band. By default a band includes its right edge; <code>right=False</code> makes it include the left edge instead.</p>"
+ "<p><code>.value_counts(sort=False)</code> on the bands keeps them in order and lists empty ones with 0.</p>")
+DENSE_GOLD["pdcut"] = ["One pd.cut with right=False, then one count.", "band = pd.cut(policies['premium'], edges, labels=labels, right=False); counts = band.value_counts(sort=False); counts.iloc[:2].sum() / len(policies)."]
+DENSE_NEEDS["pdcut"] = ["bigcover"]
+
+desk("gbtransform", "Share of region", 1.2, "Practice: groupby with transform, a group answer on every row",
+ "<p>Each regional manager wants to see which policies carry their region. For every policy, in the same order as the table:</p>"
+ "<ul><li><code>share</code>: its premium over the total premium of its region;</li>"
+ "<li><code>n_above_avg</code>: how many policies have a premium above the average premium of their own region;</li>"
+ "<li><code>top_share</code>: for each region, the biggest single share (a Series by region).</li></ul>",
+ [["policies", "DataFrame: policy_id, region, premium"]],
+ [["share", "premium over its region's total, row by row"], ["n_above_avg", "how many beat their region's average"], ["top_share", "the biggest share in each region"]],
+ "g = policies.groupby(\"region\")[\"premium\"]\nshare = ...\nn_above_avg = ...\ntop_share = ...\n",
+ "<p><code>.sum()</code> on a groupby gives one row per region. <code>.transform(\"sum\")</code> gives the region's total on <i>every</i> row instead, lined up with the table, so you can divide straight away.</p>"
+ "<p>You can group a column by another Series: <code>share.groupby(policies[\"region\"]).max()</code>.</p>")
+DENSE_GOLD["gbtransform"] = ["transform puts each group's answer on its rows.", "share = premium / g.transform('sum'); (premium > g.transform('mean')).sum(); share.groupby(policies['region']).max()."]
+DENSE_NEEDS["gbtransform"] = ["reports"]
+
+desk("pdconcat", "Branch uploads", 1.2, "Practice: stacking tables with concat, then keeping the latest row",
+ "<p>The branches send their new business in several files during the day, all with the same columns. <code>uploads</code> is the list of those tables, oldest file first. When a policy moved to another branch, it shows up again in a later file with its new branch and premium, and the later row is the right one.</p>"
+ "<ul><li><code>n_rows</code>: how many rows in all the files together;</li>"
+ "<li><code>n_policies</code>: how many different policies;</li>"
+ "<li><code>premium_by_branch</code>: the premium per branch, using only each policy's latest row.</li></ul>",
+ [["uploads", "a list of DataFrames, each with policy_id, branch, premium"]],
+ [["n_rows", "rows in all files"], ["n_policies", "different policies"], ["premium_by_branch", "premium per branch, latest row of each policy"]],
+ "allrows = pd.concat(...)\nn_rows = ...\nlatest = ...\nn_policies = ...\npremium_by_branch = ...\n",
+ "<p><code>pd.concat(list_of_tables, ignore_index=True)</code> stacks tables on top of each other, in list order, with fresh row numbers.</p>"
+ "<p><code>.drop_duplicates(\"policy_id\", keep=\"last\")</code> keeps only the last row of each policy, which here is the newest.</p>")
+DENSE_GOLD["pdconcat"] = ["One concat, one drop_duplicates, one groupby.", "allrows = pd.concat(uploads, ignore_index=True); latest = allrows.drop_duplicates('policy_id', keep='last'); latest.groupby('branch')['premium'].sum()."]
+DENSE_NEEDS["pdconcat"] = ["experience"]
+
+desk("fillgroup", "Missing ages", 1.2, "Practice: filling gaps with a group's own median",
+ "<p>Some application forms came in without an age. Funeral clients are usually older than Disability clients, so filling every gap with one overall average would be wrong. Fill each missing age with the <b>median age of that policy's product</b>, worked out from the ages we do have.</p>"
+ "<ul><li><code>ages</code>: every policy's age after filling, in table order;</li>"
+ "<li><code>n_filled</code>: how many ages were missing;</li>"
+ "<li><code>mean_age</code>: the average of the filled ages column.</li></ul>",
+ [["policies", "DataFrame: policy_id, product, age (blank where missing)"]],
+ [["ages", "ages with the gaps filled"], ["n_filled", "how many were missing"], ["mean_age", "average age after filling"]],
+ "med = ...\nages = ...\nn_filled = ...\nmean_age = ...\n",
+ "<p><code>.median()</code> skips the blanks, so <code>policies.groupby(\"product\")[\"age\"].transform(\"median\")</code> gives each row its product's median.</p>"
+ "<p><code>col.fillna(other_col)</code> fills each gap with the value in the same row of the other column.</p>")
+DENSE_GOLD["fillgroup"] = ["One transform, one fillna.", "ages = policies['age'].fillna(policies.groupby('product')['age'].transform('median')); policies['age'].isna().sum()."]
+DENSE_NEEDS["fillgroup"] = ["cleanup", "gbtransform"]
+
+desk("crosstab", "Claims by cause", 1.2, "Practice: counting pairs with pd.crosstab",
+ "<p>Underwriting wants to know whether some regions have more accident claims than others. Each claim has a region and a cause (Natural, Illness, Accident or Other).</p>"
+ "<ul><li><code>counts</code>: a table of how many claims for each region (rows) and cause (columns);</li>"
+ "<li><code>shares</code>: the same table, but each row as shares of that region's claims, so every row adds up to 1;</li>"
+ "<li><code>accident_share</code>: the Accident column of <code>shares</code>.</li></ul>",
+ [["claims", "DataFrame: claim_id, region, cause"]],
+ [["counts", "claims per region and cause"], ["shares", "each row as shares of that region"], ["accident_share", "share of accident claims per region"]],
+ "counts = pd.crosstab(...)\nshares = ...\naccident_share = ...\n",
+ "<p><code>pd.crosstab(rows, cols)</code> counts how often each pair turns up: a pivot table that counts.</p>"
+ "<p><code>normalize=\"index\"</code> divides each row by its own total.</p>")
+DENSE_GOLD["crosstab"] = ["Two crosstabs, or one crosstab divided by its row sums.", "pd.crosstab(claims['region'], claims['cause']); the same with normalize='index'; shares['Accident']."]
+DENSE_NEEDS["crosstab"] = ["pivot"]
+
+desk("rolling", "Sales trend", 1.7, "Time series: rolling windows",
+ "<p>New-business premium jumps around from day to day: weekends are quiet and Fridays are busy. The sales director wants the <b>7-day rolling average</b>, which smooths out the week.</p>"
+ "<ul><li><code>trend</code>: the average of each day and the 6 days before it, starting from the 7th day (the first 6 days don't have a full week behind them);</li>"
+ "<li><code>best_day</code>: the date where the trend was highest (the first one, if it ties);</li>"
+ "<li><code>n_above</code>: on how many of those days the day's premium beat its trend.</li></ul>",
+ [["sales", "DataFrame: date (text, one row per day, in order), premium"]],
+ [["trend", "7-day rolling average, from day 7"], ["best_day", "the date with the highest trend"], ["n_above", "days that beat their trend"]],
+ "tr = sales[\"premium\"].rolling(...)\ntrend = ...\nbest_day = ...\nn_above = ...\n",
+ "<p><code>col.rolling(7).mean()</code> averages each value with the 6 before it. The first 6 come out blank (NaN); <code>.dropna()</code> or <code>.iloc[6:]</code> leaves them out.</p>"
+ "<p><code>.idxmax()</code> gives the row label of the biggest value, and <code>sales.loc[label, \"date\"]</code> looks up its date.</p>")
+DENSE_GOLD["rolling"] = ["One rolling mean; a mask and idxmax do the rest.", "tr = sales['premium'].rolling(7).mean(); tr.dropna(); sales.loc[tr.idxmax(), 'date']; (sales['premium'] > tr).sum() (NaN compares as False)."]
+DENSE_NEEDS["rolling"] = ["reports"]
+
+desk("resample", "Monthly collections", 1.2, "Practice: dates as the index, and resample by month",
+ "<p>Finance wants the premium collected per calendar month. The payments feed arrives in no particular order, and some months may have no payments at all.</p>"
+ "<ul><li><code>monthly</code>: the total per month, from the first month with a payment to the last, oldest first, with 0 for a month with none;</li>"
+ "<li><code>busiest_month</code>: the month with the most collected, written like <code>2026-03</code>;</li>"
+ "<li><code>n_months</code>: how many months that is from first to last.</li></ul>",
+ [["payments", "DataFrame: date (text, in no order), amount"]],
+ [["monthly", "total per month, oldest first, 0 for empty months"], ["busiest_month", "the biggest month, as YYYY-MM"], ["n_months", "months from first to last"]],
+ "p = payments.copy()\np[\"date\"] = pd.to_datetime(p[\"date\"])\nm = ...\nmonthly = ...\nbusiest_month = ...\nn_months = ...\n",
+ "<p><code>.set_index(\"date\")</code> makes the dates the row labels. Then <code>.resample(\"MS\").sum()</code> groups by month (MS means the month's start) and fills in empty months with 0. It sorts the dates for you.</p>"
+ "<p>A date label has <code>.strftime(\"%Y-%m\")</code>, just like a Python date.</p>")
+DENSE_GOLD["resample"] = ["Dates as the index, then one resample.", "m = p.set_index('date')['amount'].resample('MS').sum(); m.idxmax().strftime('%Y-%m'); len(m)."]
+DENSE_NEEDS["resample"] = ["rolling", "pdates"]
+
+desk("fundpeak", "Fund peaks", 1.2, "Practice: running maximums and drawdowns",
+ "<p>Policyholders in the balanced fund ask how far it has fallen from its best. The <b>drawdown</b> on a day is the unit price over the highest unit price so far, less 1: 0 at a new high, and negative below it.</p>"
+ "<ul><li><code>peak</code>: the highest unit price up to and including each day;</li>"
+ "<li><code>drawdown</code>: each day's drawdown;</li>"
+ "<li><code>worst_drawdown</code>: the most negative drawdown;</li>"
+ "<li><code>worst_day</code>: the date it happened (the first one, if it ties).</li></ul>",
+ [["fund", "DataFrame: date (text, in order), unit_price"]],
+ [["peak", "highest unit price so far, each day"], ["drawdown", "price over peak, less 1"], ["worst_drawdown", "the most negative drawdown"], ["worst_day", "its date"]],
+ "peak = ...\ndrawdown = ...\nworst_drawdown = ...\nworst_day = ...\n",
+ "<p><code>col.cummax()</code> is the biggest value so far on each row, the running cousin of <code>cumsum</code>. <code>col.expanding().max()</code> does the same thing, the long way round.</p>"
+ "<p><code>.idxmin()</code> gives the row label of the smallest value.</p>")
+DENSE_GOLD["fundpeak"] = ["One cummax, one division.", "peak = fund['unit_price'].cummax(); dd = fund['unit_price'] / peak - 1; dd.min(); fund.loc[dd.idxmin(), 'date']."]
+DENSE_NEEDS["fundpeak"] = ["rolling"]
+DENSE_HARDER.update({"fillgroup", "pdconcat", "resample"})

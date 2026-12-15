@@ -609,3 +609,243 @@ wrong="""def index_key(name):
 ordered = sorted(clients, key=index_key)
 index = [f"{n.split(' ', 1)[1]}, {n.split(' ', 1)[0]}" for n in ordered]
 """)
+
+# ---------------------------------------------------------------- pandas extras
+_add("pdquery",
+loop="""rows = []
+for r in claims.itertuples():
+    if r.product in focus and 30 <= r.days_open <= 90:
+        rows.append((r.amount, r.claim_id))
+rows = sorted(rows, reverse=True)
+n_urgent = len(rows)
+urgent_total = 0
+for a, c in rows:
+    urgent_total += a
+urgent_ids = [c for a, c in rows]
+""",
+fast="""u = claims[claims["product"].isin(focus) & claims["days_open"].between(30, 90)]
+n_urgent = len(u)
+urgent_total = u["amount"].sum()
+urgent_ids = u.sort_values("amount", ascending=False)["claim_id"].tolist()
+""",
+wrong="""u = claims[claims["product"].isin(focus) & (claims["days_open"] > 30) & (claims["days_open"] < 90)]
+n_urgent = len(u)
+urgent_total = u["amount"].sum()
+urgent_ids = u.sort_values("amount", ascending=False)["claim_id"].tolist()
+""")
+
+_add("pdcut",
+loop="""counts = {lab: 0 for lab in labels}
+for p in policies["premium"]:
+    for i in range(len(labels)):
+        if edges[i] <= p < edges[i + 1]:
+            counts[labels[i]] += 1
+band_counts = pd.Series(counts)
+share_low = (counts[labels[0]] + counts[labels[1]]) / len(policies)
+""",
+fast="""band = pd.cut(policies["premium"], edges, labels=labels, right=False)
+band_counts = band.value_counts(sort=False)
+share_low = band_counts.iloc[:2].sum() / len(policies)
+""",
+wrong="""band = pd.cut(policies["premium"], edges, labels=labels)
+band_counts = band.value_counts(sort=False)
+share_low = band_counts.iloc[:2].sum() / len(policies)
+""")
+
+_add("gbtransform",
+loop="""tot = {}
+cnt = {}
+for r, p in zip(policies["region"], policies["premium"]):
+    tot[r] = tot.get(r, 0) + p
+    cnt[r] = cnt.get(r, 0) + 1
+share = []
+n_above_avg = 0
+best = {}
+for r, p in zip(policies["region"], policies["premium"]):
+    s = p / tot[r]
+    share.append(s)
+    if p > tot[r] / cnt[r]:
+        n_above_avg += 1
+    best[r] = max(best.get(r, 0), s)
+share = np.array(share)
+top_share = pd.Series(best)
+""",
+fast="""g = policies.groupby("region")["premium"]
+s = policies["premium"] / g.transform("sum")
+share = s.to_numpy()
+n_above_avg = (policies["premium"] > g.transform("mean")).sum()
+top_share = s.groupby(policies["region"]).max()
+""",
+wrong="""g = policies.groupby("region")["premium"]
+s = policies["premium"] / policies["premium"].sum()
+share = s.to_numpy()
+n_above_avg = (policies["premium"] > g.transform("mean")).sum()
+top_share = s.groupby(policies["region"]).max()
+""")
+
+_add("pdconcat",
+loop="""latest = {}
+n_rows = 0
+for f in uploads:
+    for r in f.itertuples():
+        n_rows += 1
+        latest[r.policy_id] = (r.branch, r.premium)
+n_policies = len(latest)
+tot = {}
+for b, p in latest.values():
+    tot[b] = tot.get(b, 0) + p
+premium_by_branch = pd.Series(tot)
+""",
+fast="""allrows = pd.concat(uploads, ignore_index=True)
+n_rows = len(allrows)
+latest = allrows.drop_duplicates("policy_id", keep="last")
+n_policies = len(latest)
+premium_by_branch = latest.groupby("branch")["premium"].sum()
+""",
+wrong="""allrows = pd.concat(uploads, ignore_index=True)
+n_rows = len(allrows)
+latest = allrows.drop_duplicates("policy_id", keep="first")
+n_policies = len(latest)
+premium_by_branch = latest.groupby("branch")["premium"].sum()
+""")
+
+_add("fillgroup",
+loop="""known = {}
+for p, a in zip(policies["product"], policies["age"]):
+    if a == a:
+        known.setdefault(p, []).append(a)
+med = {p: float(np.median(v)) for p, v in known.items()}
+ages = []
+n_filled = 0
+for p, a in zip(policies["product"], policies["age"]):
+    if a != a:
+        a = med[p]
+        n_filled += 1
+    ages.append(a)
+ages = np.array(ages)
+mean_age = ages.mean()
+""",
+fast="""med = policies.groupby("product")["age"].transform("median")
+filled = policies["age"].fillna(med)
+ages = filled.to_numpy()
+n_filled = policies["age"].isna().sum()
+mean_age = filled.mean()
+""",
+wrong="""filled = policies["age"].fillna(policies["age"].median())
+ages = filled.to_numpy()
+n_filled = policies["age"].isna().sum()
+mean_age = filled.mean()
+""")
+
+_add("crosstab",
+loop="""c = {}
+for r, k in zip(claims["region"], claims["cause"]):
+    c[(r, k)] = c.get((r, k), 0) + 1
+regions = sorted(set(claims["region"]))
+causes = sorted(set(claims["cause"]))
+counts = pd.DataFrame([[c.get((r, k), 0) for k in causes] for r in regions], index=regions, columns=causes)
+shares = counts.div(counts.sum(axis=1), axis=0)
+accident_share = shares["Accident"]
+""",
+fast="""counts = pd.crosstab(claims["region"], claims["cause"])
+shares = pd.crosstab(claims["region"], claims["cause"], normalize="index")
+accident_share = shares["Accident"]
+""",
+wrong="""counts = pd.crosstab(claims["region"], claims["cause"])
+shares = pd.crosstab(claims["region"], claims["cause"], normalize="columns")
+accident_share = shares["Accident"]
+""")
+
+_add("rolling",
+loop="""prem = list(sales["premium"])
+dates = list(sales["date"])
+trend = []
+n_above = 0
+best = None
+for i in range(6, len(prem)):
+    t = sum(prem[i - 6:i + 1]) / 7
+    trend.append(t)
+    if prem[i] > t:
+        n_above += 1
+    if best is None or t > best[0]:
+        best = (t, dates[i])
+trend = np.array(trend)
+best_day = best[1]
+""",
+fast="""tr = sales["premium"].rolling(7).mean()
+trend = tr.dropna().to_numpy()
+best_day = sales.loc[tr.idxmax(), "date"]
+n_above = (sales["premium"] > tr).sum()
+""",
+wrong="""tr = sales["premium"].rolling(7, min_periods=1).mean()
+trend = tr.to_numpy()
+best_day = sales.loc[tr.idxmax(), "date"]
+n_above = (sales["premium"] > tr).sum()
+""")
+
+_add("resample",
+loop="""tot = {}
+for d, a in zip(payments["date"], payments["amount"]):
+    tot[d[:7]] = tot.get(d[:7], 0) + a
+first, last = min(tot), max(tot)
+y, mo = int(first[:4]), int(first[5:])
+monthly = []
+months = []
+while True:
+    key = f"{y}-{mo:02d}"
+    months.append(key)
+    monthly.append(tot.get(key, 0))
+    if key == last:
+        break
+    mo += 1
+    if mo == 13:
+        y, mo = y + 1, 1
+monthly = np.array(monthly)
+busiest_month = months[int(np.argmax(monthly))]
+n_months = len(months)
+""",
+fast="""p = payments.copy()
+p["date"] = pd.to_datetime(p["date"])
+m = p.set_index("date")["amount"].resample("MS").sum()
+monthly = m.to_numpy()
+busiest_month = m.idxmax().strftime("%Y-%m")
+n_months = len(m)
+""",
+wrong="""p = payments.copy()
+p["date"] = pd.to_datetime(p["date"])
+m = p.groupby(p["date"].dt.month)["amount"].sum()
+monthly = m.to_numpy()
+busiest_month = str(m.idxmax())
+n_months = len(m)
+""")
+
+_add("fundpeak",
+loop="""peak = []
+drawdown = []
+best = None
+worst = (0.0, None)
+for d, v in zip(fund["date"], fund["unit_price"]):
+    best = v if best is None else max(best, v)
+    peak.append(best)
+    dd = v / best - 1
+    drawdown.append(dd)
+    if worst[1] is None or dd < worst[0]:
+        worst = (dd, d)
+peak = np.array(peak)
+drawdown = np.array(drawdown)
+worst_drawdown, worst_day = worst
+""",
+fast="""peak_s = fund["unit_price"].cummax()
+dd = fund["unit_price"] / peak_s - 1
+peak = peak_s.to_numpy()
+drawdown = dd.to_numpy()
+worst_drawdown = dd.min()
+worst_day = fund.loc[dd.idxmin(), "date"]
+""",
+wrong="""peak_s = fund["unit_price"].max()
+dd = fund["unit_price"] / peak_s - 1
+peak = np.full(len(fund), peak_s)
+drawdown = dd.to_numpy()
+worst_drawdown = dd.min()
+worst_day = fund.loc[dd.idxmin(), "date"]
+""")

@@ -98,7 +98,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "bandfees", "loyaltyidx", "sexrates", "claimgrid", "ratereview", "discgrid", "coveropts", "nearest",
          "survcurve", "paygrid", "annuityval",
          "minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims",
-         "fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames"]
+         "fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames",
+         "pdquery", "pdcut", "gbtransform", "pdconcat", "fillgroup", "crosstab", "rolling", "resample", "fundpeak"]
 DENSE_FIRST = "bandfees"
 PENDING_DESKS = []
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
@@ -126,6 +127,7 @@ ROWS_CAP = ROWS_CAP + ("policyclass", "typed2", "modules1", "modules2", "superoo
                        "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "chisq", "supersim")
 ROWS_CAP = ROWS_CAP + ("bankclose", "capital")
 ROWS_CAP = ROWS_CAP + ("fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames")
+ROWS_CAP = ROWS_CAP + ("rolling", "resample", "fundpeak")
 ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -2102,7 +2104,7 @@ DENSE_DESKS = set(DESKS[DESKS.index(DENSE_FIRST):]) | set(PENDING_DESKS)
 
 
 def _make_dense(desk, day, n, event, rng, erng, m, q, qs):
-    for f in (_dense_lookups, _dense_numpy, _dense_toolkit):
+    for f in (_dense_lookups, _dense_numpy, _dense_toolkit, _dense_pandas):
         r = f(desk, rng, m, q)
         if r is not None:
             return r
@@ -2600,6 +2602,15 @@ SPEC = {
     "sortkey": [("queue", "strs"), ("cheapest_late", "str"), ("top_value", "num")],
     "sortbroker": [("top3", "strs"), ("gap", "num"), ("quietest", "str")],
     "sortnames": [("ordered", "strs"), ("index", "strs")],
+    "pdquery": [("n_urgent", "int"), ("urgent_total", "num"), ("urgent_ids", "strs")],
+    "pdcut": [("band_counts", "series"), ("share_low", "num")],
+    "gbtransform": [("share", "arr"), ("n_above_avg", "int"), ("top_share", "series")],
+    "pdconcat": [("n_rows", "int"), ("n_policies", "int"), ("premium_by_branch", "series")],
+    "fillgroup": [("ages", "arr"), ("n_filled", "int"), ("mean_age", "num")],
+    "crosstab": [("counts", "frame"), ("shares", "frame"), ("accident_share", "series")],
+    "rolling": [("trend", "arr"), ("best_day", "str"), ("n_above", "int")],
+    "resample": [("monthly", "arr"), ("busiest_month", "str"), ("n_months", "int")],
+    "fundpeak": [("peak", "arr"), ("drawdown", "arr"), ("worst_drawdown", "num"), ("worst_day", "str")],
     "referrals": [("refer", "arr"), ("n_refer", "int"), ("refer_cover", "num")],
     "riskclass": [("n_preferred", "int"), ("n_standard", "int"), ("n_rated", "int"), ("rated_share", "num")],
     "outliers": [("limit", "num"), ("n_outliers", "int"), ("typical_mean", "num"), ("outlier_share", "num")],
@@ -4156,4 +4167,138 @@ def _dense_toolkit(desk, rng, m, q):
         ordered = sorted(names, key=_sort_key_parts)
         index = [f"{nm.split(' ', 1)[1]}, {nm.split(' ', 1)[0]}" for nm in ordered]
         return {"clients": names}, {"ordered": ordered, "index": index}
+    return None
+
+
+# ---------------------------------------------------------------- stage 5 extras: pandas
+PANDAS_DENSE = ("pdquery", "pdcut", "gbtransform", "pdconcat", "fillgroup", "crosstab", "rolling", "resample", "fundpeak")
+BAND_EDGES = [0.0, 200.0, 500.0, 1000.0, 2500.0, float("inf")]
+BAND_LABELS = ["under 200", "200 to 499", "500 to 999", "1000 to 2499", "2500 and up"]
+CAUSES = ["Natural", "Illness", "Accident", "Other"]
+BRANCHES = ["Sandton", "Durban", "Bellville", "Gqeberha", "Polokwane"]
+
+
+def _unique_cents(x):
+    """Round to cents, then nudge any repeats up a cent so every amount is different (no ties when sorting)."""
+    x = np.round(np.asarray(x, dtype=float), 2)
+    seen = set()
+    for i, v in enumerate(x):
+        c = int(round(v * 100))
+        while c in seen:
+            c += 1
+        seen.add(c)
+        x[i] = c / 100
+    return x
+
+
+def _dense_pandas(desk, rng, m, q):
+    if desk not in PANDAS_DENSE:
+        return None
+    import pandas as pd
+    today = TODAY0
+    if desk == "pdquery":
+        amt = _unique_cents(rng.lognormal(np.log(30_000), 1.0, m))
+        df = pd.DataFrame({"claim_id": [f"C{i:05d}" for i in range(1, m + 1)], "product": rng.choice(PRODUCTS, m),
+                           "region": rng.choice(REGIONS, m), "amount": amt, "days_open": rng.integers(0, 181, m)})
+        focus = [str(x) for x in rng.choice(PRODUCTS, 2, replace=False)]
+        edge = rng.choice(m, min(m, 6), replace=False)        # some claims sit right on the 30 and 90 day edges
+        df.loc[edge, "product"] = [focus[i % 2] for i in range(len(edge))]
+        df.loc[edge, "days_open"] = [30, 90, 29, 91, 30, 90][:len(edge)]
+        u = df[df["product"].isin(focus) & df["days_open"].between(30, 90)]
+        return ({"claims": df, "focus": focus},
+                {"n_urgent": int(len(u)), "urgent_total": float(u["amount"].sum()),
+                 "urgent_ids": u.sort_values("amount", ascending=False)["claim_id"].tolist()})
+    if desk == "pdcut":
+        prem = np.round(rng.lognormal(np.log(650), 0.9, m), 2)
+        prem[:5] = [200.0, 500.0, 1000.0, 2500.0, 199.99]   # some land exactly on an edge
+        prem = prem[rng.permutation(m)]
+        df = pd.DataFrame({"policy_id": _ids(m), "premium": prem})
+        band = pd.cut(df["premium"], BAND_EDGES, labels=BAND_LABELS, right=False)
+        counts = band.value_counts().reindex(BAND_LABELS).astype(float)
+        return ({"policies": df, "edges": list(BAND_EDGES), "labels": list(BAND_LABELS)},
+                {"band_counts": counts, "share_low": float(counts.iloc[:2].sum() / m)})
+    if desk == "gbtransform":
+        reg = rng.choice(REGIONS, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        prem = np.round(rng.lognormal(np.log(420), 0.6, m), 2)
+        df = pd.DataFrame({"policy_id": _ids(m), "region": reg, "premium": prem})
+        g = df.groupby("region")["premium"]
+        share = df["premium"] / g.transform("sum")
+        above = df["premium"] > g.transform("mean")
+        return ({"policies": df},
+                {"share": share.to_numpy(), "n_above_avg": int(above.sum()), "top_share": share.groupby(df["region"]).max()})
+    if desk == "pdconcat":
+        k = int(rng.integers(3, 6))
+        brs = BRANCHES[:k]
+        ids = _ids(m)
+        branch = rng.choice(brs, m)
+        prem = np.round(rng.lognormal(np.log(380), 0.6, m), 2)
+        base = pd.DataFrame({"policy_id": ids, "branch": branch, "premium": prem})
+        # files come in upload order: the first ones split the book, the last one also carries corrections
+        moved = np.sort(rng.choice(m, max(2, m // 20), replace=False))
+        later = base.iloc[moved].copy()
+        later["branch"] = [str(rng.choice([b for b in brs if b != x])) for x in later["branch"]]
+        later["premium"] = np.round(later["premium"] * rng.uniform(0.95, 1.1, len(later)), 2)
+        nfiles = int(rng.integers(3, 5))
+        part = rng.integers(0, nfiles, m)
+        part[moved] = rng.integers(0, nfiles - 1, len(moved))   # a corrected policy first lands in an earlier file
+        files = [base[part == i].reset_index(drop=True) for i in range(nfiles)]
+        files[-1] = pd.concat([files[-1], later], ignore_index=True)
+        allrows = pd.concat(files, ignore_index=True)
+        last = allrows.drop_duplicates("policy_id", keep="last")
+        return ({"uploads": files},
+                {"n_rows": int(len(allrows)), "n_policies": int(len(last)),
+                 "premium_by_branch": last.groupby("branch")["premium"].sum()})
+    if desk == "fillgroup":
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        mid = {"Funeral": 52, "Life": 41, "Disability": 38, "Dread disease": 46}
+        age = np.array([float(int(np.clip(rng.normal(mid[p], 9), 18, 85))) for p in prod])
+        gap = rng.random(m) < 0.08
+        gap[:4] = True
+        for p in set(prod):                 # every product keeps at least one known age
+            idx = np.flatnonzero(prod == p)
+            if gap[idx].all():
+                gap[idx[0]] = False
+        age[gap] = np.nan
+        df = pd.DataFrame({"policy_id": _ids(m), "product": prod, "age": age})
+        filled = df["age"].fillna(df.groupby("product")["age"].transform("median"))
+        return ({"policies": df},
+                {"ages": filled.to_numpy(), "n_filled": int(gap.sum()), "mean_age": float(filled.mean())})
+    if desk == "crosstab":
+        reg = rng.choice(REGIONS, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        mix = {r: rng.dirichlet([6, 4, 3, 1]) for r in REGIONS}
+        cause = np.array([CAUSES[int(rng.choice(4, p=mix[r]))] for r in reg])
+        cause[:4] = CAUSES   # every cause turns up at least once
+        df = pd.DataFrame({"claim_id": [f"C{i:05d}" for i in range(1, m + 1)], "region": reg, "cause": cause})
+        counts = pd.crosstab(df["region"], df["cause"]).astype(float)
+        shares = pd.crosstab(df["region"], df["cause"], normalize="index")
+        return {"claims": df}, {"counts": counts, "shares": shares, "accident_share": shares["Accident"]}
+    if desk == "rolling":
+        days = [today - _dt.timedelta(days=int(k)) for k in range(m - 1, -1, -1)]
+        week = np.array([1.15, 1.1, 1.05, 1.0, 1.2, 0.6, 0.4])
+        level = 2500 * np.exp(np.cumsum(rng.normal(0, 0.01, m)))
+        prem = np.round(level * week[[d.weekday() for d in days]] * rng.uniform(0.7, 1.3, m), 2)
+        df = pd.DataFrame({"date": [d.isoformat() for d in days], "premium": prem})
+        tr = df["premium"].rolling(7).mean()
+        ok = tr.notna()
+        best = df.loc[tr.idxmax(), "date"]
+        return ({"sales": df},
+                {"trend": tr[ok].to_numpy(), "best_day": str(best), "n_above": int((df["premium"][ok] > tr[ok]).sum())})
+    if desk == "resample":
+        span = int(rng.integers(300, 560))
+        start = today - _dt.timedelta(days=span)
+        dts = [start + _dt.timedelta(days=int(k)) for k in rng.integers(0, span + 1, m)]
+        amt = np.round(rng.lognormal(np.log(18_000), 0.9, m), 2)
+        df = pd.DataFrame({"date": [d.isoformat() for d in dts], "amount": amt})
+        s = df.assign(date=pd.to_datetime(df["date"])).set_index("date")["amount"].resample("MS").sum()
+        return ({"payments": df},
+                {"monthly": s.to_numpy(), "busiest_month": s.idxmax().strftime("%Y-%m"), "n_months": int(len(s))})
+    if desk == "fundpeak":
+        days = [today - _dt.timedelta(days=int(k)) for k in range(m - 1, -1, -1)]
+        val = np.round(100 * np.exp(np.cumsum(rng.normal(0.0003, 0.011, m))), 4)
+        df = pd.DataFrame({"date": [d.isoformat() for d in days], "unit_price": val})
+        peak = df["unit_price"].cummax()
+        dd = df["unit_price"] / peak - 1
+        return ({"fund": df},
+                {"peak": peak.to_numpy(), "drawdown": dd.to_numpy(), "worst_drawdown": float(dd.min()),
+                 "worst_day": str(df.loc[dd.idxmin(), "date"])})
     return None

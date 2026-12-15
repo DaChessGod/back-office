@@ -1389,3 +1389,186 @@ REFERENCE += [
   ("xs = [5, 3, 8]\nxs.sort(reverse=True)\nxs", "list.sort() sorts the list itself and gives back nothing; sorted() makes a new one."),
  ]),
 ]
+
+# ---------------------------------------------------------------- pandas extras
+LESSONS.update({
+"pdquery": [
+ step("Masks that test a list or a range",
+  "<p><code>col.isin([\"Life\", \"Funeral\"])</code> is True where the value is any of the ones in the list: one mask instead of several <code>==</code> tests joined with <code>|</code>. "
+  "<code>col.between(30, 90)</code> is True from 30 to 90, and both ends count.</p>",
+  "df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\", \"Disability\", \"Life\"], \"days\": [12, 30, 45, 90]})\nprint(df[\"product\"].isin([\"Life\", \"Funeral\"]).tolist())\nprint(df[\"days\"].between(30, 90).tolist())\ndf[df[\"product\"].isin([\"Life\", \"Funeral\"]) & df[\"days\"].between(30, 90)]\n",
+  "<p>Make <code>n_focus</code>: how many claims are for a product in <code>focus</code>, whatever their age.</p>",
+  "n_focus == int(sum(p in focus for p in claims['product']))",
+  "n_focus = claims[\"product\"].isin(focus).sum()"),
+ step("~ flips a mask",
+  "<p><code>~mask</code> swaps True and False, so <code>df[~df[\"product\"].isin(focus)]</code> keeps everything <i>not</i> in the list. "
+  "<code>.query()</code> writes the same filter as text, which some people find easier to read.</p>",
+  "df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\", \"Disability\"], \"days\": [12, 30, 45]})\nprint(df[~df[\"product\"].isin([\"Life\"])])\ndf.query(\"days >= 30 and product != 'Life'\")\n"),
+],
+"pdcut": [
+ step("Bands with pd.cut",
+  "<p><code>pd.cut(values, edges, labels=names)</code> drops every value into a band. Out of the box a band includes its right edge, so with edges 0, 200, 500 the value 200 lands in the first band. "
+  "<code>right=False</code> flips that, and 200 starts the second band. Watch the edges, because that's where bands go wrong.</p>",
+  "prem = pd.Series([150.0, 200.0, 499.99, 500.0])\nprint(pd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"]).tolist())\npd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"], right=False).tolist()\n",
+  "<p>Make <code>n_edge</code>: how many premiums in <code>policies</code> sit exactly on one of the <code>edges</code>.</p>",
+  "n_edge == int(policies['premium'].isin(edges).sum())",
+  "n_edge = policies[\"premium\"].isin(edges).sum()"),
+ step("Counting bands in order",
+  "<p>The bands pd.cut makes are a <b>category</b>: pandas knows every band, even an empty one. <code>.value_counts(sort=False)</code> counts them in band order and shows 0 for an empty band. "
+  "<code>pd.qcut</code> is the sister tool: it picks the edges for you so each band holds about the same number of values.</p>",
+  "prem = pd.Series([150.0, 180.0, 650.0])\nb = pd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"], right=False)\nprint(b.value_counts(sort=False))\npd.qcut(pd.Series(range(10)), 2, labels=[\"bottom half\", \"top half\"]).value_counts()\n"),
+],
+"gbtransform": [
+ step("transform: the group's answer on every row",
+  "<p><code>df.groupby(\"region\")[\"premium\"].sum()</code> gives one row per region. <code>.transform(\"sum\")</code> gives the same totals, but repeated on every row of the table, in the table's order. "
+  "That's what you need to compare each row with its own group.</p>",
+  "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100.0, 250.0, 300.0]})\ng = df.groupby(\"region\")[\"premium\"]\nprint(g.sum())\nprint(g.transform(\"sum\").tolist())\n(df[\"premium\"] / g.transform(\"sum\")).tolist()\n",
+  "<p>Make <code>region_mean</code>: every policy's region average premium, one per row, in table order.</p>",
+  "len(region_mean) == len(policies) and abs(float(sum(region_mean)) - float(policies.groupby('region')['premium'].mean().reindex(policies['region']).sum())) < 1e-6",
+  "region_mean = policies.groupby(\"region\")[\"premium\"].transform(\"mean\")"),
+ step("Other per-group tools",
+  "<p><code>.rank()</code> numbers the rows within each group, <code>.cumsum()</code> runs a total within each group, and <code>.filter()</code> keeps or drops whole groups. "
+  "<code>.size()</code> counts rows per group, gaps included, while <code>.count()</code> skips gaps.</p>",
+  "df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\", \"GP\"], \"premium\": [100.0, 250.0, 300.0, 50.0]})\ng = df.groupby(\"region\")[\"premium\"]\nprint(g.rank(ascending=False).tolist())\nprint(g.cumsum().tolist())\nprint(df.groupby(\"region\").size())\ndf.groupby(\"region\").filter(lambda t: len(t) > 1)\n"),
+],
+"pdconcat": [
+ step("Stacking tables with concat",
+  "<p>merge puts tables side by side on a shared column. <code>pd.concat([a, b])</code> stacks them on top of each other instead, when they have the same columns. "
+  "Each keeps its old row numbers unless you say <code>ignore_index=True</code>.</p>",
+  "a = pd.DataFrame({\"policy_id\": [\"P1\", \"P2\"], \"premium\": [100.0, 200.0]})\nb = pd.DataFrame({\"policy_id\": [\"P2\", \"P3\"], \"premium\": [210.0, 50.0]})\nprint(pd.concat([a, b]))\npd.concat([a, b], ignore_index=True)\n",
+  "<p>Make <code>n_files</code>: how many files are in <code>uploads</code>, and <code>first_rows</code>: how many rows the first one has.</p>",
+  "n_files == len(uploads) and first_rows == len(uploads[0])",
+  "n_files = len(uploads)\nfirst_rows = len(uploads[0])"),
+ step("Keeping the first or the last copy",
+  "<p><code>drop_duplicates(\"policy_id\")</code> looks only at that column. <code>keep=\"first\"</code> (the default) keeps the earliest row of each policy, <code>keep=\"last\"</code> the latest. "
+  "<code>.duplicated()</code> gives the matching mask, True for every copy that would be dropped.</p>",
+  "df = pd.DataFrame({\"policy_id\": [\"P1\", \"P2\", \"P2\"], \"premium\": [100.0, 200.0, 210.0]})\nprint(df.drop_duplicates(\"policy_id\", keep=\"last\"))\ndf.duplicated(\"policy_id\", keep=\"last\").tolist()\n"),
+],
+"fillgroup": [
+ step("Filling gaps from another column",
+  "<p><code>col.fillna(0)</code> fills every gap with the same number. Give it a whole column instead, and each gap gets the value from the same row of that column. "
+  "Pair it with <code>transform</code> and each gap gets its own group's figure.</p>",
+  "df = pd.DataFrame({\"product\": [\"Funeral\", \"Funeral\", \"Life\", \"Life\"], \"age\": [60.0, None, 35.0, None]})\nmed = df.groupby(\"product\")[\"age\"].transform(\"median\")\nprint(med.tolist())\ndf[\"age\"].fillna(med).tolist()\n",
+  "<p>Make <code>n_gaps</code>: how many ages in <code>policies</code> are missing.</p>",
+  "n_gaps == int(policies['age'].isna().sum())",
+  "n_gaps = policies[\"age\"].isna().sum()"),
+],
+"crosstab": [
+ step("Counting pairs with crosstab",
+  "<p><code>pd.crosstab(df[\"region\"], df[\"cause\"])</code> counts how many rows have each pair of values, laid out as a grid. It's the same as a pivot table with <code>aggfunc=\"count\"</code>, but quicker to write. "
+  "<code>normalize=\"index\"</code> turns each row into shares that add to 1; <code>\"columns\"</code> does each column; <code>margins=True</code> adds an All row and column.</p>",
+  "df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\nprint(pd.crosstab(df[\"region\"], df[\"cause\"]))\nprint(pd.crosstab(df[\"region\"], df[\"cause\"], normalize=\"index\"))\npd.crosstab(df[\"region\"], df[\"cause\"], margins=True)\n",
+  "<p>Make <code>n_regions</code>: how many different regions the claims come from.</p>",
+  "n_regions == claims['region'].nunique()",
+  "n_regions = claims[\"region\"].nunique()"),
+],
+"rolling": [
+ step("A rolling window",
+  "<p>A time series is a column measured once a day (or month, or year), in order. <code>col.rolling(3).mean()</code> averages each value with the 2 before it: a window of 3 that slides down the column. "
+  "The first 2 rows have no full window, so they come out as NaN.</p>",
+  "s = pd.Series([10.0, 20.0, 30.0, 40.0, 100.0])\nprint(s.rolling(3).mean().tolist())\ns.rolling(3).sum().tolist()\n",
+  "<p>Make <code>first_week</code>: the average premium of the first 7 days in <code>sales</code>, one number.</p>",
+  "abs(first_week - float(sales['premium'].iloc[:7].mean())) < 1e-6",
+  "first_week = sales[\"premium\"].iloc[:7].mean()"),
+ step("Other window tools",
+  "<p>Any summary works on a window: <code>.max()</code>, <code>.min()</code>, <code>.std()</code>. <code>min_periods=1</code> lets the first rows use what they have instead of giving NaN. "
+  "<code>.shift(1)</code> moves every value down a row, so <code>s / s.shift(1) - 1</code> is the change from the day before, and <code>.pct_change()</code> is the shortcut.</p>",
+  "s = pd.Series([10.0, 20.0, 30.0, 15.0])\nprint(s.rolling(2).max().tolist())\nprint(s.rolling(3, min_periods=1).mean().tolist())\nprint(s.shift(1).tolist())\ns.pct_change().tolist()\n"),
+],
+"resample": [
+ step("Dates as the row labels",
+  "<p>Once the dates are real dates and the row labels, pandas can group by calendar periods. <code>.resample(\"MS\")</code> groups by month (labelled by each month's start), <code>\"W\"</code> by week, <code>\"YS\"</code> by year. "
+  "Months with nothing in them still show up, with 0 for a sum.</p>",
+  "df = pd.DataFrame({\"date\": [\"2026-01-05\", \"2026-03-20\", \"2026-01-28\"], \"amount\": [100.0, 50.0, 30.0]})\ndf[\"date\"] = pd.to_datetime(df[\"date\"])\nm = df.set_index(\"date\")[\"amount\"].resample(\"MS\").sum()\nprint(m)\nm.index[0].strftime(\"%Y-%m\")\n",
+  "<p>Make <code>n_pay</code>: how many payments are in <code>payments</code>, and <code>first_date</code>: the earliest date, as the text in the table.</p>",
+  "n_pay == len(payments) and first_date == min(payments['date'])",
+  "n_pay = len(payments)\nfirst_date = payments[\"date\"].min()"),
+],
+"fundpeak": [
+ step("Running totals and records",
+  "<p><code>.cumsum()</code> runs a total down a column. Its cousins <code>.cummax()</code> and <code>.cummin()</code> keep the biggest or smallest value so far. "
+  "<code>.expanding()</code> is a window that starts at the top and grows, so <code>.expanding().mean()</code> is the average so far.</p>",
+  "s = pd.Series([100.0, 104.0, 98.0, 107.0, 101.0])\nprint(s.cummax().tolist())\nprint((s / s.cummax() - 1).round(3).tolist())\ns.expanding().mean().tolist()\n"),
+],
+})
+
+INTROS_TS = None   # the time-series group opens with the rolling lesson above
+
+for _s in REFERENCE:
+    if _s["id"] == "pd":
+        _s["items"] += [
+            ("df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\", \"Disability\"], \"days\": [12, 30, 45]})\ndf[df[\"product\"].isin([\"Life\", \"Funeral\"])]", "isin: True where the value is any of the ones in a list."),
+            ("df = pd.DataFrame({\"days\": [12, 30, 45, 90, 91]})\ndf[df[\"days\"].between(30, 90)]", "between: from one value to another, both ends in."),
+            ("df = pd.DataFrame({\"product\": [\"Life\", \"Funeral\"], \"days\": [12, 30]})\ndf[~df[\"product\"].isin([\"Life\"])]", "~ flips a mask: everything not in the list."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 80]})\ndf[(df[\"region\"] == \"GP\") | (df[\"premium\"] > 200)]", "| means or, & means and. Put each test in brackets."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\"], \"premium\": [100, 250]})\ndf.query(\"premium > 90 and region == 'WC'\")", "query: the same filter written as text."),
+            ("df = pd.DataFrame({\"premium\": [100, 250, 80]})\ndf.iloc[0], df.iloc[-1][\"premium\"], df.iloc[:2]", "iloc picks rows by position, like a list."),
+            ("df = pd.DataFrame({\"premium\": [100, 250, 80]})\ndf[\"premium\"].idxmax(), df[\"premium\"].idxmin()", "The row label of the biggest or smallest value."),
+            ("df = pd.DataFrame({\"premium\": [100.0, 250.0, 80.0]})\ndf[\"premium\"].describe()", "Count, mean, spread and quartiles in one go."),
+            ("prem = pd.Series([150.0, 200.0, 650.0])\npd.cut(prem, [0, 200, 500, 1000], labels=[\"low\", \"mid\", \"high\"], right=False).tolist()", "pd.cut puts numbers into bands; right=False puts an edge in the band that starts there."),
+            ("pd.qcut(pd.Series(range(8)), 4, labels=False).tolist()", "pd.qcut picks the edges so each band holds about the same number."),
+            ("df = pd.DataFrame({\"premium\": [100.0, 250.0]})\ndf.assign(annual=df[\"premium\"] * 12, vat=lambda t: t[\"premium\"] * 0.15)", "assign makes new columns and gives back a new table."),
+            ("df = pd.DataFrame({\"a\": [1, 2], \"b\": [3, 4]})\ndf.rename(columns={\"a\": \"policies\"}).drop(columns=[\"b\"])", "Rename or drop columns."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\"], \"premium\": [100, 250]})\ndf[\"premium\"].tolist(), df[\"premium\"].to_numpy(), df.to_dict(\"records\")", "Out of pandas: a list, a numpy array, or a list of row dictionaries."),
+        ]
+    if _s["id"] == "gb":
+        _s["items"] += [
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100.0, 250.0, 300.0]})\ndf.groupby(\"region\")[\"premium\"].transform(\"sum\").tolist()", "transform: each row gets its group's answer, in table order."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100.0, 250.0, 300.0]})\n(df[\"premium\"] / df.groupby(\"region\")[\"premium\"].transform(\"sum\")).tolist()", "Each row's share of its own group."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\").agg(n=(\"premium\", \"count\"), total=(\"premium\", \"sum\"))", "Named answers: one column per (column, how) pair."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"product\": [\"Life\", \"Life\", \"Funeral\"], \"premium\": [100, 250, 300]})\ndf.groupby([\"region\", \"product\"])[\"premium\"].sum()", "Group by two columns at once."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\")[\"premium\"].sum().reset_index()", "reset_index turns the group labels back into a column."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\").size(), df.groupby(\"region\")[\"premium\"].count()", "size counts rows; count skips gaps."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\")[\"premium\"].rank(ascending=False).tolist()", "Rank within each group."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\", \"GP\"], \"premium\": [100, 250, 300]})\ndf.groupby(\"region\").filter(lambda t: len(t) > 1)", "Keep only the groups that pass a test."),
+            ("s = pd.Series([0.1, 0.4, 0.3])\ns.groupby(pd.Series([\"GP\", \"WC\", \"GP\"])).max()", "Group a Series by another Series of the same length."),
+        ]
+    if _s["id"] == "merge":
+        _s["items"] += [
+            ("a = pd.DataFrame({\"id\": [\"P1\", \"P2\"], \"premium\": [100.0, 200.0]})\nb = pd.DataFrame({\"id\": [\"P2\", \"P3\"], \"premium\": [210.0, 50.0]})\npd.concat([a, b], ignore_index=True)", "concat stacks tables with the same columns, top to bottom."),
+            ("df = pd.DataFrame({\"id\": [\"P1\", \"P2\", \"P2\"], \"premium\": [100.0, 200.0, 210.0]})\ndf.drop_duplicates(\"id\", keep=\"last\")", "Keep the last row of each id (keep=\"first\" keeps the earliest)."),
+            ("a = pd.DataFrame({\"policy\": [\"P1\"], \"x\": [1]})\nb = pd.DataFrame({\"id\": [\"P1\"], \"y\": [2]})\na.merge(b, left_on=\"policy\", right_on=\"id\")", "Join on columns with different names."),
+            ("a = pd.DataFrame({\"id\": [\"P1\", \"P2\"]})\nb = pd.DataFrame({\"id\": [\"P1\", \"P3\"]})\na.merge(b, on=\"id\", how=\"outer\", indicator=True)", "how=\"outer\" keeps rows from both; indicator says where each came from."),
+            ("a = pd.DataFrame({\"id\": [\"P1\"], \"premium\": [100]})\nb = pd.DataFrame({\"id\": [\"P1\"], \"premium\": [120]})\na.merge(b, on=\"id\", suffixes=(\"_old\", \"_new\"))", "Same column name in both: suffixes tell them apart."),
+        ]
+    if _s["id"] == "pdclean":
+        _s["items"] += [
+            ("df = pd.DataFrame({\"product\": [\"Funeral\", \"Funeral\", \"Life\"], \"age\": [60.0, None, 35.0]})\ndf[\"age\"].fillna(df.groupby(\"product\")[\"age\"].transform(\"median\")).tolist()", "Fill each gap with its own group's median."),
+            ("s = pd.Series([1.0, None, None, 4.0])\ns.ffill().tolist(), s.interpolate().tolist()", "Carry the last value forward, or draw a straight line across the gap."),
+            ("s = pd.Series([1.0, None, 3.0])\ns.isna().sum(), s.notna().sum()", "Count the gaps, or the values that are there."),
+            ("s = pd.Series([\"Life\", \"life \", \"LIFE\"])\ns.str.strip().str.title().unique()", "Tidy text so the same thing is spelt one way."),
+            ("s = pd.Series([\"GP-001\", \"WC-017\"])\ns.str.split(\"-\", expand=True)", "Split text into columns."),
+            ("s = pd.Series([\"POL123\", \"x\"])\ns.str.contains(r\"\\d\"), s.str.extract(r\"(\\d+)\")", "Search text with a pattern, or pull a part out."),
+            ("s = pd.Series([\"Y\", \"N\", \"Y\"])\ns.map({\"Y\": True, \"N\": False}).tolist()", "map swaps each value for another, using a dictionary."),
+            ("pd.to_numeric(pd.Series([\"12\", \"n/a\"]), errors=\"coerce\").tolist()", "Text to numbers, with NaN where it can't."),
+        ]
+    if _s["id"] == "pdfiles":
+        _s["items"] += [
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\npd.crosstab(df[\"region\"], df[\"cause\"])", "crosstab counts every pair of values."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\npd.crosstab(df[\"region\"], df[\"cause\"], normalize=\"index\")", "normalize=\"index\" makes each row add up to 1."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"GP\", \"WC\"], \"cause\": [\"Accident\", \"Illness\", \"Accident\"]})\npd.crosstab(df[\"region\"], df[\"cause\"], margins=True)", "margins=True adds All totals."),
+            ("import io\npd.read_csv(io.StringIO(\"id;amount\\nP1;1 250,50\\n\"), sep=\";\", decimal=\",\", thousands=\" \")", "Semicolons, decimal commas and space thousands, as South African files often have."),
+            ("import io\npd.read_csv(io.StringIO(\"id,start\\nP1,2026-02-14\\n\"), parse_dates=[\"start\"]).dtypes", "parse_dates reads a column as dates."),
+            ("import io\nout = io.StringIO()\npd.DataFrame({\"a\": [1, 2]}).to_csv(out, index=False)\nout.getvalue()", "Write a table back to CSV; index=False leaves out the row numbers."),
+            ("df = pd.DataFrame({\"region\": [\"GP\", \"WC\"], \"Life\": [100, 80], \"Funeral\": [50, 20]})\ndf.melt(id_vars=\"region\", var_name=\"product\", value_name=\"premium\")", "melt turns a wide grid back into one row per cell."),
+        ]
+
+REFERENCE += [
+ _sec("ts", "Time series: rolling and resample", "rolling", "Columns measured over time: windows that slide, totals that run, and calendar periods.", [
+  ("s = pd.Series([10.0, 20.0, 30.0, 40.0])\ns.rolling(3).mean().tolist()", "Average of each value and the 2 before it. The first rows have no full window, so they're NaN."),
+  ("s = pd.Series([10.0, 20.0, 30.0])\ns.rolling(3, min_periods=1).mean().tolist()", "min_periods lets the first rows use what they have."),
+  ("s = pd.Series([10.0, 25.0, 30.0, 12.0])\ns.rolling(2).max().tolist(), s.rolling(3).std().round(2).tolist()", "Any summary works on a window."),
+  ("s = pd.Series([10.0, 20.0, 15.0])\ns.shift(1).tolist(), s.diff().tolist()", "shift moves values down a row; diff is the change from the row before."),
+  ("s = pd.Series([100.0, 110.0, 99.0])\ns.pct_change().round(3).tolist()", "The change as a share of the row before."),
+  ("s = pd.Series([100.0, 104.0, 98.0, 107.0])\ns.cumsum().tolist(), s.cummax().tolist(), s.cummin().tolist()", "Running total, highest so far, lowest so far."),
+  ("s = pd.Series([100.0, 104.0, 98.0])\n(s / s.cummax() - 1).round(3).tolist()", "Drawdown: how far below its best a price is."),
+  ("s = pd.Series([2.0, 4.0, 6.0])\ns.expanding().mean().tolist()", "A window that starts at the top and grows: the average so far."),
+  ("s = pd.Series([10.0, 20.0, 30.0])\ns.ewm(span=2).mean().round(2).tolist()", "An average that leans on recent values more."),
+  ("df = pd.DataFrame({\"date\": pd.to_datetime([\"2026-01-05\", \"2026-03-20\"]), \"amount\": [100.0, 50.0]})\ndf.set_index(\"date\")[\"amount\"].resample(\"MS\").sum()", "Dates as the row labels, then totals per month; empty months show 0."),
+  ("df = pd.DataFrame({\"date\": pd.to_datetime([\"2026-01-05\", \"2026-01-07\", \"2026-01-14\"]), \"amount\": [1.0, 2.0, 3.0]})\ndf.set_index(\"date\")[\"amount\"].resample(\"W\").sum()", "\"W\" groups by week, \"YS\" by year, \"QS\" by quarter."),
+  ("df = pd.DataFrame({\"date\": pd.to_datetime([\"2026-01-05\", \"2026-02-07\"]), \"amount\": [1.0, 2.0]})\ndf.groupby(df[\"date\"].dt.to_period(\"M\"))[\"amount\"].sum()", "Another way: group by the month as a period."),
+  ("pd.date_range(\"2026-01-01\", periods=4, freq=\"MS\")", "A run of dates: the start of 4 months."),
+  ("s = pd.Series([1.0, 2.0], index=pd.to_datetime([\"2026-01-01\", \"2026-01-03\"]))\ns.asfreq(\"D\").tolist()", "asfreq fills in the missing days, as gaps."),
+  ("s = pd.Series([5.0, 9.0, 7.0], index=pd.to_datetime([\"2026-01-01\", \"2026-01-02\", \"2026-01-03\"]))\ns.idxmax().strftime(\"%Y-%m-%d\"), s[\"2026-01-02\":]", "A date label works like a Python date; slice a range of dates with text."),
+ ]),
+]
