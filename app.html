@@ -145,6 +145,11 @@ header{background:var(--band);color:var(--band-ink)}
 .grp{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);padding:8px 6px 3px}
 .grp:hover{color:var(--ink)}.grp:focus-visible{outline:2px solid var(--accent);border-radius:4px}
 .grp .gar{width:10px;font-size:10px}.grp .gc{margin-left:auto;font-weight:600;letter-spacing:0}
+.sec{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:700;color:var(--ink);padding:10px 6px 4px;margin-top:4px;border-top:1px solid var(--line)}
+.sec:first-child{border-top:0;margin-top:0;padding-top:4px}
+.sec .gc{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
+.sec.opt{color:var(--soft)}
+.sec.opt~.grp{padding-left:10px}
 .task{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:none;min-height:36px;padding:0 8px;font-weight:500;font-size:14.5px}
 .task:hover{background:var(--code)}
 .task.cur{background:var(--code);font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
@@ -707,7 +712,7 @@ function signBlock(c) {
   if (c.rule === "large") {
     if (save.book < c.book) return `Needs a book of at least ${num(c.book)} policies. Yours is ${num(save.book)}.`;
     const miss = coreAll().filter(d => !working(d));
-    if (miss.length) return `Every core task of every open stage has to be working. Not yet: ${namesOf(miss)}.`;
+    if (miss.length) return `Every required task of every open stage has to be working. Not yet: ${namesOf(miss)}.`;
   }
   return "";
 }
@@ -885,33 +890,56 @@ function renderSide() {
       return;
     }
     const bossDone = !!save.staffed[s.boss] || !!save.grand[s.id];
-    html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg" title="${s.core ? "Core tasks working" : "Tasks working"}">${got}/${need}${s.core ? " core" : ""}${bossDone ? " + boss" : ""}</span></div>`;
+    html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg" title="${s.core ? "Required tasks working" : "Tasks working"}">${got}/${need}${bossDone ? " + boss" : ""}</span></div>`;
     html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (need + 1) * 100}%"></i></div><div class="tasks">`;
-    const groups = s.groups || [["", s.tasks]];
-    for (const [gname, gtasks] of groups) {
-     const gkey = s.id + ":" + gname, shut = !!(save.shut || {})[gkey] && !gtasks.includes(save.cur);
-     if (gname) {
-       const gw = gtasks.filter(t => save.staffed[t]).length;
-       html += `<button class="grp" data-g="${esc(gkey)}" aria-expanded="${!shut}"><span class="gar" aria-hidden="true">${shut ? "&#9656;" : "&#9662;"}</span>${esc(gname)}<span class="gc">${gw}/${gtasks.length}</span></button>`;
-     }
-     if (shut) continue;
-     for (const id of gtasks) {
+    const taskBtn = (id, gname, idea) => {
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
       const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>`
-        : isCore(id) && !save.staffed[id] ? `<small class="core" title="Needed to open the boss">core</small>`
+        : !s.core && isCore(id) && !save.staffed[id] ? `<small class="core" title="Needed to open the boss">core</small>`
         : DESKS[id].harder && !save.staffed[id] ? `<small class="hard" title="Optional: trickier, and pays more">harder</small>` : "";
-      html += `<button class="task ${gname ? "ing" : ""} ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
-     }
-    }
+      return `<button class="task ${gname ? "ing" : ""} ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"${idea ? ` title="${esc(idea)}"` : ""}><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
+    };
+    const groupList = (groups, keyPre) => {
+      for (const [gname, gtasks] of groups) {
+        if (!gtasks.length) continue;
+        const gkey = s.id + ":" + keyPre + gname, shut = !!(save.shut || {})[gkey] && !gtasks.includes(save.cur);
+        if (gname) {
+          const gw = gtasks.filter(t => save.staffed[t]).length;
+          html += `<button class="grp" data-g="${esc(gkey)}" aria-expanded="${!shut}"><span class="gar" aria-hidden="true">${shut ? "&#9656;" : "&#9662;"}</span>${esc(gname)}<span class="gc">${gw}/${gtasks.length}</span></button>`;
+        }
+        if (shut) continue;
+        for (const id of gtasks) html += taskBtn(id, gname, "");
+      }
+    };
     const b = s.boss, bo = bossOpen(k), bst = taskState(b);
-    html += bo
+    const bossHtml = bo
       ? `<button class="task boss ${b === save.cur ? "cur" : ""}" data-d="${b}" aria-current="${b === save.cur}"><i class="${bst}" aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (${bst === "on" ? "beaten" : bst === "jam" ? "jammed" : "open"})</span>${!save.staffed[b] ? `<small>open</small>` : ""}${starsHtml(b)}</button>`
-      : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="${s.core ? "Opens when every core task above works" : `Opens when ${s.need} tasks above work`}"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.core ? "every core task works" : `${s.need} tasks work`})</span></button>`;
+      : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="${s.core ? "Opens when every required task above works" : `Opens when ${s.need} tasks above work`}"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.core ? "every required task works" : `${s.need} tasks work`})</span></button>`;
+    let superHtml = "";
     if (s.super) {
       const u = s.super, uo = superOpen(k), ust = taskState(u);
-      html += uo
+      superHtml = uo
         ? `<button class="task boss super ${u === save.cur ? "cur" : ""}" data-d="${u}" aria-current="${u === save.cur}"><i class="${ust}" aria-hidden="true"></i>${esc(DESKS[u].name)}<span class="sr"> (${ust === "on" ? "beaten" : ust === "jam" ? "jammed" : "open, optional"})</span>${!save.staffed[u] ? `<small class="sup" title="Optional: very hard, and pays a lot">optional</small>` : ""}${starsHtml(u)}</button>`
         : `<button class="task boss super lockd" data-d="${u}" aria-disabled="true" title="Opens when you beat this stage's boss. Optional."><i aria-hidden="true"></i>${esc(DESKS[u].name)}<span class="sr"> (locked until the boss is beaten; optional)</span></button>`;
+    }
+    if (s.core) {
+      // Required to progress: one task per idea, then the boss. Extra practice: the rest, grouped by idea, then the super boss.
+      const groups = s.groups || [["", s.tasks]];
+      const ideaOf = id => (groups.find(g => g[1].includes(id)) || [""])[0];
+      const coreW = s.core.filter(t => save.staffed[t]).length;
+      html += `<div class="sec req"><span>Required to progress</span><span class="gc">${coreW}/${s.core.length}${bossDone ? " + boss" : ""}</span></div>`;
+      for (const id of s.core) html += taskBtn(id, "", ideaOf(id));
+      html += bossHtml;
+      const extras = groups.map(([g, ts]) => [g, ts.filter(t => !s.core.includes(t))]).filter(g => g[1].length);
+      const ex = extras.flatMap(g => g[1]), exW = ex.filter(t => save.staffed[t]).length;
+      if (ex.length || superHtml) {
+        html += `<div class="sec opt"><span>Extra practice</span><span class="gc" title="Optional. Still earns, and harder ones pay more">${exW}/${ex.length} optional</span></div>`;
+        groupList(extras, "");
+        html += superHtml;
+      }
+    } else {
+      groupList(s.groups || [["", s.tasks]], "");
+      html += bossHtml + superHtml;
     }
     html += `</div></div>`;
   });
@@ -1676,7 +1704,7 @@ function report(res, d, code) {
     } else if (first && !d.boss && !bossOpen(k)) {
       const left = needIn(k) - gotIn(k);
       if (s.core) { const cl = coreLeft(k).map(t => esc(DESKS[t].name));
-        html += `<p><b>${left} more core task${left > 1 ? "s" : ""}</b> to open this stage's boss: ${cl.join(", ")}. They're marked core in the list.${isCore(d.id) ? "" : " This one was optional practice, and it still earns."}</p>`; }
+        html += `<p><b>${left} more required task${left > 1 ? "s" : ""}</b> to open this stage's boss: ${cl.join(", ")}. They're under Required to progress in the list.${isCore(d.id) ? "" : " This one was extra practice, and it still earns."}</p>`; }
       else html += `<p><b>${left} more stage ${k + 1} task${left > 1 ? "s" : ""}</b> to open this stage's boss. Pick any from the list on the left.</p>`;
     }
     persist();
@@ -2121,9 +2149,9 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
       const list = refunded.map(([id, p]) => `${esc(SHOP.find(s => s.id === id).name.replace(/ I$/, ""))} (${rand(p)})`).join(", ");
       say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);
     }
-    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${(n => n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0])(coreNews.map(s => `<b>${esc(s.name)}</b>`))} now ${coreNews.length > 1 ? "have" : "has"} several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>The first task in each group is marked <b>core</b>. A new game needs every core task working before the boss opens; the rest are optional practice that still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
+    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${(n => n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0])(coreNews.map(s => `<b>${esc(s.name)}</b>`))} now ${coreNews.length > 1 ? "have" : "has"} several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>Each stage lists one task per idea under <b>Required to progress</b>. A new game needs all of those working before the boss opens; everything under Extra practice is optional and still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
-    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Stage 1 is grouped by idea. The first task in each group is marked <b>core</b>: get all the core tasks working to open the boss, then beat the boss to open stage 2. The other tasks in a group are optional practice on the same idea, and the ones marked harder pay more. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
+    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Each stage's list has two parts. Get every task under <b>Required to progress</b> working to open the boss, then beat the boss to open stage 2. Everything under <b>Extra practice</b> is optional, grouped by idea, and the ones marked harder pay more. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   // A new game in another slot skips the tour if any slot has already seen it.

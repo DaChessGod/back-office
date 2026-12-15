@@ -1516,7 +1516,7 @@ CONTRACTS = [
   "terms": "Nothing on the floor jams. Pays three times as much during a glitchy feed or duplicate rows crisis. To sign, every task on the floor needs its Sturdy star."},
  {"id": "largepf", "name": "Large portfolio agreement", "opens": 5, "rule": "large", "share": 0.08, "book": 10000,
   "client": "A large insurer outsources its back office to you, as long as the whole office keeps running.",
-  "terms": "Your book holds at least 10 000 policies, and every core task of every open stage works on the shift day."},
+  "terms": "Your book holds at least 10 000 policies, and every required task of every open stage works on the shift day."},
 ]
 
 
