@@ -29,7 +29,7 @@ for d in engine.DESKS:
                                      or d == "fstring" and r["ticks"] <= 40 or d in SUPER and r["ticks"] <= 80 or d in SEQ and r["ticks"] <= 60 * r["rows"] + 200), f"{d} fast n={n} day={day}: {r['ticks']} {r['error']} {[c['msg'] for c in r['checks'] if not c['ok']]}")
             w = run(d, day, n, WRONG[d])
             expect(not w["correct"], f"{d} wrong passed n={n} day={day}")
-        if d not in ("risk", "catastrophe", "orsa", "codereview", "fstring") and n <= 3000:
+        if d not in ("risk", "catastrophe", "orsa", "codereview", "fstring", "superpandas", "linechart", "testfix", "seedpractice", "mcci", "chisq", "supersim") and n <= 3000:   # whole-table or simulation work: no row loop to measure
             for day in (1, 9):
                 r = run(d, day, n, LOOP[d])
                 expect(r["correct"] and (r["ticks"] >= r["rows"] or d == "office"), f"{d} loop n={n} day={day}: {r['ticks']} {r['error']}")

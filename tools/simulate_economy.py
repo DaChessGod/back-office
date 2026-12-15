@@ -13,7 +13,8 @@ BOOKS = sorted({300} | {it["book"] for it in SHOP if it["kind"] == "book"})
 
 def rows(d, n):
     k = DESK[d]["rows_kind"]
-    return max(60, n // 5) if k == "fifth" else min(n, 2000) if k == "cap" else n
+    return {"fifth": max(60, n // 5), "cap": min(n, 2000), "double": 2 * n, "members": max(30, n // 20),
+            "claims": max(30, min(n // 10, 400))}.get(k, n)
 
 def ticks(d, n, fast):
     t = T[d][str(n)] if str(n) in T[d] else None
@@ -47,7 +48,8 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
         f = w = tk = 0
         for d in staffed:
             r = rows(d, book); t = ticks(d, book, fast[d])
-            f += DESK[d]["rate"] * r * (perk("gold_fee") if fast[d] else 1); w += t * E["wage"] * perk("wage"); tk += t
+            f += DESK[d]["rate"] * r * (perk("gold_fee") if fast[d] else 1); w += t * E["wage"] * perk("wage")
+            el = DESK[d].get("eff_lin"); tk += max(0, t - (el[0] + el[1] * r)) if el else t
         return f - w, min(E["max_day_ms"], E["day_ms"] * perk("day") + tk * E["ms_per_tick"]) / 60000
     shop_times = {}
     for (k, d, boss) in plan:

@@ -894,6 +894,266 @@ desk("supertoolkit", "Super boss: The audit trail", 6.0, "Super boss: a JSON-lin
  "<p><code>sorted(items, key=lambda x: (-x[1], x[0]))</code> sorts longest first, then by claim.</p>")
 
 # The game is six stages. Get a stage's core tasks working (or `need` tasks, if it has no groups), then pass its boss, to open the next.
+# ---- stage 5 practice: every idea gets more than one job
+desk("bigcover", "Reinsurance list", 1.0, "Picking rows: masks, .loc and sorting",
+ "<p>Our reinsurer, Atlas Re, takes every rand of cover above our <b>retention</b> on each policy. Their underwriter wants today's list before lunch:</p>"
+ "<ul><li>how many policies have a sum assured above the retention,</li><li>the total cover we pass on (each one's sum assured less the retention),</li>"
+ "<li>and, because they always ask, the total sum assured of our ten biggest policies.</li></ul>",
+ [["policies", "DataFrame: policy_id, region, product, sum_assured"], ["retention", "the most cover we keep on one life"]],
+ [["n_ceded", "how many policies are above the retention"], ["ceded_amount", "the cover above the retention, added up"], ["top10_total", "sum assured of the ten biggest policies"]],
+ "# Have a look first: policies.head() and policies.describe() in the scratchpad.\nn_ceded = ...\nceded_amount = ...\ntop10_total = ...\n",
+ "<p>A mask picks rows: <code>policies[policies[\"sum_assured\"] &gt; retention]</code>. <code>.loc[mask, \"sum_assured\"]</code> picks the rows and one column in a single step.</p>"
+ "<p><code>.sort_values(ascending=False).head(10)</code> gives the ten biggest; <code>.nlargest(10)</code> is the shortcut.</p>")
+
+desk("newcols", "Premium review", 1.0, "Practice: new columns and np.where on a table",
+ "<p>Compliance is reviewing policies that look expensive for their cover. For each policy:</p>"
+ "<ul><li>annual premium = monthly premium times 12, plus a 25% loading for smokers;</li>"
+ "<li>its rate = annual premium per R1 000 of sum assured;</li><li>a rate above today's <code>limit</code> goes on the review list.</li></ul>"
+ "<p>Report the total annual premium (loadings included), how many policies go on the list, and their annual premium.</p>",
+ [["policies", "DataFrame: policy_id, age, smoker (True/False), sum_assured, monthly_premium"], ["limit", "the highest rate per R1 000 that's allowed without a review"]],
+ [["annual_total", "annual premium of every policy, loadings in"], ["n_review", "how many go on the review list"], ["review_premium", "their annual premium, added up"]],
+ "df = policies.copy()\ndf[\"annual\"] = ...\ndf[\"rate\"] = ...\nannual_total = ...\nn_review = ...\nreview_premium = ...\n",
+ "<p>A new column is an assignment: <code>df[\"annual\"] = df[\"monthly_premium\"] * 12</code>. <code>np.where(df[\"smoker\"], 1.25, 1.0)</code> gives every row its loading in one go.</p>"
+ "<p>Then a mask on the rate column picks the review list, exactly like on the Reinsurance list.</p>")
+
+desk("multiagg", "Broker scorecard", 1.2, "Practice: groupby with several answers at once, then filtering groups",
+ "<p>Sales wants a scorecard for every broker: how many policies each sold, and what share of them lapsed within the year.</p>"
+ "<p>Then name the broker with the worst lapse rate. Two brokers joined this month and have only a handful of sales, so only brokers with at least <code>min_sales</code> sales count for that.</p>",
+ [["sales", "DataFrame: sale_id, broker, premium, lapsed (True/False)"], ["min_sales", "the fewest sales that count for the worst broker"]],
+ [["n_sales", "sales per broker (a Series)"], ["lapse_rate", "share lapsed per broker (a Series)"], ["worst_broker", "highest lapse rate among brokers with at least min_sales sales"]],
+ "card = sales.groupby(\"broker\").agg(...)\nn_sales = ...\nlapse_rate = ...\nworst_broker = ...\n",
+ "<p><code>.agg(n=(\"sale_id\", \"count\"), rate=(\"lapsed\", \"mean\"))</code> makes a table with one row per broker and a column for each answer. The mean of True/False is the share that's True.</p>"
+ "<p>A mask on that table drops the small brokers before <code>.idxmax()</code>.</p>")
+
+desk("joinrates", "Repricing", 1.5, "Practice: merge on two keys",
+ "<p>The new rate table is out, and it rates by 10-year age band <i>and</i> smoker status. Reprice every policy:</p>"
+ "<ul><li>band = <code>age // 10 * 10</code>;</li><li>new premium = the table's rate for that band and smoker status, per R1 000 of sum assured.</li></ul>"
+ "<p>Report the total new premium, how many policies go up, and the change in premium (new less current) by region, so the regional managers can warn their brokers.</p>",
+ [["policies", "DataFrame: policy_id, region, age, smoker (\"Y\"/\"N\"), sum_assured, premium"], ["rates", "DataFrame: band, smoker, rate (per R1 000)"]],
+ [["total_new", "total new premium"], ["n_up", "how many policies' premium goes up"], ["change_by_region", "new less current premium, by region"]],
+ "df = policies.copy()\ndf[\"band\"] = ...\ndf = df.merge(rates, on=...)\ntotal_new = ...\nn_up = ...\nchange_by_region = ...\n",
+ "<p><code>merge(rates, on=[\"band\", \"smoker\"])</code> matches rows where <i>both</i> columns agree, like a VLOOKUP on two keys at once.</p>"
+ "<p>After the merge, every policy has its rate in a column, so the rest is new columns and a groupby.</p>")
+
+desk("pdates", "Late reporting", 1.2, "Practice: dates in pandas with to_datetime and .dt",
+ "<p>Claims reported long after the event cost more and are harder to check. The claims manager wants:</p>"
+ "<ul><li>the average delay in days between the event and the report,</li><li>how many were reported more than 90 days late,</li><li>and how many claims came in each month of the year the report was made.</li></ul>"
+ "<p>The two date columns are written differently: events as <code>2026-02-14</code>, reports as <code>14 Feb 2026</code>.</p>",
+ [["claims", "DataFrame: claim_id, event_date, reported (both text)"]],
+ [["mean_delay", "average days from event to report"], ["n_late", "how many took more than 90 days"], ["by_month", "claims per report month, 1 to 12 (a Series)"]],
+ "event = pd.to_datetime(claims[\"event_date\"])\nreported = ...\ndelay = ...\nmean_delay = ...\nn_late = ...\nby_month = ...\n",
+ "<p><code>pd.to_datetime(col, format=\"%d %b %Y\")</code> reads dates written like <code>14 Feb 2026</code>. Subtracting two date columns gives gaps, and <code>.dt.days</code> turns them into numbers.</p>"
+ "<p><code>.dt.month</code> pulls the month out of every date, and <code>.value_counts()</code> counts them.</p>")
+
+desk("readcsv", "Broker upload", 1.0, "Files into pandas: read_csv and missing values",
+ "<p>A broker uploads today's new business as a CSV file, <code>upload.csv</code>. Before it goes into the system, check it:</p>"
+ "<ul><li>how many rows it has,</li><li>how many rows have no premium (an empty cell),</li><li>and the premium by product, counting the missing ones as nothing.</li></ul>",
+ [["upload.csv", "a file: policy_id, product, premium, start_date"]],
+ [["n_rows", "rows in the file (not counting the header)"], ["n_missing", "rows with no premium"], ["premium_by_product", "premium per product (a Series)"]],
+ "df = pd.read_csv(\"upload.csv\")\nn_rows = ...\nn_missing = ...\npremium_by_product = ...\n",
+ "<p><code>pd.read_csv(\"upload.csv\")</code> reads the whole file into a DataFrame in one line; the header becomes the column names. An empty cell becomes <code>NaN</code>, pandas' \"missing\".</p>"
+ "<p><code>.isna()</code> is True where a value is missing, so <code>.isna().sum()</code> counts them. <code>.sum()</code> skips NaN on its own.</p>")
+
+desk("pivot", "Product mix", 1.2, "Practice: pivot tables",
+ "<p>The marketing director wants one table on a slide: premium for every region (rows) and product (columns), with 0 where a region sold none of a product.</p>"
+ "<p>Then, for her talking point, each region's share of premium that comes from Life.</p>",
+ [["policies", "DataFrame: policy_id, region, product, premium"]],
+ [["mix", "a table: regions down the side, products across, premium added up"], ["life_share", "Life premium over all premium, per region"]],
+ "mix = policies.pivot_table(index=..., columns=..., values=..., aggfunc=..., fill_value=0)\nlife_share = ...\n",
+ "<p><code>pivot_table</code> is a groupby on two columns at once, laid out as a grid, like Excel's pivot tables. <code>aggfunc=\"sum\"</code> adds the premium up.</p>"
+ "<p>A column of the grid is <code>mix[\"Life\"]</code>, and <code>mix.sum(axis=1)</code> adds across each row.</p>")
+
+desk("superpandas", "Super boss: The claims triangle", 6.0, "Super boss: dates, duplicates, pivot, cumulative sums and the chain ladder",
+ "<p>Year end. The statutory actuary needs the claims reserve, and it comes from the oldest tool in the trade: the <b>run-off triangle</b>.</p>"
+ "<ul><li><code>payments</code> lists every claim payment. The feed sent some rows twice (drop exact copies), and it already holds payments scheduled after <code>valuation_year</code>: leave those out. Negative amounts are recoveries; keep them.</li>"
+ "<li>Each payment's <b>accident year</b> is the year of its accident date; its <b>development year</b> is the payment's year less the accident year (0 to 5).</li>"
+ "<li><code>triangle</code>: cumulative paid by accident year (rows, the last six years) and development year (columns 0 to 5), <i>blank</i> (NaN) where accident year + development year is after the valuation year. A cell with no payments that year carries the total from the left.</li>"
+ "<li><code>factors</code>: the five chain-ladder factors. Factor <i>j</i> is the total of column <i>j</i>+1 over the total of column <i>j</i>, using only the rows where column <i>j</i>+1 is known.</li>"
+ "<li><code>ultimate</code>: each accident year's latest known cumulative times every factor still to come. <code>reserve</code>: the ultimates less the latest known, added up.</li></ul>",
+ [["payments", "DataFrame: claim_id, accident_date, paid_date (text), amount"], ["valuation_year", "the year we're valuing at"]],
+ [["triangle", "cumulative paid: accident years by development years 0 to 5, NaN in the future"], ["factors", "the five chain-ladder factors"], ["ultimate", "projected ultimate per accident year (a Series)"], ["reserve", "ultimate less paid so far, added up"]],
+ "p = payments.drop_duplicates()\n# accident year, payment year, development year...\ntriangle = ...\nfactors = ...\nultimate = ...\nreserve = ...\n",
+ "<p><code>pivot_table(index=\"ay\", columns=\"dev\", values=\"amount\", aggfunc=\"sum\", fill_value=0)</code> gives the payments in each cell; <code>.cumsum(axis=1)</code> runs them along each row. "
+ "<code>np.add.outer(years, np.arange(6)) &lt;= valuation_year</code> is True for every known cell, and <code>.where(known)</code> blanks the rest.</p>"
+ "<p>Keep the full cumulative grid (no blanks) for the factors: <code>cum.loc[known[:, j + 1], j + 1].sum()</code> adds up column <i>j</i>+1 over the rows where it's known.</p>")
+
+# ---- stage 6 practice: classes, type hints, modules, charts and tests
+desk("policyclass", "Arrears letters", 3.0, "Practice: a class with methods, built from a table",
+ "<p>Collections sends letters to every policy behind on its premiums. Write a class <code>Policy</code>:</p>"
+ "<ul><li><code>Policy(policy_id, monthly_premium, paid_to)</code>, where <code>paid_to</code> is the last month (a number) the premiums cover;</li>"
+ "<li><code>arrears(month)</code>: the months unpaid up to <code>month</code> times the monthly premium, or 0 when it's paid up (or ahead);</li>"
+ "<li><code>is_lapsed(month)</code>: True when it's 3 or more months behind.</li></ul>"
+ "<p>Make one <code>Policy</code> for every row of <code>book</code>, then report the total arrears and the number lapsed in <code>this_month</code>. The checker also tries your class on test policies of its own.</p>",
+ [["book", "DataFrame: policy_id, monthly_premium, paid_to"], ["this_month", "the month it is now, 1 to 12"]],
+ [["Policy", "your class"], ["total_arrears", "arrears of every policy this month, added up"], ["n_lapsed", "how many are 3 or more months behind"]],
+ "class Policy:\n    def __init__(self, policy_id, monthly_premium, paid_to):\n        ...\n\n    def arrears(self, month):\n        ...\n\n    def is_lapsed(self, month):\n        ...\n\npolicies = [Policy(*row) for row in book.itertuples(index=False)]\ntotal_arrears = ...\nn_lapsed = ...\n",
+ "<p><code>book.itertuples(index=False)</code> gives each row as a tuple in column order, and <code>Policy(*row)</code> spreads it into the arguments.</p>"
+ "<p>In <code>arrears</code>, <code>max(0, month - self.paid_to)</code> stops a paid-ahead policy from owing a negative amount.</p>")
+
+desk("typed1", "House style", 1.5, "Type hints and docstrings",
+ "<p>The new head of IT has a rule: no function goes onto the floor without <b>type hints</b> and a <b>docstring</b>, so the next person knows what goes in and what comes out without reading the body.</p>"
+ "<p>Write <code>net_claim(amount, excess, limit)</code>: the claim less the excess, never below 0, never above the limit. Hint every argument and the return, and give it a docstring. Then use it for the total paid on today's claims.</p>",
+ [["claims", "numpy array of claim amounts"], ["excess", "today's excess"], ["limit", "the most we pay on one claim"]],
+ [["net_claim", "your function, hinted and documented"], ["total_paid", "what we pay on today's claims, added up"]],
+ "def net_claim(amount: float, excess: float, limit: float) -> float:\n    \"\"\"...\"\"\"\n    ...\n\ntotal_paid = ...\n",
+ "<p>A hint goes after each argument (<code>amount: float</code>) and the return type after <code>-&gt;</code>. The docstring is a string in triple quotes on the first line inside the function.</p>"
+ "<p>Write the body with <code>np.minimum</code> and <code>np.maximum</code> and the same function works on one claim or the whole array: hints are notes for people, and Python doesn't enforce them.</p>")
+
+desk("typed2", "Instalment plans", 2.5, "Practice: hints for lists, default arguments and rounding to the cent",
+ "<p>Clients can pay their annual premium in 1, 2, 4 or 12 payments. Write <code>schedule(annual, payments=12)</code> that gives back the list of payments:</p>"
+ "<ul><li>every payment is the annual premium over the number of payments, rounded to the cent with <code>round(x, 2)</code>,</li>"
+ "<li>except the last, which takes whatever's left so the payments add up to the annual premium exactly.</li></ul>"
+ "<p>Hint it (it gives back a <code>list[float]</code>), give it a docstring, then report every client's last payment and how many clients have a last payment that differs from the others.</p>",
+ [["annual", "a list of annual premiums"], ["payments", "a list: each client's number of payments"]],
+ [["schedule", "your function, hinted and documented"], ["last_payments", "each client's last payment"], ["n_uneven", "clients whose last payment differs from their first"]],
+ "def schedule(annual: float, payments: int = 12) -> list[float]:\n    \"\"\"...\"\"\"\n    ...\n\nplans = [schedule(a, p) for a, p in zip(annual, payments)]\nlast_payments = ...\nn_uneven = ...\n",
+ "<p><code>payments: int = 12</code> is a hint and a default together: leave the argument out and it's 12.</p>"
+ "<p><code>[first] * (payments - 1)</code> repeats a value in a list; add a one-item list for the last payment.</p>")
+
+desk("modules1", "Shared rating file", 2.0, "Your own module: a file of functions other scripts import",
+ "<p>Three desks each have their own copy of the rate table, and last month one of them was out of date. Fix it for good: put the table and the rating functions in one file, <code>rating.py</code>, that every script imports.</p>"
+ "<p>The rate per R1 000 by age band: 20s 1.1, 30s 1.6, 40s 2.9, 50s 5.6, 60s 10.8. In <code>rating.py</code> write <code>rate_for(age)</code> and <code>premium(age, cover)</code> (rate &times; cover / 1000). The main script imports <code>premium</code> and totals today's quotes.</p>"
+ "<p>In the editor, a line <code># file: rating.py</code> starts a module file, and <code># file: main.py</code> starts the main script again.</p>",
+ [["age", "a list of ages"], ["cover", "a list of cover amounts"]],
+ [["rating.py", "your module, with rate_for and premium"], ["total", "today's premiums, added up"]],
+ "# file: rating.py\nRATES = {20: 1.1, 30: 1.6, 40: 2.9, 50: 5.6, 60: 10.8}\n\ndef rate_for(age):\n    ...\n\ndef premium(age, cover):\n    ...\n\n# file: main.py\nfrom rating import premium\ntotal = ...\n",
+ "<p>A module can't see the main script's variables, so it keeps its own table. Anything the module defines (the table, both functions) can be imported: <code>from rating import premium, RATES</code>.</p>"
+ "<p>The checker tries <code>rate_for</code> and <code>premium</code> straight from your module, so they have to work for any age in the table.</p>")
+
+desk("modules2", "Validation module", 3.0, "Practice: import a whole module and call module.function",
+ "<p>Every upload gets the same two checks, so they belong in one module, <code>checks.py</code>:</p>"
+ "<ul><li><code>valid_id(code)</code>: True if, once spaces round it are stripped, the code is exactly <code>POL-</code> and six digits (capital letters only);</li>"
+ "<li><code>valid_amount(text)</code>: True if the text reads as a number above 0; False otherwise, including for text that isn't a number.</li></ul>"
+ "<p>Import the module as a whole (<code>import checks</code>) and report how many rows pass both checks, their amounts added up, and how many ids fail.</p>",
+ [["ids", "a list of policy ids as text"], ["amounts", "a list of amounts as text"]],
+ [["checks.py", "your module, with valid_id and valid_amount"], ["n_valid", "rows that pass both checks"], ["valid_total", "their amounts, added up"], ["n_bad_id", "rows whose id fails"]],
+ "# file: checks.py\nimport re\n\ndef valid_id(code):\n    ...\n\ndef valid_amount(text):\n    ...\n\n# file: main.py\nimport checks\nn_valid = ...\nvalid_total = ...\nn_bad_id = ...\n",
+ "<p><code>re.fullmatch(r\"POL-\\d{6}\", code.strip())</code> matches only when the whole string fits. A module imports what it needs itself: <code>import re</code> goes inside <code>checks.py</code>.</p>"
+ "<p>With <code>import checks</code>, call the functions as <code>checks.valid_id(...)</code>. Wrap <code>float(text)</code> in try/except for the amounts.</p>")
+
+desk("linechart", "Lapse trend", 1.5, "Practice: line charts with labelled axes",
+ "<p>The lapse rate has been creeping up, and the board wants to see it. Work out the lapse rate for each of the last 24 months (lapses over policies in force), and draw it as a line.</p>"
+ "<p>The board's secretary sends back any chart without a title and labels on both axes. Also give the month (1 to 24) with the highest rate.</p>",
+ [["inforce", "numpy array: policies in force at the start of each month"], ["lapses", "numpy array: lapses in each month"]],
+ [["rate", "the 24 monthly lapse rates"], ["worst_month", "the month with the highest rate, counting from 1"], ["fig", "a line chart of rate, with a title and both axes labelled"]],
+ "rate = ...\nworst_month = ...\nfig, ax = plt.subplots()\n# plot the line, then a title and both axis labels\n",
+ "<p><code>ax.plot(x, y)</code> draws a line; <code>np.arange(1, 25)</code> gives the months. <code>ax.set_xlabel(...)</code> and <code>ax.set_ylabel(...)</code> label the axes.</p>"
+ "<p><code>rate.argmax()</code> counts from 0, so add 1.</p>")
+
+desk("testfix", "Vendor release", 2.0, "Practice: tests that catch a different function's bugs",
+ "<p>The claims system's vendor ships a new build of <code>payout(claim, excess, limit)</code> every day, and some builds are broken. The spec:</p>"
+ "<ul><li>pay the claim less the excess, but never less than 0 and never more than the limit, rounded to the cent: <code>payout(12000, 1000, 50000)</code> is <code>11000</code>;</li>"
+ "<li>take the excess off <i>before</i> applying the limit: <code>payout(50500, 1000, 50000)</code> is <code>49500</code>;</li>"
+ "<li>a negative claim raises <code>ValueError</code>.</li></ul>"
+ "<p>Write tests (functions named <code>test_...</code>) that pass on a correct build and catch broken ones. The reviewer runs them against a correct build and four broken ones.</p>",
+ [["payout", "today's build from the vendor (often broken)"], ["pytest", "pytest.raises(...) for checking errors"]],
+ [["test_...", "your test functions, each using assert"]],
+ "import pytest\n\ndef test_basic():\n    assert payout(12000, 1000, 50000) == 11000\n\n# a test for each rule in the spec...\n",
+ "<p>One test per rule. Pick numbers that only a correct build gets right: a claim under the excess, a claim far over the limit, and one just over the limit, where the order of excess and limit matters.</p>"
+ "<p>Try today's build in the scratchpad: <code>payout(500, 1000, 50000)</code> and friends show which rule it breaks.</p>")
+
+desk("superoop", "Super boss: The product catalogue", 6.0, "Super boss: inheritance, super(), a module, a typed factory and errors",
+ "<p>Product development wants one place that knows every product, so that a new one is a few lines, not a new script. Build <code>catalogue.py</code>:</p>"
+ "<ul><li><code>Product(cover)</code> keeps its cover. <code>premium(age)</code> is <code>self.rate(age) * self.cover / 1000</code>, and <code>rate(age)</code> raises <code>NotImplementedError</code>: a plain Product has no rate.</li>"
+ "<li><code>Funeral(Product)</code>: a flat rate of 4.5 at every age, and cover over R100 000 raises <code>ValueError</code> when it's made.</li>"
+ "<li><code>Life(Product)</code>: the rate per R1 000 by age band: <code>[0.0, 0.9, 1.1, 1.6, 2.9, 5.6, 10.8, 19.5][age // 10]</code>.</li>"
+ "<li><code>Disability(Life)</code>: Life's rate times 1.4. Get Life's rate with <code>super().rate(age)</code>, so a change to Life flows through.</li>"
+ "<li><code>make(code, cover)</code> gives back the right product for <code>FUN</code>, <code>LIF</code> or <code>DIS</code>, and raises <code>ValueError</code> for any other code. House style: hints on <code>code</code>, <code>cover</code> and the return, and a docstring.</li></ul>"
+ "<p>Then run today's <code>applications</code> through <code>make</code>. Count the ones refused with ValueError, and report the total premium and the premium by product code.</p>",
+ [["applications", "DataFrame: app_id, code, age, cover"]],
+ [["catalogue.py", "your module: Product, Funeral, Life, Disability and make"], ["total_premium", "premium of every accepted application"], ["n_refused", "applications refused with ValueError"], ["by_product", "premium by code: FUN, LIF, DIS (a Series)"]],
+ "# file: catalogue.py\nclass Product:\n    def __init__(self, cover):\n        self.cover = cover\n\n    def rate(self, age):\n        raise NotImplementedError\n\n    def premium(self, age):\n        return self.rate(age) * self.cover / 1000\n\n# Funeral, Life, Disability, make...\n\n# file: main.py\nfrom catalogue import make\n",
+ "<p><code>class Life(Product):</code> inherits everything from Product, and only needs its own <code>rate</code>. A subclass's <code>__init__</code> can check its arguments, then call <code>super().__init__(cover)</code> to do the rest.</p>"
+ "<p>A dict from code to class makes <code>make</code> short: <code>{\"FUN\": Funeral, \"LIF\": Life, \"DIS\": Disability}[code](cover)</code>, once you've raised for unknown codes.</p>")
+
+# ---- stage 7: simulation and statistics
+desk("seedpractice", "Retention forecast", 8.0, "Practice: seeded draws month by month, and running totals of True",
+ "<p>The CFO wants to know how much of the book will still be here in a year. Each policy has its own monthly chance of lapsing, <code>lapse_prob</code>. Once a policy lapses it's gone for good.</p>"
+ "<p>To match finance's numbers, draw like this: <code>np.random.default_rng(seed).random((12, n))</code> (one row per month, one column per policy). A policy lapses in a month if its draw is below its <code>lapse_prob</code>.</p>"
+ "<p>Report how many policies are still in force at the end of each month, the share left after 12 months, and their premium.</p>",
+ [["lapse_prob", "numpy array: each policy's chance of lapsing in a month"], ["premium", "numpy array: each policy's premium"], ["seed", "today's seed"]],
+ [["inforce", "policies still in force after each of the 12 months"], ["retention", "share still in force after 12 months"], ["premium_kept", "premium of the policies still in force"]],
+ "rng = np.random.default_rng(seed)\nlapse_now = rng.random((12, len(lapse_prob))) < lapse_prob\ngone = ...   # True from the month a policy lapses onwards\ninforce = ...\nretention = ...\npremium_kept = ...\n",
+ "<p><code>np.logical_or.accumulate(lapse_now, axis=0)</code> runs an \"or\" down each column: once a True appears, every month after it is True too.</p>"
+ "<p>Then <code>len(lapse_prob) - gone.sum(axis=1)</code> counts the survivors month by month, and <code>~gone[-1]</code> picks the ones still here at the end.</p>")
+
+desk("aggregate", "Hail season", 10.0, "Distributions: Poisson counts with lognormal sizes",
+ "<p>The motor book's hail cover: in a season the number of claims is <b>Poisson</b> (averaging <code>expected_claims</code>), and each claim's size is <b>lognormal</b> with parameters <code>mu</code> and <code>sigma</code>.</p>"
+ "<p>Simulate <code>sims</code> seasons. To match the reinsurer, use one generator and draw all the counts first, then every claim's size in one call: <code>rng.poisson(expected_claims, sims)</code>, then <code>rng.lognormal(mu, sigma, counts.sum())</code>. The first <code>counts[0]</code> sizes belong to season 0, the next <code>counts[1]</code> to season 1, and so on.</p>"
+ "<p>Report every season's total, their average, and the share of seasons over the <code>budget</code>.</p>",
+ [["expected_claims", "average claims in a season"], ["mu", "lognormal mu of a claim's size"], ["sigma", "lognormal sigma"], ["seed", "today's seed"], ["sims", "seasons to simulate"], ["budget", "what the season's claims are budgeted at"]],
+ [["totals", "total claims in each simulated season"], ["mean_total", "their average"], ["p_over", "share of seasons over budget"]],
+ "rng = np.random.default_rng(seed)\ncounts = rng.poisson(expected_claims, sims)\nsizes = rng.lognormal(mu, sigma, counts.sum())\ntotals = ...\nmean_total = ...\np_over = ...\n",
+ "<p><code>np.repeat(np.arange(sims), counts)</code> labels every claim with its season: season 0 repeated <code>counts[0]</code> times, and so on.</p>"
+ "<p><code>np.bincount(labels, weights=sizes, minlength=sims)</code> then adds up the sizes for each label, seasons with no claims included.</p>")
+
+desk("mcci", "How sure are we?", 8.0, "Confidence intervals: the standard error of a simulated mean",
+ "<p>Pricing simulated <code>sims</code> years of a group scheme's claims cost and quoted the average. The CFO asks the right question: <i>how sure are we?</i></p>"
+ "<ul><li>Draw the years with <code>np.random.default_rng(seed).lognormal(mu, sigma, sims)</code>.</li>"
+ "<li>The standard error of the mean is the sample standard deviation (<code>ddof=1</code>) over the square root of <code>sims</code>.</li>"
+ "<li>The 95% confidence interval is the mean less and plus 1.96 standard errors.</li>"
+ "<li>To get the half-width of that interval down to <code>target</code>, you'd need (1.96 &times; sd / target)&sup2; simulations, rounded up.</li></ul>",
+ [["mu", "lognormal mu"], ["sigma", "lognormal sigma"], ["seed", "today's seed"], ["sims", "years simulated"], ["target", "the half-width the CFO would like"]],
+ [["mean_cost", "the simulated average"], ["se", "its standard error"], ["ci_low", "bottom of the 95% interval"], ["ci_high", "top of the 95% interval"], ["sims_needed", "simulations needed for the target half-width (a whole number)"]],
+ "costs = np.random.default_rng(seed).lognormal(mu, sigma, sims)\nmean_cost = ...\nse = ...\nci_low = ...\nci_high = ...\nsims_needed = ...\n",
+ "<p><code>costs.std(ddof=1)</code> is the sample standard deviation. <code>np.sqrt</code> and <code>np.ceil</code> do the rest; wrap the last one in <code>int(...)</code>.</p>"
+ "<p>Notice the square root: four times the simulations only halves the interval.</p>")
+
+desk("bootstrap", "Bootstrap the average claim", 9.0, "Practice: resampling with rng.choice",
+ "<p>We only have this year's claims, and the reinsurer wants a range for the average claim, not one number. The <b>bootstrap</b> fakes many more years from the one we have: draw the same number of claims again, <i>with replacement</i>, and take the mean. Do that <code>B</code> times.</p>"
+ "<p>To match their numbers, draw all of it in one call: <code>np.random.default_rng(seed).choice(claims, (B, len(claims)))</code>, one resample per row. The 95% range runs from the 2.5th to the 97.5th percentile of the resampled means.</p>",
+ [["claims", "numpy array: this year's claims"], ["seed", "today's seed"], ["B", "how many resamples"]],
+ [["boot_means", "the mean of each resample"], ["ci_low", "2.5th percentile of boot_means"], ["ci_high", "97.5th percentile of boot_means"]],
+ "rng = np.random.default_rng(seed)\nresamples = rng.choice(claims, (B, len(claims)))\nboot_means = ...\nci_low = ...\nci_high = ...\n",
+ "<p><code>.mean(axis=1)</code> averages along each row, so one line gives all <code>B</code> means.</p>"
+ "<p><code>np.percentile(boot_means, [2.5, 97.5])</code> gives both ends at once.</p>")
+
+desk("fitmom", "Fit the claim sizes", 8.0, "Fitting a distribution: the method of moments",
+ "<p>Reinsurance pricing needs a model for claim sizes, not just a list. Fit a <b>lognormal</b> to this year's claims by matching its mean and variance (the <b>method of moments</b>):</p>"
+ "<ul><li>&sigma;&sup2; = ln(1 + variance / mean&sup2;), using <code>claims.var()</code> (it divides by n);</li><li>&mu; = ln(mean) &minus; &sigma;&sup2; / 2.</li></ul>"
+ "<p>Then compare: the model's chance that a claim is over <code>limit</code>, which is 1 minus the normal CDF of (ln(limit) &minus; &mu;) / &sigma;, against the share of real claims over it.</p>",
+ [["claims", "numpy array: this year's claim sizes"], ["limit", "the reinsurance limit"]],
+ [["mu", "fitted mu"], ["sigma", "fitted sigma"], ["p_model", "the model's chance of a claim over the limit"], ["p_observed", "the share of real claims over the limit"]],
+ "from statistics import NormalDist\n\nmean = claims.mean()\nvar = claims.var()\nsigma = ...\nmu = ...\np_model = ...\np_observed = ...\n",
+ "<p>Python's <code>statistics.NormalDist</code> is a normal distribution: <code>NormalDist().cdf(z)</code> is the standard normal CDF, and <code>NormalDist(mu, sigma).cdf(np.log(limit))</code> does the shift for you.</p>"
+ "<p>The share over the limit is a mask's mean, as always.</p>")
+
+desk("trend", "Claims inflation", 2.0, "Practice: fitting a trend with np.polyfit",
+ "<p>Average claims creep up every year. Fit the trend so pricing can load for it:</p>"
+ "<ul><li>average claim per year from the <code>claims</code> table;</li><li>fit a straight line to the <i>log</i> of those averages against the year with <code>np.polyfit(years, np.log(avg), 1)</code>, which gives back the slope, then the intercept;</li>"
+ "<li>yearly inflation = e<sup>slope</sup> &minus; 1, and the projected average claim for 2026 = e<sup>intercept + slope &times; 2026</sup>.</li></ul>",
+ [["claims", "DataFrame: claim_id, year, amount"]],
+ [["avg_by_year", "average claim per year (a Series)"], ["inflation", "fitted yearly inflation, like 0.06"], ["projected", "the projected average claim for 2026"]],
+ "avg_by_year = ...\nslope, intercept = np.polyfit(avg_by_year.index, np.log(avg_by_year), 1)\ninflation = ...\nprojected = ...\n",
+ "<p>Growth by a fixed percentage is a straight line once you take logs, which is why the fit is on <code>np.log(avg)</code>.</p>"
+ "<p><code>np.exp</code> undoes the log at the end.</p>")
+
+desk("chisq", "Is the table still right?", 9.0, "Testing a model: a chi-square statistic and a simulated p-value",
+ "<p>Every year we check whether our mortality table still fits. Compare deaths in each age band with what the table expects:</p>"
+ "<ul><li>expected deaths = lives &times; qx in each band;</li><li>the <b>chi-square statistic</b> = the sum over bands of (actual &minus; expected)&sup2; / expected;</li>"
+ "<li>to judge it, simulate <code>sims</code> years in which the table <i>is</i> right: <code>np.random.default_rng(seed).binomial(lives, qx, (sims, 6))</code>, and work out the same statistic for each;</li>"
+ "<li>the <b>p-value</b> is the share of simulated statistics at least as big as ours.</li></ul>"
+ "<p>A p-value under 0.05 means the table is unlikely to be right: the verdict is <code>\"review\"</code>. Otherwise it's <code>\"keep\"</code>.</p>",
+ [["bands", "the six age bands, as text"], ["lives", "numpy array: lives in each band"], ["deaths", "numpy array: deaths in each band"], ["qx", "numpy array: the table's qx for each band"], ["seed", "today's seed"], ["sims", "years to simulate"]],
+ [["expected", "expected deaths per band"], ["stat", "the chi-square statistic"], ["p_value", "share of simulated statistics at least as big"], ["verdict", "\"review\" if p_value < 0.05, else \"keep\""]],
+ "expected = ...\nstat = ...\nD = np.random.default_rng(seed).binomial(lives, qx, (sims, 6))\nsim_stats = ...\np_value = ...\nverdict = ...\n",
+ "<p>The formula for <code>stat</code> works on a whole row of simulated deaths too: with <code>D</code> as a (sims, 6) table, broadcasting does every year at once and <code>.sum(axis=1)</code> adds across the bands.</p>"
+ "<p>A conditional expression picks the verdict: <code>\"review\" if p_value &lt; 0.05 else \"keep\"</code>.</p>")
+
+desk("supersim", "Super boss: The reinsurance treaty", 16.0, "Super boss: compound simulation, per-claim treaties, quantiles and a decision",
+ "<p>The board has to choose next year's reinsurance, and it's your model that decides. Simulate <code>sims</code> years of claims: Poisson counts (<code>expected_claims</code>), lognormal sizes (<code>mu</code>, <code>sigma</code>). One generator; all the counts first, then every size in one call.</p>"
+ "<ul><li><b>none</b>: we keep every claim.</li>"
+ "<li><b>xl</b> (excess of loss, per claim): the reinsurer pays the part of each claim above <code>retention</code>, up to <code>xl_limit</code>; we pay <code>xl_premium</code> for it.</li>"
+ "<li><b>quota</b> (quota share): the reinsurer pays <code>qs_share</code> of every claim; we pay <code>qs_premium</code>.</li></ul>"
+ "<p><code>net</code>: our cost in each year under each option, a <code>(sims, 3)</code> array with columns in the order none, xl, quota (claims we keep plus the reinsurance premium). Then each option's mean and 99.5th percentile, and the option with the lowest <b>mean + cost_of_capital &times; (99.5th percentile &minus; mean)</b>, as <code>\"none\"</code>, <code>\"xl\"</code> or <code>\"quota\"</code>.</p>",
+ [["expected_claims", "average claims a year"], ["mu", "lognormal mu"], ["sigma", "lognormal sigma"], ["seed", "today's seed"], ["sims", "years to simulate"],
+  ["retention", "the XL treaty's retention per claim"], ["xl_limit", "the most the XL treaty pays on one claim"], ["xl_premium", "the XL treaty's price"],
+  ["qs_share", "the share the quota share takes"], ["qs_premium", "the quota share's price"], ["cost_of_capital", "what each rand of capital costs a year"]],
+ [["net", "(sims, 3): our cost each year under none, xl and quota"], ["mean_net", "the three means"], ["var995", "the three 99.5th percentiles"], ["best", "\"none\", \"xl\" or \"quota\""]],
+ "rng = np.random.default_rng(seed)\ncounts = rng.poisson(expected_claims, sims)\nx = rng.lognormal(mu, sigma, counts.sum())\nyear = np.repeat(np.arange(sims), counts)\n# what the XL treaty pays on each claim, then add up by year...\nnet = ...\nmean_net = ...\nvar995 = ...\nbest = ...\n",
+ "<p>Work per claim, then add up per year: <code>np.minimum(np.maximum(x - retention, 0), xl_limit)</code> is the XL recovery on every claim, and <code>np.bincount(year, weights=..., minlength=sims)</code> totals anything by year.</p>"
+ "<p><code>np.column_stack([a, b, c])</code> puts three columns side by side; <code>np.quantile(net, 0.995, axis=0)</code> does all three at once, and <code>argmin</code> picks the winner.</p>")
+
 STAGES = [
  {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "reconcile",
   "groups": [["Loops and running totals", ["billing", "biggest", "avgprem", "bankbal"]],
@@ -924,22 +1184,36 @@ STAGES = [
              ["Reports with f-strings", ["fstring", "statement"]],
              ["Comprehensions", ["compfilter", "dictcomp", "compnest"]]],
   "blurb": "Python's own toolbox opens: try and except, CSV and JSON files, dates, regular expressions, tidy reports and comprehensions."},
- {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "pandas"], "boss": "bordereau",
-  "tasks": ["reports", "agents", "experience", "cleanup", "boardpack"],
-  "blurb": "pandas opens: DataFrames, groupby, merge and cleaning messy text."},
- {"id": "oop", "name": "Classes, charts and tests", "need": 3, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "portfolio",
-  "tasks": ["products", "office", "wallchart", "codereview", "launch"],
-  "blurb": "Your own classes, matplotlib charts for the office wall, and tests that catch a colleague's bugs."},
- {"id": "sim", "name": "Simulation", "need": 2, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "solvency",
-  "tasks": ["risk", "catastrophe", "orsa"],
-  "blurb": "Seeded random numbers and Monte Carlo. Beat the solvency boss to win the corner office."},
+ {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "toolkit", "pandas"], "boss": "bordereau",
+  "groups": [["Picking rows and making columns", ["bigcover", "newcols"]],
+             ["groupby", ["reports", "agents", "multiagg"]],
+             ["merge", ["experience", "joinrates", "boardpack"]],
+             ["Cleaning text and dates", ["cleanup", "pdates"]],
+             ["Reading files and pivot tables", ["readcsv", "pivot"]]],
+  "blurb": "pandas opens: DataFrames, groupby, merge, cleaning text and dates, CSV files and pivot tables."},
+ {"id": "oop", "name": "Classes, modules and tests", "need": 3, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "portfolio",
+  "groups": [["Classes", ["products", "office", "policyclass", "launch"]],
+             ["Type hints and docstrings", ["typed1", "typed2"]],
+             ["Your own modules", ["modules1", "modules2"]],
+             ["Charts", ["wallchart", "linechart"]],
+             ["Tests", ["codereview", "testfix"]]],
+  "blurb": "Your own classes, type hints and docstrings, module files you import, matplotlib charts and tests that catch bugs."},
+ {"id": "sim", "name": "Simulation and statistics", "need": 2, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "solvency",
+  "groups": [["Seeded simulation", ["risk", "seedpractice", "orsa"]],
+             ["Distributions", ["catastrophe", "aggregate"]],
+             ["Confidence intervals", ["mcci", "bootstrap"]],
+             ["Fitting a model", ["fitmom", "trend"]],
+             ["Testing a model", ["chisq"]]],
+  "blurb": "Seeded Monte Carlo, Poisson and lognormal claims, confidence intervals, the bootstrap, fitting and testing a model. Beat the solvency boss to win the corner office."},
 ]
 
 # Each stage's optional super boss: very hard, opens once the stage's boss is beaten, and opens nothing itself.
-SUPERS = {"python": "superpy", "numpy": "supernumpy", "lookups": "superlookup", "toolkit": "supertoolkit"}
+SUPERS = {"python": "superpy", "numpy": "supernumpy", "lookups": "superlookup", "toolkit": "supertoolkit",
+          "pandas": "superpandas", "oop": "superoop", "sim": "supersim"}
 # Tasks whose work is one row at a time by nature (parsing text, a ledger in order): their Efficient bar grows with the rows.
 SEQ = {"superpy", "safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "agecalc", "graceperiod",
-       "regexids", "regexphone", "statement", "monthclose", "supertoolkit"}
+       "regexids", "regexphone", "statement", "monthclose", "supertoolkit",
+       "policyclass", "typed2", "modules1", "modules2", "superoop"}
 for st in STAGES:
     if st["id"] in SUPERS:
         st["super"] = SUPERS[st["id"]]
@@ -967,7 +1241,7 @@ EVENTS = [
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
 # Optional tasks that stretch further than the basics, marked "harder" in the list. They pay more.
-HARDER = {"fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "outliers", "renewals", "fullval", "boardpack", "launch", "orsa"}
+HARDER = {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "outliers", "renewals", "fullval", "boardpack", "launch", "orsa"}
 # These were the bosses before the bosses got their own problems. A save that beat one keeps its stage open.
 OLD_BOSSES = {"toolkit": "monthclose", "python": "monthend", "numpy": "renewals", "lookups": "fullval", "pandas": "boardpack", "oop": "launch", "sim": "orsa"}
 
@@ -984,33 +1258,33 @@ SHOP = [
   "blurb": "Three times the rows again. Worth it once your scripts hand whole arrays to numpy, because then a bigger book costs no extra wages."},
  {"id": "book10000", "kind": "book", "cat": "books", "name": "Grow the book to 10 000 policies", "price": 12000000, "needs": "stage:3", "book": 10000,
   "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."},
- {"id": "book30000", "kind": "book", "cat": "books", "name": "Grow the book to 30 000 policies", "price": 180000000, "needs": "stage:6", "book": 30000,
+ {"id": "book30000", "kind": "book", "cat": "books", "name": "Grow the book to 30 000 policies", "price": 400000000, "needs": "stage:6", "book": 30000,
   "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
  # Upgrades come in tiers: each tier opens at a later stage, once you own the one before ("after").
  # Early tiers are small, so the game's balance comes from your scripts, not the shop.
  {"id": "juniors", "kind": "perk", "cat": "staff", "name": "Hire junior clerks I", "price": 4000, "needs": "stage:1", "effect": {"wage": 0.95}, "blurb": "Wages drop 5%, from R0.100 to R0.095 a tick. Small, but it adds up while your scripts still loop."},
  {"id": "juniors2", "kind": "perk", "cat": "staff", "name": "Hire junior clerks II", "price": 150000, "needs": "stage:2", "effect": {"wage": 0.93}, "blurb": "Wages drop another 7%, from R0.095 to R0.088 a tick.", "after": "juniors"},
- {"id": "juniors3", "kind": "perk", "cat": "staff", "name": "Hire junior clerks III", "price": 2000000, "needs": "stage:5", "effect": {"wage": 0.9}, "blurb": "Wages drop another 10%, from R0.088 to R0.080 a tick.", "after": "juniors2"},
+ {"id": "juniors3", "kind": "perk", "cat": "staff", "name": "Hire junior clerks III", "price": 20000000, "needs": "stage:5", "effect": {"wage": 0.9}, "blurb": "Wages drop another 10%, from R0.088 to R0.080 a tick.", "after": "juniors2"},
  {"id": "overtime", "kind": "perk", "cat": "staff", "name": "Overtime budget I", "price": 1500000, "needs": "stage:3", "effect": {"closing": 130000}, "blurb": "Closing time moves from 100 000 to 130 000 ticks, so a slow script gets a little longer before it jams. A loop still pays a tick of wages per row."},
- {"id": "overtime2", "kind": "perk", "cat": "staff", "name": "Overtime budget II", "price": 30000000, "needs": "stage:6", "effect": {"closing": 200000}, "blurb": "Closing time moves to 200 000 ticks.", "after": "overtime"},
+ {"id": "overtime2", "kind": "perk", "cat": "staff", "name": "Overtime budget II", "price": 150000000, "needs": "stage:6", "effect": {"closing": 200000}, "blurb": "Closing time moves to 200 000 ticks.", "after": "overtime"},
  {"id": "express", "kind": "perk", "cat": "speed", "name": "Express post room I", "price": 4000000, "needs": "stage:3", "effect": {"day": 0.93}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 3.0 to 2.8 seconds, about 8% more days a minute."},
- {"id": "express2", "kind": "perk", "cat": "speed", "name": "Express post room II", "price": 12000000, "needs": "stage:5", "effect": {"day": 0.9}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.8 to 2.5 seconds, about 11% more days a minute.", "after": "express"},
- {"id": "express3", "kind": "perk", "cat": "speed", "name": "Express post room III", "price": 80000000, "needs": "stage:7", "effect": {"day": 0.88}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.5 to 2.2 seconds, about 14% more days a minute.", "after": "express2"},
+ {"id": "express2", "kind": "perk", "cat": "speed", "name": "Express post room II", "price": 60000000, "needs": "stage:5", "effect": {"day": 0.9}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.8 to 2.5 seconds, about 11% more days a minute.", "after": "express"},
+ {"id": "express3", "kind": "perk", "cat": "speed", "name": "Express post room III", "price": 400000000, "needs": "stage:7", "effect": {"day": 0.88}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.5 to 2.2 seconds, about 14% more days a minute.", "after": "express2"},
  {"id": "legal", "kind": "perk", "cat": "crisis", "name": "In-house legal team I", "price": 60000, "needs": "stage:2", "effect": {"fine": 0.85}, "blurb": "Fines for a jammed task drop 15%, crisis or not."},
- {"id": "legal2", "kind": "perk", "cat": "crisis", "name": "In-house legal team II", "price": 5000000, "needs": "stage:5", "effect": {"fine": 0.75}, "blurb": "Fines drop another 25%, to about two thirds of the full fine.", "after": "legal"},
+ {"id": "legal2", "kind": "perk", "cat": "crisis", "name": "In-house legal team II", "price": 30000000, "needs": "stage:5", "effect": {"fine": 0.75}, "blurb": "Fines drop another 25%, to about two thirds of the full fine.", "after": "legal"},
  {"id": "drplan", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan I", "price": 100000, "needs": "stage:2", "effect": {"crisis_days": 0.8}, "blurb": "Crises last a fifth fewer shift days (rounded up). They still come as often."},
- {"id": "drplan2", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan II", "price": 8000000, "needs": "stage:5", "effect": {"crisis_days": 0.75}, "blurb": "Crises shrink again, to about 60% of their full length.", "after": "drplan"},
+ {"id": "drplan2", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan II", "price": 40000000, "needs": "stage:5", "effect": {"crisis_days": 0.75}, "blurb": "Crises shrink again, to about 60% of their full length.", "after": "drplan"},
  {"id": "training", "kind": "perk", "cat": "bonus", "name": "Training budget I", "price": 2000, "needs": "stage:1", "effect": {"peek": 0.9}, "blurb": "Every \"Show one way\" answer costs 10% less."},
  {"id": "training2", "kind": "perk", "cat": "bonus", "name": "Training budget II", "price": 800000, "needs": "stage:3", "effect": {"peek": 0.8}, "blurb": "\"Show one way\" answers cost another 20% less.", "after": "training"},
  {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Three-star client programme I", "price": 250000, "needs": "stage:2", "effect": {"gold_fee": 1.05}, "blurb": "Tasks with all three stars earn 5% more in fees every day. A reason to go back and polish old scripts."},
- {"id": "goldclients2", "kind": "perk", "cat": "bonus", "name": "Three-star client programme II", "price": 8000000, "needs": "stage:5", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 16% over the base fee in all.", "after": "goldclients"},
- {"id": "goldclients3", "kind": "perk", "cat": "bonus", "name": "Three-star client programme III", "price": 45000000, "needs": "stage:7", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 27% over the base fee in all.", "after": "goldclients2"},
+ {"id": "goldclients2", "kind": "perk", "cat": "bonus", "name": "Three-star client programme II", "price": 60000000, "needs": "stage:5", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 16% over the base fee in all.", "after": "goldclients"},
+ {"id": "goldclients3", "kind": "perk", "cat": "bonus", "name": "Three-star client programme III", "price": 300000000, "needs": "stage:7", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 27% over the base fee in all.", "after": "goldclients2"},
  # The office itself: nothing changes but the view. Something to save up for late on.
- {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 25000000, "needs": "stage:5", "icon": "☕",
+ {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 100000000, "needs": "stage:5", "icon": "☕",
   "blurb": "For the office. Changes nothing but morale. Shows on the office floor."},
- {"id": "garden", "kind": "office", "cat": "office", "name": "Rooftop garden", "price": 400000000, "needs": "stage:7", "icon": "🌿",
+ {"id": "garden", "kind": "office", "cat": "office", "name": "Rooftop garden", "price": 1500000000, "needs": "stage:7", "icon": "🌿",
   "blurb": "For the office. Shows on the office floor."},
- {"id": "jet", "kind": "office", "cat": "office", "name": "Company jet", "price": 1500000000, "needs": "stage:7", "icon": "✈",
+ {"id": "jet", "kind": "office", "cat": "office", "name": "Company jet", "price": 5000000000, "needs": "stage:7", "icon": "✈",
   "blurb": "For the office, and the long game after the corner office. Shows on the office floor."},
 ]
 # What the old one-step upgrades cost. A save that owned one gets that money back once, to buy the new tiers.
@@ -1059,6 +1333,30 @@ PLAIN_HINTS = {
 
 # Hints toward the Efficient star with every tool open, shown one at a time. They point the way without giving the answer.
 GOLD_HINTS = {
+ "bigcover": ["One mask, then .loc for the rows and the column together.", "big = policies.loc[policies['sum_assured'] > retention, 'sum_assured']; len(big), (big - retention).sum(), policies['sum_assured'].nlargest(10).sum()."],
+ "newcols": ["Every column is one line on the whole table.", "df['annual'] = df['monthly_premium'] * 12 * np.where(df['smoker'], 1.25, 1.0); df['rate'] = df['annual'] / df['sum_assured'] * 1000; then a mask."],
+ "multiagg": ["One .agg call builds the whole scorecard.", "card = sales.groupby('broker').agg(n=('sale_id', 'count'), rate=('lapsed', 'mean')); card.loc[card['n'] >= min_sales, 'rate'].idxmax()."],
+ "joinrates": ["Make the band column, then merge on both keys.", "df['band'] = df['age'] // 10 * 10; df = df.merge(rates, on=['band', 'smoker']); df['new'] = df['rate'] * df['sum_assured'] / 1000."],
+ "pdates": ["Turn both columns into dates, then subtract.", "pd.to_datetime(claims['reported'], format='%d %b %Y'); delay = (reported - event).dt.days; reported.dt.month.value_counts().sort_index()."],
+ "readcsv": ["read_csv does the reading; isna and groupby do the rest.", "df = pd.read_csv('upload.csv'); len(df), df['premium'].isna().sum(), df.groupby('product')['premium'].sum()."],
+ "pivot": ["pivot_table builds the whole grid in one call.", "mix = policies.pivot_table(index='region', columns='product', values='premium', aggfunc='sum', fill_value=0); mix['Life'] / mix.sum(axis=1)."],
+ "superpandas": ["Build the full cumulative grid once, then blank the future with a mask.", "pivot_table(... fill_value=0).cumsum(axis=1); known = np.add.outer(years, np.arange(6)) <= valuation_year; factors from column sums over known rows."],
+ "policyclass": ["Arrears is one max() and a multiply; lapsed reuses it.", "max(0, month - self.paid_to) * self.monthly_premium, and month - self.paid_to >= 3."],
+ "typed1": ["np.minimum and np.maximum make the function work on the whole array.", "return np.minimum(np.maximum(amount - excess, 0), limit); total_paid = net_claim(claims, excess, limit).sum()."],
+ "typed2": ["Work out one payment, repeat it, and let the last one take the rest.", "each = round(annual / payments, 2); return [each] * (payments - 1) + [round(annual - each * (payments - 1), 2)]."],
+ "modules1": ["Band the age with // 10 * 10, then look it up in the module's table.", "rate_for: RATES[age // 10 * 10]; premium: rate_for(age) * cover / 1000; total = sum(premium(a, c) for a, c in zip(age, cover))."],
+ "modules2": ["fullmatch for ids, try/except for amounts.", "bool(re.fullmatch(r'POL-\\d{6}', code.strip())); in valid_amount: try: return float(text) > 0 except ValueError: return False."],
+ "linechart": ["The rate is one division; the chart is four lines.", "rate = lapses / inforce; ax.plot(np.arange(1, 25), rate), then set_title, set_xlabel and set_ylabel."],
+ "testfix": ["One test per rule in the spec, with numbers that a broken build gets wrong.", "A claim under the excess (0), one far over the limit (the limit), 50500 with 1000 excess (49500) and pytest.raises(ValueError) for a negative claim."],
+ "superoop": ["Each subclass only overrides rate; make is a dict lookup after a check.", "class Disability(Life): def rate(self, age): return super().rate(age) * 1.4; in make, raise ValueError when code isn't in the dict."],
+ "seedpractice": ["One draw for every month and policy, then a running 'or' down the months.", "gone = np.logical_or.accumulate(rng.random((12, n)) < lapse_prob, axis=0); inforce = n - gone.sum(axis=1)."],
+ "aggregate": ["Label every claim with its season, then add up by label.", "season = np.repeat(np.arange(sims), counts); totals = np.bincount(season, weights=sizes, minlength=sims)."],
+ "mcci": ["Mean, sample sd and a square root: everything else follows.", "se = costs.std(ddof=1) / np.sqrt(sims); mean_cost ± 1.96 * se; int(np.ceil((1.96 * sd / target) ** 2))."],
+ "bootstrap": ["All the resamples are one (B, n) draw; all the means are one .mean(axis=1).", "boot_means = rng.choice(claims, (B, len(claims))).mean(axis=1); np.percentile(boot_means, [2.5, 97.5])."],
+ "fitmom": ["Two formulas and a normal CDF.", "sigma = np.sqrt(np.log(1 + var / mean**2)); mu = np.log(mean) - sigma**2 / 2; 1 - NormalDist(mu, sigma).cdf(np.log(limit))."],
+ "trend": ["One groupby, one polyfit on the logs.", "avg = claims.groupby('year')['amount'].mean(); slope, b = np.polyfit(avg.index, np.log(avg), 1); np.exp(slope) - 1."],
+ "chisq": ["The same formula works on one row or on all the simulated rows at once.", "stat = ((deaths - e) ** 2 / e).sum(); sim = ((D - e) ** 2 / e).sum(axis=1); p_value = (sim >= stat).mean()."],
+ "supersim": ["Work per claim, add up per year with bincount, then compare columns.", "rec = np.minimum(np.maximum(x - retention, 0), xl_limit); gross = np.bincount(year, x, sims); net columns: gross, gross - xl_rec + xl_premium, (1 - qs_share) * gross + qs_premium."],
  "fraudflags": ["Each rule is a mask on the whole array; join them, then filter.", "flagged = (claim > 3 * avg_claim) | ((days_since_start < 60) & ~hospital)."],
  "unclaimed": ["One mask picks the unpaid deaths; every answer is that mask used once.", "u = died & ~paid, then benefit[u].sum(), days_since_death[u].max() and (u & (days_since_death > 365)).sum()."],
  "discounts": ["np.select picks a rate for every client at once.", "np.select([years >= 10, years >= 5, years >= 2], [0.15, 0.10, 0.05], 0.0)."],
@@ -1177,7 +1475,9 @@ for d in D:
         assert a["correct"] and b["correct"], d["id"]
         slope = (b["ticks"] - a["ticks"]) / max(1, b["rows"] - a["rows"])
         d["eff_lin"] = [round(a["ticks"] - slope * a["rows"], 2), round(slope, 4)]
-    d["rows_kind"] = "fifth" if d["id"] in engine.ROWS_FIFTH else "cap" if d["id"] in engine.ROWS_CAP else "all"
+    i = d["id"]
+    d["rows_kind"] = ("fifth" if i in engine.ROWS_FIFTH else "cap" if i in engine.ROWS_CAP else "double" if i in engine.ROWS_DOUBLE
+                      else "members" if i in engine.ROWS_MEMBERS else "claims" if i in engine.ROWS_CLAIMS else "all")
 
 here = os.path.dirname(os.path.abspath(__file__))
 stage_ids = lambda st: st["tasks"] + [st["boss"]] + ([st["super"]] if st.get("super") else [])

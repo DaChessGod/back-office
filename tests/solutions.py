@@ -1805,3 +1805,514 @@ with open("breaches.csv", "w") as f:
         f.write(f"{c},{d}\\n")
 """
 _add("supertoolkit", loop=_AUDIT, fast=_AUDIT, wrong=_AUDIT.replace('        if line == "" or line in seen:\n            continue\n        seen.add(line)\n', '        if line == "":\n            continue\n'))
+
+# ---- stage 5: pandas practice
+_add("bigcover",
+loop="""n_ceded = 0
+ceded_amount = 0
+for sa in policies["sum_assured"]:
+    if sa > retention:
+        n_ceded += 1
+        ceded_amount += sa - retention
+top10_total = policies["sum_assured"].sort_values(ascending=False).head(10).sum()
+""",
+fast="""over = policies.loc[policies["sum_assured"] > retention, "sum_assured"]
+n_ceded = len(over)
+ceded_amount = (over - retention).sum()
+top10_total = policies["sum_assured"].nlargest(10).sum()
+""",
+wrong="""over = policies.loc[policies["sum_assured"] >= retention, "sum_assured"]
+n_ceded = len(over)
+ceded_amount = over.sum()
+top10_total = policies["sum_assured"].nlargest(10).sum()
+""")
+_add("newcols",
+loop="""annual_total = 0
+n_review = 0
+review_premium = 0
+for row in policies.itertuples():
+    a = row.monthly_premium * 12 * (1.25 if row.smoker else 1.0)
+    annual_total += a
+    if a / row.sum_assured * 1000 > limit:
+        n_review += 1
+        review_premium += a
+""",
+fast="""df = policies.assign(annual=policies["monthly_premium"] * 12 * np.where(policies["smoker"], 1.25, 1.0))
+df["rate"] = df["annual"] / df["sum_assured"] * 1000
+review = df[df["rate"] > limit]
+annual_total = df["annual"].sum()
+n_review = len(review)
+review_premium = review["annual"].sum()
+""",
+wrong="""df = policies.assign(annual=policies["monthly_premium"] * 12)
+df["rate"] = df["annual"] / df["sum_assured"] * 1000
+review = df[df["rate"] > limit]
+annual_total = df["annual"].sum()
+n_review = len(review)
+review_premium = review["annual"].sum()
+""")
+_add("multiagg",
+loop="""cnt = {}
+lap = {}
+for b, l in zip(sales["broker"], sales["lapsed"]):
+    cnt[b] = cnt.get(b, 0) + 1
+    lap[b] = lap.get(b, 0) + l
+n_sales = pd.Series(cnt)
+lapse_rate = pd.Series(lap) / n_sales
+worst_broker = lapse_rate[n_sales >= min_sales].idxmax()
+""",
+fast="""card = sales.groupby("broker").agg(n=("sale_id", "count"), rate=("lapsed", "mean"))
+n_sales = card["n"]
+lapse_rate = card["rate"]
+worst_broker = card.loc[card["n"] >= min_sales, "rate"].idxmax()
+""",
+wrong="""card = sales.groupby("broker").agg(n=("sale_id", "count"), rate=("lapsed", "mean"))
+n_sales = card["n"]
+lapse_rate = card["rate"]
+worst_broker = card["rate"].idxmax()
+""")
+_add("joinrates",
+loop="""rt = {}
+for b, s, r in zip(rates["band"], rates["smoker"], rates["rate"]):
+    rt[(b, s)] = r
+total_new = 0
+n_up = 0
+ch = {}
+for row in policies.itertuples():
+    new = rt[(row.age // 10 * 10, row.smoker)] * row.sum_assured / 1000
+    total_new += new
+    n_up += new > row.premium
+    ch[row.region] = ch.get(row.region, 0) + new - row.premium
+change_by_region = pd.Series(ch)
+""",
+fast="""df = policies.assign(band=policies["age"] // 10 * 10).merge(rates, on=["band", "smoker"])
+df["new"] = df["rate"] * df["sum_assured"] / 1000
+total_new = df["new"].sum()
+n_up = (df["new"] > df["premium"]).sum()
+change_by_region = (df["new"] - df["premium"]).groupby(df["region"]).sum()
+""",
+wrong="""df = policies.assign(band=policies["age"] // 10 * 10).merge(rates[rates["smoker"] == "N"], on="band")
+df["new"] = df["rate"] * df["sum_assured"] / 1000
+total_new = df["new"].sum()
+n_up = (df["new"] > df["premium"]).sum()
+change_by_region = (df["new"] - df["premium"]).groupby(df["region"]).sum()
+""")
+_add("pdates",
+loop="""from datetime import date, datetime
+delays = []
+months = {}
+for e, r in zip(claims["event_date"], claims["reported"]):
+    rd = datetime.strptime(r, "%d %b %Y").date()
+    delays.append((rd - date.fromisoformat(e)).days)
+    months[rd.month] = months.get(rd.month, 0) + 1
+mean_delay = sum(delays) / len(delays)
+n_late = len([d for d in delays if d > 90])
+by_month = pd.Series(months)
+""",
+fast="""rep = pd.to_datetime(claims["reported"], format="%d %b %Y")
+delay = (rep - pd.to_datetime(claims["event_date"])).dt.days
+mean_delay = delay.mean()
+n_late = (delay > 90).sum()
+by_month = rep.dt.month.value_counts()
+""",
+wrong="""rep = pd.to_datetime(claims["reported"], format="%d %b %Y")
+delay = (rep - pd.to_datetime(claims["event_date"])).dt.days
+mean_delay = delay.mean()
+n_late = (delay >= 90).sum()
+by_month = pd.to_datetime(claims["event_date"]).dt.month.value_counts()
+""")
+_add("readcsv",
+loop="""import csv
+n_rows = 0
+n_missing = 0
+by = {}
+with open("upload.csv") as f:
+    for row in csv.DictReader(f):
+        n_rows += 1
+        if row["premium"] == "":
+            n_missing += 1
+            by[row["product"]] = by.get(row["product"], 0)
+        else:
+            by[row["product"]] = by.get(row["product"], 0) + float(row["premium"])
+premium_by_product = pd.Series(by)
+""",
+fast="""df = pd.read_csv("upload.csv")
+n_rows = len(df)
+n_missing = df["premium"].isna().sum()
+premium_by_product = df.groupby("product")["premium"].sum()
+""",
+wrong="""df = pd.read_csv("upload.csv").dropna()
+n_rows = len(df)
+n_missing = df["premium"].isna().sum()
+premium_by_product = df.groupby("product")["premium"].sum()
+""")
+_add("pivot",
+loop="""mix = pd.DataFrame(0.0, index=sorted(set(policies["region"])), columns=sorted(set(policies["product"])))
+for r, p, x in zip(policies["region"], policies["product"], policies["premium"]):
+    mix.loc[r, p] += x
+life_share = mix["Life"] / mix.sum(axis=1)
+""",
+fast="""mix = policies.pivot_table(index="region", columns="product", values="premium", aggfunc="sum", fill_value=0)
+life_share = mix["Life"] / mix.sum(axis=1)
+""",
+wrong="""mix = policies.pivot_table(index="region", columns="product", values="premium", aggfunc="mean", fill_value=0)
+life_share = mix["Life"] / mix.sum(axis=1)
+""")
+_TRI = """p = payments.drop_duplicates()
+p = p.assign(ay=pd.to_datetime(p["accident_date"]).dt.year, py=pd.to_datetime(p["paid_date"]).dt.year)
+p = p[p["py"] <= valuation_year]
+p["dev"] = p["py"] - p["ay"]
+inc = p.pivot_table(index="ay", columns="dev", values="amount", aggfunc="sum", fill_value=0)
+cum = inc.reindex(columns=range(6), fill_value=0).cumsum(axis=1)
+known = np.add.outer(cum.index.values, np.arange(6)) <= valuation_year
+triangle = cum.where(known)
+factors = np.array([cum.loc[known[:, j + 1], j + 1].sum() / cum.loc[known[:, j + 1], j].sum() for j in range(5)])
+last = valuation_year - cum.index.values
+latest = np.array([cum.iloc[i, k] for i, k in enumerate(last)])
+ultimate = pd.Series(latest * np.array([np.prod(factors[k:]) for k in last]), index=cum.index)
+reserve = (ultimate - latest).sum()
+"""
+_add("superpandas", loop=_TRI, fast=_TRI, wrong=_TRI.replace("p = payments.drop_duplicates()", "p = payments"))
+
+# ---- stage 6: classes, modules, charts and tests
+_POL = """class Policy:
+    def __init__(self, policy_id, monthly_premium, paid_to):
+        self.policy_id = policy_id
+        self.monthly_premium = monthly_premium
+        self.paid_to = paid_to
+
+    def arrears(self, month):
+        return max(0, month - self.paid_to) * self.monthly_premium
+
+    def is_lapsed(self, month):
+        return month - self.paid_to >= 3
+
+policies = [Policy(*r) for r in book.itertuples(index=False)]
+total_arrears = sum([p.arrears(this_month) for p in policies])
+n_lapsed = sum([p.is_lapsed(this_month) for p in policies])
+"""
+_add("policyclass", loop=_POL, fast=_POL, wrong=_POL.replace("month - self.paid_to >= 3", "month - self.paid_to > 3"))
+_add("typed1",
+loop="""def net_claim(amount: float, excess: float, limit: float) -> float:
+    \"\"\"What we pay on one claim: less the excess, never below 0, never above the limit.\"\"\"
+    return min(max(amount - excess, 0), limit)
+
+total_paid = 0
+for c in claims:
+    total_paid += net_claim(c, excess, limit)
+""",
+fast="""def net_claim(amount: float, excess: float, limit: float) -> float:
+    \"\"\"What we pay on one claim: less the excess, never below 0, never above the limit.\"\"\"
+    return np.minimum(np.maximum(amount - excess, 0), limit)
+
+total_paid = net_claim(claims, excess, limit).sum()
+""",
+wrong="""def net_claim(amount, excess, limit):
+    return np.minimum(np.maximum(amount - excess, 0), limit)
+
+total_paid = net_claim(claims, excess, limit).sum()
+""")
+_SCH = """def schedule(annual: float, payments: int = 12) -> list[float]:
+    \"\"\"Split an annual premium into equal payments; the last one takes the rounding.\"\"\"
+    first = round(annual / payments, 2)
+    return [first] * (payments - 1) + [round(annual - first * (payments - 1), 2)]
+
+plans = [schedule(a, f) for a, f in zip(annual, payments)]
+last_payments = [p[-1] for p in plans]
+n_uneven = len([p for p in plans if abs(p[-1] - p[0]) > 0.001])
+"""
+_add("typed2", loop=_SCH, fast=_SCH, wrong=_SCH.replace("[round(annual - first * (payments - 1), 2)]", "[first]"))
+_RAT = """# file: rating.py
+RATES = {20: 1.1, 30: 1.6, 40: 2.9, 50: 5.6, 60: 10.8}
+
+def rate_for(age):
+    return RATES[age // 10 * 10]
+
+def premium(age, cover):
+    return rate_for(age) * cover / 1000
+
+# file: main.py
+from rating import premium
+total = sum([premium(a, c) for a, c in zip(age, cover)])
+"""
+_add("modules1", loop=_RAT, fast=_RAT, wrong=_RAT.replace("50: 5.6", "50: 5.0"))
+_CHK = """# file: checks.py
+import re
+
+def valid_id(code):
+    return re.fullmatch(r"POL-\\d{6}", code.strip()) is not None
+
+def valid_amount(text):
+    try:
+        return float(text) > 0
+    except ValueError:
+        return False
+
+# file: main.py
+import checks
+ok_id = [checks.valid_id(c) for c in ids]
+ok = [i and checks.valid_amount(a) for i, a in zip(ok_id, amounts)]
+n_valid = sum(ok)
+valid_total = sum([float(a) for a, k in zip(amounts, ok) if k])
+n_bad_id = len(ids) - sum(ok_id)
+"""
+_add("modules2", loop=_CHK, fast=_CHK, wrong=_CHK.replace("code.strip()", "code"))
+_add("linechart",
+loop="""rate = []
+for i in range(len(inforce)):
+    rate.append(lapses[i] / inforce[i])
+worst_month = rate.index(max(rate)) + 1
+fig, ax = plt.subplots()
+ax.plot(range(1, 25), rate)
+ax.set_title("Monthly lapse rate")
+ax.set_xlabel("Month")
+ax.set_ylabel("Lapse rate")
+""",
+fast="""rate = lapses / inforce
+worst_month = rate.argmax() + 1
+fig, ax = plt.subplots()
+ax.plot(np.arange(1, 25), rate)
+ax.set(title="Monthly lapse rate", xlabel="Month", ylabel="Lapse rate")
+""",
+wrong="""rate = lapses / inforce
+worst_month = rate.argmax() + 1
+fig, ax = plt.subplots()
+ax.plot(np.arange(1, 25), rate)
+ax.set_title("Monthly lapse rate")
+""")
+_PT = """import pytest
+
+def test_basic():
+    assert payout(12000, 1000, 50000) == 11000
+
+def test_limit():
+    assert payout(90000, 1000, 50000) == 50000
+
+def test_under_excess():
+    assert payout(500, 1000, 50000) == 0
+
+def test_order():
+    assert payout(50500, 1000, 50000) == 49500
+
+def test_negative():
+    with pytest.raises(ValueError):
+        payout(-1, 1000, 50000)
+"""
+_add("testfix", loop=_PT, fast=_PT, wrong=_PT.replace("def test_negative():\n    with pytest.raises(ValueError):\n        payout(-1, 1000, 50000)\n", ""))
+_FAM = """# file: catalogue.py
+RATES = [0.0, 0.9, 1.1, 1.6, 2.9, 5.6, 10.8, 19.5]
+
+class Product:
+    def __init__(self, cover):
+        self.cover = cover
+
+    def rate(self, age):
+        raise NotImplementedError
+
+    def premium(self, age):
+        return self.rate(age) * self.cover / 1000
+
+class Funeral(Product):
+    def __init__(self, cover):
+        if cover > 100_000:
+            raise ValueError("funeral cover is at most R100 000")
+        super().__init__(cover)
+
+    def rate(self, age):
+        return 4.5
+
+class Life(Product):
+    def rate(self, age):
+        return RATES[age // 10]
+
+class Disability(Life):
+    def rate(self, age):
+        return super().rate(age) * 1.4
+
+def make(code: str, cover: float) -> Product:
+    \"\"\"Build the right product for a code: FUN, LIF or DIS.\"\"\"
+    kinds = {"FUN": Funeral, "LIF": Life, "DIS": Disability}
+    if code not in kinds:
+        raise ValueError(f"unknown product code {code}")
+    return kinds[code](cover)
+
+# file: main.py
+from catalogue import make
+by = {}
+n_refused = 0
+for code, age, cover in zip(applications["code"], applications["age"], applications["cover"]):
+    try:
+        p = make(code, cover).premium(age)
+    except ValueError:
+        n_refused += 1
+        continue
+    by[code] = by.get(code, 0) + p
+by_product = pd.Series(by)
+total_premium = by_product.sum()
+"""
+_add("superoop", loop=_FAM, fast=_FAM, wrong=_FAM.replace("return super().rate(age) * 1.4", "return RATES[age // 10] * 1.5"))
+
+# ---- stage 7: simulation and statistics
+_add("seedpractice",
+loop="""rng = np.random.default_rng(seed)
+draws = rng.random((12, len(lapse_prob))) < lapse_prob
+alive = np.ones(len(lapse_prob), dtype=bool)
+inforce = []
+for t in range(12):
+    alive = alive & ~draws[t]
+    inforce.append(alive.sum())
+retention = inforce[-1] / len(lapse_prob)
+premium_kept = premium[alive].sum()
+""",
+fast="""gone = np.logical_or.accumulate(np.random.default_rng(seed).random((12, len(lapse_prob))) < lapse_prob, axis=0)
+inforce = len(lapse_prob) - gone.sum(axis=1)
+retention = inforce[-1] / len(lapse_prob)
+premium_kept = premium[~gone[-1]].sum()
+""",
+wrong="""gone = np.random.default_rng(seed).random((12, len(lapse_prob))) < lapse_prob
+inforce = len(lapse_prob) - gone.sum(axis=1)
+retention = inforce[-1] / len(lapse_prob)
+premium_kept = premium[~gone[-1]].sum()
+""")
+_add("aggregate",
+loop="""rng = np.random.default_rng(seed)
+counts = rng.poisson(expected_claims, sims)
+sizes = rng.lognormal(mu, sigma, counts.sum())
+totals = np.zeros(sims)
+k = 0
+for i in range(sims):
+    totals[i] = sizes[k:k + counts[i]].sum()
+    k += counts[i]
+mean_total = totals.mean()
+p_over = (totals > budget).mean()
+""",
+fast="""rng = np.random.default_rng(seed)
+counts = rng.poisson(expected_claims, sims)
+sizes = rng.lognormal(mu, sigma, counts.sum())
+totals = np.bincount(np.repeat(np.arange(sims), counts), weights=sizes, minlength=sims)
+mean_total = totals.mean()
+p_over = (totals > budget).mean()
+""",
+wrong="""rng = np.random.default_rng(seed)
+counts = rng.poisson(expected_claims, sims)
+sizes = rng.lognormal(mu, sigma, sims)
+totals = counts * sizes
+mean_total = totals.mean()
+p_over = (totals > budget).mean()
+""")
+_add("mcci",
+loop="""import math
+costs = np.random.default_rng(seed).lognormal(mu, sigma, sims)
+mean_cost = costs.mean()
+sd = costs.std(ddof=1)
+se = sd / math.sqrt(sims)
+ci_low = mean_cost - 1.96 * se
+ci_high = mean_cost + 1.96 * se
+sims_needed = math.ceil((1.96 * sd / target) ** 2)
+""",
+fast="""costs = np.random.default_rng(seed).lognormal(mu, sigma, sims)
+mean_cost, sd = costs.mean(), costs.std(ddof=1)
+se = sd / np.sqrt(sims)
+ci_low, ci_high = mean_cost - 1.96 * se, mean_cost + 1.96 * se
+sims_needed = int(np.ceil((1.96 * sd / target) ** 2))
+""",
+wrong="""costs = np.random.default_rng(seed).lognormal(mu, sigma, sims)
+mean_cost, sd = costs.mean(), costs.std(ddof=1)
+se = sd
+ci_low, ci_high = mean_cost - 1.96 * se, mean_cost + 1.96 * se
+sims_needed = int(np.ceil((1.96 * sd / target) ** 2))
+""")
+_add("bootstrap",
+loop="""rng = np.random.default_rng(seed)
+picks = rng.choice(claims, (B, len(claims)))
+boot_means = []
+for row in picks:
+    boot_means.append(row.mean())
+ci_low = np.percentile(boot_means, 2.5)
+ci_high = np.percentile(boot_means, 97.5)
+""",
+fast="""boot_means = np.random.default_rng(seed).choice(claims, (B, len(claims))).mean(axis=1)
+ci_low, ci_high = np.percentile(boot_means, [2.5, 97.5])
+""",
+wrong="""boot_means = np.random.default_rng(seed).choice(claims, (B, len(claims)), replace=False).mean(axis=1) if False else np.random.default_rng(seed).choice(claims, (B, len(claims))).mean(axis=1)
+ci_low, ci_high = np.percentile(boot_means, [5, 95])
+""")
+_add("fitmom",
+loop="""import math
+from statistics import NormalDist
+n = len(claims)
+mean = sum(claims) / n
+var = sum([(c - mean) ** 2 for c in claims]) / n
+s2 = math.log(1 + var / mean ** 2)
+mu = math.log(mean) - s2 / 2
+sigma = math.sqrt(s2)
+p_model = 1 - NormalDist().cdf((math.log(limit) - mu) / sigma)
+p_observed = len([c for c in claims if c > limit]) / n
+""",
+fast="""from statistics import NormalDist
+s2 = np.log(1 + claims.var() / claims.mean() ** 2)
+mu, sigma = np.log(claims.mean()) - s2 / 2, np.sqrt(s2)
+p_model = 1 - NormalDist(mu, sigma).cdf(np.log(limit))
+p_observed = (claims > limit).mean()
+""",
+wrong="""from statistics import NormalDist
+s2 = np.log(1 + claims.var() / claims.mean() ** 2)
+mu, sigma = np.log(claims.mean()), np.sqrt(s2)
+p_model = 1 - NormalDist(mu, sigma).cdf(np.log(limit))
+p_observed = (claims > limit).mean()
+""")
+_add("trend",
+loop="""tot = {}
+cnt = {}
+for y, a in zip(claims["year"], claims["amount"]):
+    tot[y] = tot.get(y, 0) + a
+    cnt[y] = cnt.get(y, 0) + 1
+avg_by_year = pd.Series({y: tot[y] / cnt[y] for y in tot}).sort_index()
+b, a = np.polyfit(avg_by_year.index, np.log(avg_by_year.values), 1)
+inflation = np.exp(b) - 1
+projected = np.exp(a + b * 2026)
+""",
+fast="""avg_by_year = claims.groupby("year")["amount"].mean()
+b, a = np.polyfit(avg_by_year.index, np.log(avg_by_year), 1)
+inflation, projected = np.exp(b) - 1, np.exp(a + b * 2026)
+""",
+wrong="""avg_by_year = claims.groupby("year")["amount"].mean()
+b, a = np.polyfit(avg_by_year.index, avg_by_year, 1)
+inflation, projected = b / avg_by_year.mean(), a + b * 2026
+""")
+_add("chisq",
+loop="""expected = lives * qx
+stat = 0
+for a, e in zip(deaths, expected):
+    stat += (a - e) ** 2 / e
+sims_d = np.random.default_rng(seed).binomial(lives, qx, (sims, len(lives)))
+sim_stats = ((sims_d - expected) ** 2 / expected).sum(axis=1)
+p_value = (sim_stats >= stat).mean()
+verdict = "review" if p_value < 0.05 else "keep"
+""",
+fast="""expected = lives * qx
+stat = ((deaths - expected) ** 2 / expected).sum()
+D = np.random.default_rng(seed).binomial(lives, qx, (sims, len(lives)))
+p_value = (((D - expected) ** 2 / expected).sum(axis=1) >= stat).mean()
+verdict = "review" if p_value < 0.05 else "keep"
+""",
+wrong="""expected = lives * qx
+stat = ((deaths - expected) ** 2 / expected).sum()
+D = np.random.default_rng(seed).binomial(lives, qx, (sims, len(lives)))
+p_value = (((D - expected) ** 2 / expected).sum(axis=1) <= stat).mean()
+verdict = "review" if p_value < 0.05 else "keep"
+""")
+_TREATY = """rng = np.random.default_rng(seed)
+counts = rng.poisson(expected_claims, sims)
+x = rng.lognormal(mu, sigma, counts.sum())
+year = np.repeat(np.arange(sims), counts)
+rec = np.minimum(np.maximum(x - retention, 0), xl_limit)
+gross = np.bincount(year, weights=x, minlength=sims)
+xl = gross - np.bincount(year, weights=rec, minlength=sims) + xl_premium
+quota = gross * (1 - qs_share) + qs_premium
+net = np.column_stack([gross, xl, quota])
+mean_net = net.mean(axis=0)
+var995 = np.quantile(net, 0.995, axis=0)
+best = ["none", "xl", "quota"][np.argmin(mean_net + cost_of_capital * (var995 - mean_net))]
+"""
+_add("supersim", loop=_TREATY, fast=_TREATY, wrong=_TREATY.replace("np.minimum(np.maximum(x - retention, 0), xl_limit)", "np.maximum(x - retention, 0)"))

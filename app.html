@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back Office</title>
-<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through seven stages (plain Python, numpy arrays and masks, lookups and broadcasting, files, dates, text and errors, pandas tables, classes with charts and tests, and simulation), each with a few tasks to pick from and a boss task that mixes everything. Office crises break scripts until you patch them, and each task has three stars to earn: unaided, efficient and sturdy. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
+<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through seven stages (plain Python, numpy arrays and masks, lookups and broadcasting, files, dates, text and errors, pandas tables, classes with modules, charts and tests, and simulation with statistics), each with tasks grouped by idea, a boss task that mixes everything and an optional super boss. Office crises break scripts until you patch them, and each task has three stars to earn: unaided, efficient and sturdy. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -504,7 +504,8 @@ const staffedList = () => ORDER.filter(d => owns(d) && save.staffed[d] && save.l
 const EVMAP = Object.fromEntries((G.events || []).map(e => [e.id, e]));
 function rowsFor(d, n, ev) {
   const k = DESKS[d].rows_kind;
-  let m = k === "fifth" ? Math.max(60, Math.floor(n / 5)) : k === "cap" ? Math.min(n, 2000) : n;
+  let m = k === "fifth" ? Math.max(60, Math.floor(n / 5)) : k === "cap" ? Math.min(n, 2000) : k === "double" ? 2 * n
+        : k === "members" ? Math.max(30, Math.floor(n / 20)) : k === "claims" ? Math.max(30, Math.min(Math.floor(n / 10), 400)) : n;
   if (ev === "rush" && EVMAP.rush.desks.includes(d)) m *= 5;
   return m;
 }
@@ -767,6 +768,30 @@ function renderPeek() {
 }
 
 const TRIES = {
+  bigcover: ["policies.head()", "policies[\"sum_assured\"].describe()", "(policies[\"sum_assured\"] > retention).sum()", "policies[\"sum_assured\"].nlargest(3)"],
+  newcols: ["policies.head()", "policies[\"smoker\"].mean()", "(policies[\"monthly_premium\"] * 12).head()", "limit"],
+  multiagg: ["sales.head()", "sales[\"broker\"].value_counts()", "sales.groupby(\"broker\")[\"lapsed\"].mean()", "min_sales"],
+  joinrates: ["policies.head()", "rates", "(policies[\"age\"] // 10 * 10).head()", "policies[\"region\"].unique()"],
+  pdates: ["claims.head()", "pd.to_datetime(claims[\"event_date\"]).head()", "pd.to_datetime(claims[\"reported\"], format=\"%d %b %Y\").head()"],
+  readcsv: ["open(\"upload.csv\").read()[:300]", "pd.read_csv(\"upload.csv\").head()", "pd.read_csv(\"upload.csv\").isna().sum()"],
+  pivot: ["policies.head()", "policies[\"product\"].value_counts()", "policies.groupby([\"region\", \"product\"])[\"premium\"].sum().head()"],
+  superpandas: ["payments.head()", "payments.duplicated().sum()", "valuation_year", "pd.to_datetime(payments[\"paid_date\"]).dt.year.value_counts().sort_index()"],
+  policyclass: ["book.head()", "this_month", "(this_month - book[\"paid_to\"]).describe()"],
+  typed1: ["claims[:5]", "excess, limit", "np.maximum(claims[:5] - excess, 0)"],
+  typed2: ["annual[:5]", "payments[:5]", "round(1000 / 3, 2)"],
+  modules1: ["age[:5]", "cover[:5]", "37 // 10 * 10"],
+  modules2: ["ids[:8]", "amounts[:8]", "[i for i in ids if i != i.strip()][:5]"],
+  linechart: ["inforce[:6]", "lapses[:6]", "(lapses / inforce)[:6]"],
+  testfix: ["payout(12000, 1000, 50000)", "payout(500, 1000, 50000)", "payout(50500, 1000, 50000)", "payout(10**6, 1000, 50000)"],
+  superoop: ["applications.head()", "applications[\"code\"].value_counts()", "applications[\"cover\"].max()"],
+  seedpractice: ["lapse_prob[:5]", "premium[:5]", "seed", "np.random.default_rng(seed).random(3)"],
+  aggregate: ["expected_claims, mu, sigma", "sims, budget", "np.random.default_rng(seed).poisson(expected_claims, 10)"],
+  mcci: ["mu, sigma, sims", "target", "np.random.default_rng(seed).lognormal(mu, sigma, 5)"],
+  bootstrap: ["claims[:5]", "len(claims), B", "claims.mean()"],
+  fitmom: ["claims[:5]", "claims.mean(), claims.var()", "limit", "(claims > limit).mean()"],
+  trend: ["claims.head()", "claims.groupby(\"year\")[\"amount\"].mean()"],
+  chisq: ["bands", "lives", "deaths", "lives * qx"],
+  supersim: ["expected_claims, mu, sigma, sims", "retention, xl_limit, xl_premium", "qs_share, qs_premium, cost_of_capital"],
   billing: ["premiums[:5]", "len(premiums)", "type(premiums)", "max(premiums)"],
   overdue: ["days_late[:10]", "len(days_late)", "max(days_late)", "[d for d in days_late[:20] if d > 30]"],
   biggest: ["premiums[:5]", "max(premiums)", "premiums.index(max(premiums))", "sorted(premiums)[-3:]"],
@@ -1208,7 +1233,8 @@ function report(res, d, code) {
     }
     persist();
     html += `<div class="money-t"><span>Fee for ${num(res.rows)} rows</span><span>${rand2(f)}</span><span>Wages for ${ticksTxt(res.ticks)}</span><span>${rand2(-w)}</span><span class="tot">Profit a day</span><span class="tot">${rand2(f - w)}</span></div>`;
-    if (res.ticks >= res.rows) html += `<p><b>Your clerk touched every row one at a time.</b> ${owns("numpy") ? "There's a way to do the whole inbox in a line or two, for a tick each. The hint shows how." : "That's fine for now. numpy opens at stage 2, and then this whole task is one tick."}${save.book < 30000 ? " Loops also get slower each time the book grows." : ""}</p>`;
+    if (res.ticks >= res.rows && d.eff_lin) html += `<p>Row by row is the normal way to do this kind of work, so loops are fine here: they only slow the shift if each row takes more work than it needs. The Efficient star asks you to keep the work on each row short.</p>`;
+    else if (res.ticks >= res.rows) html += `<p><b>Your clerk touched every row one at a time.</b> ${owns("numpy") ? "There's a way to do the whole inbox in a line or two, for a tick each. The hint shows how." : "That's fine for now. numpy opens at stage 2, and then this whole task is one tick."}${save.book < 30000 ? " Loops also get slower each time the book grows." : ""}</p>`;
     else if (res.ticks <= 8) html += `<p>That's lean: hardly any wages, and a short day.</p>`;
     if (!shiftOn && staffedList().length === 1 && first) html += `<div class="row"><button class="slim" id="goshift">Start the shift</button><span class="small">Or keep going: there are more tasks on the left.</span></div>`;
   } else {
@@ -1265,7 +1291,8 @@ async function shiftLoop() {
     const lines = [];
     for (const {id, res} of runs) {
       const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * wage();
-      totalTicks += res.ticks;
+      // Row-by-row desks (no whole-array way exists) only slow the shift by ticks beyond a lean script's
+      totalTicks += d.eff_lin ? Math.max(0, res.ticks - (d.eff_lin[0] + d.eff_lin[1] * res.rows)) : res.ticks;
       if (res.error || !res.correct) {
         const ev = EVMAP[evFor(id, day)];
         const why = (res.error ? (res.capped ? "Closing time: the script didn't finish." : res.error) : "Wrong answer on that day's inbox. " + (res.checks.find(c => !c.ok) || {msg: ""}).msg) + (ev ? ` (Crisis: ${ev.name.toLowerCase()}. ${ev.fix})` : "");
@@ -1633,7 +1660,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
       const list = refunded.map(([id, p]) => `${esc(SHOP.find(s => s.id === id).name.replace(/ I$/, ""))} (${rand(p)})`).join(", ");
       say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);
     }
-    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${coreNews.map(s => esc(s.name)).join(" and ")} now has several tasks for each idea, grouped in the list on the left: loops, if/elif/else, functions, dictionaries, sets and text, plus some that mix them.</p><p>The first task in each group is marked <b>core</b>. A new game needs every core task working before the boss opens; the rest are optional practice that still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
+    else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${coreNews.map(s => esc(s.name)).join(" and ")} now has several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>The first task in each group is marked <b>core</b>. A new game needs every core task working before the boss opens; the rest are optional practice that still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Stage 1 is grouped by idea. The first task in each group is marked <b>core</b>: get all the core tasks working to open the boss, then beat the boss to open stage 2. The other tasks in a group are optional practice on the same idea, and the ones marked harder pay more. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");

@@ -70,7 +70,10 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "fraudflags", "unclaimed", "discounts", "describe", "zscores", "vecfn", "clipfn", "supernumpy",
          "annuity", "twoway", "smokerrates", "scenarios", "superlookup",
          "safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "datesdue", "agecalc", "graceperiod",
-         "regexids", "regexphone", "fstring", "statement", "monthclose", "supertoolkit"]
+         "regexids", "regexphone", "fstring", "statement", "monthclose", "supertoolkit",
+         "bigcover", "newcols", "multiagg", "joinrates", "pdates", "readcsv", "pivot", "superpandas",
+         "policyclass", "typed1", "typed2", "modules1", "modules2", "linechart", "testfix", "superoop",
+         "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "trend", "chisq", "supersim"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -92,6 +95,8 @@ ROWS_DOUBLE = ("supernumpy",)
 ROWS_MEMBERS = ("superlookup",)
 ROWS_CAP = ROWS_CAP + ("safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "datesdue", "agecalc", "graceperiod",
                        "regexids", "regexphone", "fstring", "statement", "monthclose")
+ROWS_CAP = ROWS_CAP + ("policyclass", "typed2", "modules1", "modules2", "superoop",
+                       "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "chisq", "supersim")
 ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -1357,7 +1362,415 @@ def _make_toolkit(desk, day, n, event, rng, erng, m, q, qs):
                 out.append(ln[: int(rng.integers(5, len(ln) - 5))])   # cut off mid-line
         exp = audit_trail(out)
         return {"files": {"events.jsonl": "\n".join(out) + "\n"}}, exp
+    return _make_late(desk, day, n, event, rng, erng, m, q, qs)
+
+
+# ---------------------------------------------------------------- stages 5 to 7: pandas practice, classes and modules, statistics
+
+JR_BANDS = np.arange(20, 90, 10)
+JR_RATE = np.array([1.0, 1.4, 2.6, 5.1, 9.8, 18.0, 31.0])          # non-smokers, per R1 000, by 10-year band
+RATING_RATES = {20: 1.1, 30: 1.6, 40: 2.9, 50: 5.6, 60: 10.8}       # rating.py's table (the task gives it)
+FUNERAL_RATE, FUNERAL_MAX = 4.5, 100_000.0
+BROKERS2 = BROKERS + ["Fourie", "Ndlovu"]
+VALUATION_YEAR = 2025
+
+
+def payout_spec(claim, excess, limit):
+    """What the vendor's payout function is meant to do."""
+    if claim < 0:
+        raise ValueError("a claim can't be negative")
+    return round(min(max(claim - excess, 0), limit), 2)
+
+
+def _po_nolimit(claim, excess, limit):
+    if claim < 0:
+        raise ValueError("a claim can't be negative")
+    return round(max(claim - excess, 0), 2)
+
+
+def _po_negative(claim, excess, limit):
+    if claim < 0:
+        raise ValueError("a claim can't be negative")
+    return round(min(claim - excess, limit), 2)
+
+
+def _po_order(claim, excess, limit):
+    if claim < 0:
+        raise ValueError("a claim can't be negative")
+    return round(max(min(claim, limit) - excess, 0), 2)
+
+
+def _po_noraise(claim, excess, limit):
+    return round(min(max(claim - excess, 0), limit), 2)
+
+
+PAYOUT_MUTANTS = [("pays more than the limit", _po_nolimit),
+                  ("pays a negative amount when the claim is under the excess", _po_negative),
+                  ("caps the claim at the limit before taking off the excess", _po_order),
+                  ("accepts a negative claim", _po_noraise)]
+
+
+def life_rate(age):
+    return float(RATE_PER_1000[int(age) // 10])
+
+
+def triangle(pay, valuation_year=VALUATION_YEAR):
+    """Cumulative paid triangle, chain-ladder factors and the reserve, from a clean payments table."""
+    import pandas as pd
+    p = pay.drop_duplicates()
+    p = p[pd.to_datetime(p["paid_date"]).dt.year <= valuation_year]
+    ay = pd.to_datetime(p["accident_date"]).dt.year
+    dev = pd.to_datetime(p["paid_date"]).dt.year - ay
+    inc = p.assign(ay=ay, dev=dev).pivot_table(index="ay", columns="dev", values="amount", aggfunc="sum", fill_value=0.0)
+    years = list(range(valuation_year - 5, valuation_year + 1))
+    inc = inc.reindex(index=years, columns=range(6), fill_value=0.0)
+    cum = inc.cumsum(axis=1)
+    known = np.array([[y + d <= valuation_year for d in range(6)] for y in years])
+    tri = cum.where(known)
+    f = []
+    for j in range(5):
+        rows = known[:, j + 1]
+        f.append(float(cum.values[rows, j + 1].sum() / cum.values[rows, j].sum()))
+    f = np.array(f)
+    latest = np.array([tri.loc[y].dropna().iloc[-1] for y in years])
+    last_dev = np.array([valuation_year - y for y in years])
+    ult = np.array([l * np.prod(f[k:]) for l, k in zip(latest, last_dev)])
+    tri.index.name, tri.columns.name = "accident_year", "dev"
+    return tri.astype(float), f, float((ult - latest).sum()), pd.Series(ult, index=years)
+
+
+def _make_late(desk, day, n, event, rng, erng, m, q, qs):
+    import pandas as pd
+    today = TODAY0 + _dt.timedelta(days=int(day))
+    # ---- stage 5: pandas
+    if desk == "bigcover":
+        sa = _sa(rng, m)
+        retention = float(rng.choice([1_500_000, 2_000_000, 2_500_000, 3_000_000]))
+        df = pd.DataFrame({"policy_id": _ids(m), "region": rng.choice(REGIONS, m), "product": rng.choice(PRODUCTS, m),
+                           "sum_assured": sa})
+        over = sa[sa > retention]
+        return ({"policies": df, "retention": retention},
+                {"n_ceded": int(over.size), "ceded_amount": float((over - retention).sum()),
+                 "top10_total": float(np.sort(sa)[-10:].sum())})
+    if desk == "newcols":
+        age = rng.integers(20, 76, m)
+        sa = _sa(rng, m)
+        smoker = rng.random(m) < 0.2
+        monthly = np.round(sa * q[age] * rng.uniform(0.9, 1.6, m) / 12 + 40, 2)
+        limit = float(rng.choice([4.0, 5.0, 6.0]))
+        annual = monthly * 12 * np.where(smoker, 1.25, 1.0)
+        rate = annual / sa * 1000
+        flag = rate > limit
+        df = pd.DataFrame({"policy_id": _ids(m), "age": age, "smoker": smoker, "sum_assured": sa, "monthly_premium": monthly})
+        return ({"policies": df, "limit": limit},
+                {"annual_total": float(annual.sum()), "n_review": int(flag.sum()), "review_premium": float(annual[flag].sum())})
+    if desk == "multiagg":
+        min_sales = max(10, m // 40)
+        broker = rng.choice(BROKERS, m).astype(object)
+        bad = dict(zip(BROKERS, rng.uniform(0.08, 0.3, len(BROKERS))))
+        lapsed = rng.random(m) < np.array([bad[b] for b in broker])
+        spots = rng.permutation(m)
+        k1, k2 = (int(k) for k in rng.integers(3, min_sales, 2))
+        for who, idx in (("Fourie", spots[:k1]), ("Ndlovu", spots[k1:k1 + k2])):   # two new brokers: few sales, mostly lapsed
+            broker[idx] = who
+            lapsed[idx] = True
+            lapsed[idx[0]] = False
+        broker = broker.astype(str)
+        prem = np.round(rng.lognormal(np.log(450), 0.5, m), 2)
+        df = pd.DataFrame({"sale_id": _ids(m), "broker": broker, "premium": prem, "lapsed": lapsed})
+        g = df.groupby("broker")
+        n_sales, rate = g.size().astype(float), g["lapsed"].mean()
+        ok = rate[n_sales >= min_sales]
+        return ({"sales": df, "min_sales": min_sales},
+                {"n_sales": n_sales, "lapse_rate": rate, "worst_broker": str(ok.idxmax())})
+    if desk == "joinrates":
+        age = rng.integers(20, 90, m)
+        smoker = np.where(rng.random(m) < 0.2, "Y", "N")
+        sa = _sa(rng, m)
+        reg = rng.choice(REGIONS, m)
+        rates = pd.DataFrame({"band": np.tile(JR_BANDS, 2), "smoker": ["N"] * 7 + ["Y"] * 7,
+                              "rate": np.concatenate([JR_RATE, np.round(JR_RATE * 1.7, 2)])})
+        rt = dict(zip(zip(rates["band"], rates["smoker"]), rates["rate"]))
+        new = np.array([rt[(a // 10 * 10, s)] for a, s in zip(age, smoker)]) * sa / 1000
+        cur = np.round(new * rng.uniform(0.8, 1.15, m), 2)
+        df = pd.DataFrame({"policy_id": _ids(m), "region": reg, "age": age, "smoker": smoker, "sum_assured": sa, "premium": cur})
+        ch = pd.Series(new - cur).groupby(reg).sum()
+        return ({"policies": df, "rates": rates},
+                {"total_new": float(new.sum()), "n_up": int((new > cur).sum()), "change_by_region": ch})
+    if desk == "pdates":
+        ev = [today - _dt.timedelta(days=int(k)) for k in rng.integers(30, 400, m)]
+        delay = np.where(rng.random(m) < 0.12, rng.integers(91, 300, m), rng.integers(0, 60, m))
+        rep = [min(e + _dt.timedelta(days=int(d)), today) for e, d in zip(ev, delay)]
+        real = np.array([(r - e).days for e, r in zip(ev, rep)])
+        df = pd.DataFrame({"claim_id": [f"C{i:05d}" for i in range(1, m + 1)],
+                           "event_date": [e.isoformat() for e in ev],
+                           "reported": [r.strftime("%d %b %Y") for r in rep]})
+        months = pd.Series([r.month for r in rep]).value_counts().astype(float)
+        return ({"claims": df}, {"mean_delay": float(real.mean()), "n_late": int((real > 90).sum()), "by_month": months})
+    if desk == "readcsv":
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        prem = np.round(rng.lognormal(np.log(380), 0.6, m), 2)
+        gap = rng.random(m) < 0.05
+        start = [(today - _dt.timedelta(days=int(k))).isoformat() for k in rng.integers(0, 60, m)]
+        lines = ["policy_id,product,premium,start_date"] + [
+            f"{p},{pr},{'' if g else f'{x:.2f}'},{s}" for p, pr, x, g, s in zip(_ids(m), prod, prem, gap, start)]
+        by = pd.Series(np.where(gap, 0.0, prem)).groupby(prod).sum()
+        return ({"files": {"upload.csv": "\n".join(lines) + "\n"}},
+                {"n_rows": m, "n_missing": int(gap.sum()), "premium_by_product": by})
+    if desk == "pivot":
+        reg = rng.choice(REGIONS, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        prem = np.round(rng.lognormal(np.log(420), 0.6, m), 2)
+        df = pd.DataFrame({"policy_id": _ids(m), "region": reg, "product": prod, "premium": prem})
+        mix = df.pivot_table(index="region", columns="product", values="premium", aggfunc="sum", fill_value=0.0)
+        return ({"policies": df}, {"mix": mix, "life_share": mix["Life"] / mix.sum(axis=1)})
+    if desk == "superpandas":
+        years = np.arange(VALUATION_YEAR - 5, VALUATION_YEAR + 1)
+        pattern = np.array([0.42, 0.28, 0.14, 0.08, 0.05, 0.03])
+        k = max(30, m // 3)
+        ay = rng.choice(years, k)
+        acc = [_dt.date(int(y), 1, 1) + _dt.timedelta(days=int(d)) for y, d in zip(ay, rng.integers(0, 365, k))]
+        size = rng.lognormal(np.log(40_000), 0.8, k)
+        rows = []
+        for i in range(k):
+            for d in range(6):
+                if rng.random() < 0.75 or d == 0:
+                    y = int(ay[i]) + d
+                    if y > VALUATION_YEAR + 1:
+                        continue
+                    pd_ = _dt.date(y, int(rng.integers(1, 13)), int(rng.integers(1, 29)))
+                    if pd_ < acc[i]:
+                        pd_ = acc[i]
+                    amt = round(float(size[i] * pattern[d] * rng.uniform(0.5, 1.5)), 2)
+                    if rng.random() < 0.03:
+                        amt = -round(amt * 0.3, 2)    # a recovery
+                    rows.append((f"C{i + 1:05d}", acc[i].isoformat(), pd_.isoformat(), amt))
+        pay = pd.DataFrame(rows, columns=["claim_id", "accident_date", "paid_date", "amount"])
+        d = max(3, len(pay) // 40)
+        pay = pd.concat([pay, pay.iloc[rng.choice(len(pay), d, replace=False)]])
+        pay = pay.iloc[rng.permutation(len(pay))].reset_index(drop=True)
+        tri, f, res, ult = triangle(pay)
+        return ({"payments": pay, "valuation_year": VALUATION_YEAR},
+                {"triangle": tri, "factors": f, "reserve": res, "ultimate": ult})
+    # ---- stage 6: classes, modules, charts and tests
+    if desk == "policyclass":
+        month = int(rng.integers(4, 13))
+        paid_to = month - rng.choice([-1, 0, 0, 0, 1, 1, 2, 3, 4, 6], m)
+        prem = np.round(rng.lognormal(np.log(350), 0.5, m), 2)
+        book = pd.DataFrame({"policy_id": _ids(m), "monthly_premium": prem, "paid_to": paid_to.astype(int)})
+        late = month - paid_to
+        cases = [(("P1", 450.0, 10), [("arrears", [12], 900.0), ("is_lapsed", [12], False)]),
+                 (("P2", 300.0, 8), [("arrears", [12], 1200.0), ("is_lapsed", [12], True)]),
+                 (("P3", 199.99, 12), [("arrears", [12], 0.0), ("is_lapsed", [12], False)]),
+                 (("P4", 100.0, 14), [("arrears", [12], 0.0), ("is_lapsed", [12], False)]),
+                 (("P5", 250.0, 2), [("arrears", [5], 750.0), ("is_lapsed", [5], True)])]
+        return ({"book": book, "this_month": month},
+                {"Policy": cases, "total_arrears": float((np.maximum(late, 0) * prem).sum()), "n_lapsed": int((late >= 3).sum())})
+    if desk == "typed1":
+        claims = np.round(rng.lognormal(np.log(15_000), 1.0, m), 2)
+        excess = float(rng.choice([1000, 2500, 5000]))
+        limit = float(rng.choice([50_000, 100_000, 150_000]))
+        cases = [([12000.0, 1000.0, 50000.0], 11000.0), ([800.0, 1000.0, 50000.0], 0.0),
+                 ([90000.0, 2500.0, 50000.0], 50000.0), ([1000.0, 1000.0, 5000.0], 0.0), ([5000.5, 500.0, 9000.0], 4500.5)]
+        return ({"claims": claims, "excess": excess, "limit": limit},
+                {"net_claim": cases, "total_paid": float(np.minimum(np.maximum(claims - excess, 0), limit).sum())})
+    if desk == "typed2":
+        annual = [float(x) for x in np.round(rng.lognormal(np.log(6000), 0.6, m), 2)]
+        freq = [int(f) for f in rng.choice(FREQS, m, p=[0.15, 0.1, 0.25, 0.5])]
+        sch = [schedule_spec(a, f) for a, f in zip(annual, freq)]
+        cases = [([1000.0], schedule_spec(1000.0)), ([1000.0, 4], schedule_spec(1000.0, 4)),
+                 ([500.0, 12], schedule_spec(500.0, 12)), ([1234.56, 12], schedule_spec(1234.56, 12)), ([99.0, 1], [99.0])]
+        return ({"annual": annual, "payments": freq},
+                {"schedule": cases, "last_payments": np.array([s[-1] for s in sch]),
+                 "n_uneven": int(sum(abs(s[-1] - s[0]) > 0.001 for s in sch))})
+    if desk == "modules1":
+        age = [int(a) for a in rng.integers(20, 70, m)]
+        cover = [float(c) for c in _sa(rng, m)]
+        tot = sum(RATING_RATES[a // 10 * 10] * c / 1000 for a, c in zip(age, cover))
+        return ({"age": age, "cover": cover},
+                {"rating": {"rate_for": [([25], 1.1), ([69], 10.8), ([40], 2.9), ([59], 5.6)],
+                            "premium": [([35, 500000.0], 800.0), ([62, 1000000.0], 10800.0), ([20, 250000.0], 275.0)]},
+                 "total": float(tot)})
+    if desk == "modules2":
+        ids, amts, nv, tot, nbi = [], [], 0, 0.0, 0
+        for _ in range(m):
+            r = rng.random()
+            pid = f"POL-{int(rng.integers(0, 1_000_000)):06d}"
+            if r < 0.06:
+                pid = pid.lower()
+            elif r < 0.1:
+                pid = pid[:-1]
+            elif r < 0.16:
+                pid = f" {pid} "
+            u = rng.random()
+            amt = f"{rng.lognormal(np.log(600), 0.6):.2f}"
+            if u < 0.05:
+                amt = "n/a"
+            elif u < 0.08:
+                amt = "-" + amt
+            elif u < 0.1:
+                amt = "0"
+            ids.append(pid); amts.append(amt)
+            okid, oka = valid_id_spec(pid), valid_amount_spec(amt)
+            nbi += not okid
+            if okid and oka:
+                nv += 1
+                tot += float(amt)
+        return ({"ids": ids, "amounts": amts},
+                {"checks": {"valid_id": [(["POL-123456"], True), ([" POL-000001 "], True), (["POL-12345"], False),
+                                         (["pol-123456"], False), (["POL-1234567"], False), (["XPOL-123456"], False)],
+                            "valid_amount": [(["450.00"], True), (["-20"], False), (["n/a"], False), (["0"], False), ([" 99.5 "], True)]},
+                 "n_valid": nv, "valid_total": tot, "n_bad_id": nbi})
+    if desk == "linechart":
+        inforce = np.round(np.full(24, max(200.0, n * 1.0)) * np.cumprod(rng.uniform(0.99, 1.02, 24))).astype(float)
+        base = rng.uniform(0.008, 0.015)
+        lapses = np.round(inforce * (base + np.linspace(0, rng.uniform(0.004, 0.012), 24) + rng.normal(0, 0.0015, 24)).clip(0.001)).astype(float)
+        rate = lapses / inforce
+        return ({"inforce": inforce, "lapses": lapses},
+                {"rate": rate, "line": rate, "worst_month": int(rate.argmax()) + 1})
+    if desk == "testfix":
+        k = int(rng.integers(0, len(PAYOUT_MUTANTS)))
+        return ({"payout": PAYOUT_MUTANTS[k][1]}, {"today_bug": PAYOUT_MUTANTS[k][0], "target": "payout"})
+    if desk == "superoop":
+        codes = rng.choice(["FUN", "LIF", "DIS", "XYZ"], m, p=[0.4, 0.35, 0.22, 0.03])
+        age = rng.integers(18, 80, m)
+        cover = np.where(codes == "FUN", rng.choice([20_000, 50_000, 80_000, 100_000, 150_000], m, p=[0.3, 0.3, 0.2, 0.15, 0.05]),
+                         _sa(rng, m)).astype(float)
+        prem, refused, by = [], 0, {}
+        for c, a, s in zip(codes, age, cover):
+            if c == "XYZ" or (c == "FUN" and s > FUNERAL_MAX):
+                refused += 1
+                continue
+            r = FUNERAL_RATE if c == "FUN" else life_rate(a) * (1.4 if c == "DIS" else 1.0)
+            p = r * s / 1000
+            prem.append(p)
+            by[str(c)] = by.get(str(c), 0.0) + p
+        apps = pd.DataFrame({"app_id": _ids(m), "code": codes, "age": age, "cover": cover})
+        return ({"applications": apps},
+                {"total_premium": float(sum(prem)), "n_refused": refused, "by_product": pd.Series(by)})
+    # ---- stage 7: simulation and statistics
+    if desk == "seedpractice":
+        p = rng.choice([0.01, 0.02, 0.04], m, p=[0.5, 0.3, 0.2])
+        prem = np.round(rng.lognormal(np.log(400), 0.5, m), 2)
+        seed = int(rng.integers(1000, 10_000))
+        gone = np.logical_or.accumulate(np.random.default_rng(seed).random((12, m)) < p, axis=0)
+        inforce = (m - gone.sum(axis=1)).astype(float)
+        return ({"lapse_prob": p, "premium": prem, "seed": seed},
+                {"inforce": inforce, "retention": float(inforce[-1] / m), "premium_kept": float(prem[~gone[-1]].sum())})
+    if desk == "aggregate":
+        lam = float(np.round(rng.uniform(20, 60), 1))
+        mu = float(np.round(np.log(rng.uniform(15_000, 40_000)), 3))
+        sigma = float(np.round(rng.uniform(0.8, 1.3), 2))
+        seed = int(rng.integers(1000, 10_000))
+        sims = 10_000
+        budget = float(np.round(lam * np.exp(mu + sigma ** 2 / 2) * rng.uniform(1.2, 1.5), -3))
+        r = np.random.default_rng(seed)
+        counts = r.poisson(lam, sims)
+        sev = r.lognormal(mu, sigma, int(counts.sum()))
+        totals = np.bincount(np.repeat(np.arange(sims), counts), weights=sev, minlength=sims)
+        return ({"expected_claims": lam, "mu": mu, "sigma": sigma, "seed": seed, "sims": sims, "budget": budget},
+                {"totals": totals, "mean_total": float(totals.mean()), "p_over": float((totals > budget).mean())})
+    if desk == "mcci":
+        mu = float(np.round(np.log(rng.uniform(2e6, 6e6)), 3))
+        sigma = float(np.round(rng.uniform(0.3, 0.7), 2))
+        seed = int(rng.integers(1000, 10_000))
+        sims = m
+        target = float(np.round(np.exp(mu) * rng.uniform(0.005, 0.02), -3))
+        c = np.random.default_rng(seed).lognormal(mu, sigma, sims)
+        sd = c.std(ddof=1)
+        se = sd / np.sqrt(sims)
+        return ({"mu": mu, "sigma": sigma, "seed": seed, "sims": sims, "target": target},
+                {"mean_cost": float(c.mean()), "se": float(se), "ci_low": float(c.mean() - 1.96 * se),
+                 "ci_high": float(c.mean() + 1.96 * se), "sims_needed": int(np.ceil((1.96 * sd / target) ** 2))})
+    if desk == "bootstrap":
+        claims = np.round(rng.lognormal(np.log(18_000), 1.1, m), 2)
+        seed = int(rng.integers(1000, 10_000))
+        B = 1000
+        boot = np.random.default_rng(seed).choice(claims, (B, m)).mean(axis=1)
+        lo, hi = np.percentile(boot, [2.5, 97.5])
+        return ({"claims": claims, "seed": seed, "B": B},
+                {"boot_means": boot, "ci_low": float(lo), "ci_high": float(hi)})
+    if desk == "fitmom":
+        claims = np.round(rng.lognormal(np.log(rng.uniform(10_000, 30_000)), rng.uniform(0.7, 1.3), m), 2)
+        limit = float(np.round(np.quantile(claims, rng.uniform(0.9, 0.98)), -3))
+        mean, var = claims.mean(), claims.var()
+        s2 = np.log(1 + var / mean ** 2)
+        mu, sigma = np.log(mean) - s2 / 2, np.sqrt(s2)
+        from statistics import NormalDist
+        return ({"claims": claims, "limit": limit},
+                {"mu": float(mu), "sigma": float(sigma),
+                 "p_model": float(1 - NormalDist().cdf((np.log(limit) - mu) / sigma)),
+                 "p_observed": float((claims > limit).mean())})
+    if desk == "trend":
+        years = np.arange(2016, 2026)
+        infl = rng.uniform(0.04, 0.09)
+        base = rng.uniform(9000, 14_000)
+        yr = rng.choice(years, m)
+        amt = np.round(base * (1 + infl) ** (yr - 2016) * rng.lognormal(0, 0.5, m) * np.exp(-0.125), 2)
+        for y in years:                       # every year gets a claim
+            if not (yr == y).any():
+                yr[int(rng.integers(m))] = y
+        df = pd.DataFrame({"claim_id": [f"C{i:05d}" for i in range(1, m + 1)], "year": yr, "amount": amt})
+        avg = df.groupby("year")["amount"].mean()
+        b, a = np.polyfit(avg.index.values.astype(float), np.log(avg.values), 1)
+        return ({"claims": df}, {"avg_by_year": avg, "inflation": float(np.exp(b) - 1), "projected": float(np.exp(a + b * 2026))})
+    if desk == "chisq":
+        qb = np.array([0.0009, 0.0012, 0.0025, 0.0058, 0.0135, 0.031])
+        share = np.array([0.18, 0.22, 0.21, 0.18, 0.13, 0.08])
+        lives = np.round(share * max(m, 300) * 25).astype(np.int64)
+        f = 1.0 if rng.random() < 0.55 else rng.uniform(1.12, 1.3)
+        deaths = rng.binomial(lives, np.minimum(qb * f, 1)).astype(np.int64)
+        seed = int(rng.integers(1000, 10_000))
+        sims = 5000
+        E = lives * qb
+        stat = float(((deaths - E) ** 2 / E).sum())
+        D = np.random.default_rng(seed).binomial(lives, qb, (sims, 6))
+        sstat = ((D - E) ** 2 / E).sum(axis=1)
+        p = float((sstat >= stat).mean())
+        return ({"bands": ["20-29", "30-39", "40-49", "50-59", "60-69", "70-79"], "lives": lives, "deaths": deaths,
+                 "qx": qb.copy(), "seed": seed, "sims": sims},
+                {"expected": E, "stat": stat, "p_value": p, "verdict": "review" if p < 0.05 else "keep"})
+    if desk == "supersim":
+        lam = float(np.round(rng.uniform(25, 50), 1))
+        mu = float(np.round(np.log(rng.uniform(30_000, 60_000)), 3))
+        sigma = float(np.round(rng.uniform(1.0, 1.4), 2))
+        seed = int(rng.integers(1000, 10_000))
+        sims = 5000
+        R = float(np.round(np.exp(mu) * rng.uniform(3, 6), -4))
+        L = float(np.round(R * rng.uniform(2, 5), -4))
+        r = np.random.default_rng(seed)
+        counts = r.poisson(lam, sims)
+        x = r.lognormal(mu, sigma, int(counts.sum()))
+        who = np.repeat(np.arange(sims), counts)
+        rec = np.minimum(np.maximum(x - R, 0), L)
+        gross = np.bincount(who, weights=x, minlength=sims)
+        xlrec = np.bincount(who, weights=rec, minlength=sims)
+        xl_premium = float(np.round(xlrec.mean() * rng.uniform(1.1, 1.6), -2))
+        qs_premium = float(np.round(0.3 * gross.mean() * rng.uniform(1.0, 1.08), -2))
+        net = np.column_stack([gross, gross - xlrec + xl_premium, gross * 0.7 + qs_premium])
+        mean = net.mean(axis=0)
+        var = np.quantile(net, 0.995, axis=0)
+        score = mean + 0.1 * (var - mean)
+        return ({"expected_claims": lam, "mu": mu, "sigma": sigma, "seed": seed, "sims": sims, "retention": R, "xl_limit": L,
+                 "xl_premium": xl_premium, "qs_share": 0.3, "qs_premium": qs_premium, "cost_of_capital": 0.1},
+                {"net": net, "mean_net": mean, "var995": var, "best": ["none", "xl", "quota"][int(score.argmin())]})
     raise KeyError(desk)
+
+
+def schedule_spec(annual, payments=12):
+    first = round(annual / payments, 2)
+    return [first] * (payments - 1) + [round(annual - first * (payments - 1), 2)]
+
+
+def valid_id_spec(code):
+    return re.fullmatch(r"POL-\d{6}", code.strip()) is not None
+
+
+def valid_amount_spec(text):
+    try:
+        return float(text) > 0
+    except ValueError:
+        return False
 
 
 _CACHE = {}
@@ -1459,6 +1872,49 @@ def check_arr(ns, name, exp):
     return False, f"`{name}` has the right shape, but {num(bad)} of its values don't match."
 
 
+def _lab(k):
+    """A label as text, so 2024, 2024.0 and "2024" all name the same group."""
+    try:
+        f = float(k)
+        if f == int(f) and not isinstance(k, (bool, np.bool_)):
+            return str(int(f))
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return str(k)
+
+
+def check_frame(ns, name, exp):
+    """A table: the same row and column labels, and the same numbers (blank where the books are blank)."""
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    import pandas as pd
+    v, want = ns[name], exp[name]
+    if not isinstance(v, pd.DataFrame):
+        return False, f"`{name}` should be a DataFrame (a table), but it's a {type(v).__name__}."
+    ri, ci = [_lab(k) for k in v.index], [_lab(k) for k in v.columns]
+    wi, wc = [_lab(k) for k in want.index], [_lab(k) for k in want.columns]
+    if sorted(ri) != sorted(wi):
+        return False, f"`{name}` has rows {ri[:8]}, but the books expect rows {wi[:8]}."
+    if sorted(ci) != sorted(wc):
+        return False, f"`{name}` has columns {ci[:8]}, but the books expect columns {wc[:8]}."
+    try:
+        g = v.copy()
+        g.index, g.columns = ri, ci
+        g = g.loc[wi, wc].astype(float).values
+    except Exception:
+        return False, f"`{name}` should hold numbers."
+    w = want.astype(float).values
+    if (np.isnan(g) != np.isnan(w)).any():
+        k = int((np.isnan(g) != np.isnan(w)).sum())
+        return False, f"`{name}` has {k} cell{'s' if k > 1 else ''} blank where the books have a number, or the other way round."
+    ok = np.isclose(np.nan_to_num(g), np.nan_to_num(w), rtol=1e-7, atol=1e-6)
+    if not ok.all():
+        r, c = np.argwhere(~ok)[0]
+        return False, f"`{name}` has the right shape, but {int((~ok).sum())} cells don't match, starting at row {wi[r]}, column {wc[c]}."
+    return True, f"`{name}`: all {w.size} cells match."
+
+
 def check_series(ns, name, exp):
     m = _missing(ns, name)
     if m:
@@ -1466,7 +1922,7 @@ def check_series(ns, name, exp):
     v = ns[name]
     if isinstance(v, dict):   # stage 1 answers are dicts, and pandas may not be loaded yet
         try:
-            got = {str(k): float(x) for k, x in v.items()}
+            got = {_lab(k): float(x) for k, x in v.items()}
         except Exception:
             return False, f"`{name}` should hold numbers."
     else:
@@ -1484,8 +1940,8 @@ def check_series(ns, name, exp):
             v = v.astype(float)
         except Exception:
             return False, f"`{name}` should hold numbers."
-        got = {str(k): x for k, x in v.items()}
-    want = {str(k): x for k, x in exp.items()}
+        got = {_lab(k): x for k, x in v.items()}
+    want = {_lab(k): x for k, x in exp.items()}
     if set(got) != set(want):
         return False, (f"`{name}` has labels {sorted(got)[:8]}, but the books expect "
                        f"{sorted(want)[:8]}.")
@@ -1582,12 +2038,38 @@ SPEC = {
     "smokerrates": [("expected", "arr"), ("total", "num"), ("smoker_share", "num")],
     "scenarios": [("projected", "arr"), ("totals", "arr"), ("worst", "int")],
     "superlookup": [("pv_contrib", "arr"), ("pv_pension", "arr"), ("funding_gap", "num"), ("worst_member", "int")],
+    "bigcover": [("n_ceded", "int"), ("ceded_amount", "num"), ("top10_total", "num")],
+    "newcols": [("annual_total", "num"), ("n_review", "int"), ("review_premium", "num")],
+    "multiagg": [("n_sales", "series"), ("lapse_rate", "series"), ("worst_broker", "str")],
+    "joinrates": [("total_new", "num"), ("n_up", "int"), ("change_by_region", "series")],
+    "pdates": [("mean_delay", "num"), ("n_late", "int"), ("by_month", "series")],
+    "readcsv": [("n_rows", "int"), ("n_missing", "int"), ("premium_by_product", "series")],
+    "pivot": [("mix", "frame"), ("life_share", "series")],
+    "superpandas": [("triangle", "frame"), ("factors", "arr"), ("ultimate", "series"), ("reserve", "num")],
+    "policyclass": [("Policy", "cls"), ("total_arrears", "num"), ("n_lapsed", "int")],
+    "typed1": [("net_claim", "typed"), ("total_paid", "num")],
+    "typed2": [("schedule", "typed"), ("last_payments", "arr"), ("n_uneven", "int")],
+    "modules1": [("rating", "modfile"), ("total", "num")],
+    "modules2": [("checks", "modfile"), ("n_valid", "int"), ("valid_total", "num"), ("n_bad_id", "int")],
+    "linechart": [("rate", "arr"), ("worst_month", "int"), ("fig", "fig")],
+    "testfix": [("tests", "tests")],
+    "superoop": [("catalogue", "family"), ("total_premium", "num"), ("n_refused", "int"), ("by_product", "series")],
+    "seedpractice": [("inforce", "arr"), ("retention", "num"), ("premium_kept", "num")],
+    "aggregate": [("totals", "arr"), ("mean_total", "num"), ("p_over", "num")],
+    "mcci": [("mean_cost", "num"), ("se", "num"), ("ci_low", "num"), ("ci_high", "num"), ("sims_needed", "int")],
+    "bootstrap": [("boot_means", "arr"), ("ci_low", "num"), ("ci_high", "num")],
+    "fitmom": [("mu", "num"), ("sigma", "num"), ("p_model", "num"), ("p_observed", "num")],
+    "trend": [("avg_by_year", "series"), ("inflation", "num"), ("projected", "num")],
+    "chisq": [("expected", "arr"), ("stat", "num"), ("p_value", "num"), ("verdict", "str")],
+    "supersim": [("net", "arr"), ("mean_net", "arr"), ("var995", "arr"), ("best", "str")],
     "superpy": [("parse_amount", "func"), ("n_active", "int"), ("active_premium", "num"), ("by_product", "series"),
                 ("n_rejected", "int"), ("n_reinstated", "int")],
 }
 
 
 # ---------------------------------------------------------------- checks for classes, charts and tests
+
+TEST_TARGETS = {"instalment": (instalment_spec, MUTANTS), "payout": (payout_spec, PAYOUT_MUTANTS)}
 
 def _guard(fn, *args, cap=200_000):
     """Run a player's function with a line budget, so a stuck test can't freeze the page."""
@@ -1700,6 +2182,21 @@ def check_fig(ns, name, exp):
     fig = _figure(ns[name])
     if fig is None:
         return False, f"`{name}` should be a matplotlib figure, like the `fig` from `fig, ax = plt.subplots()`."
+    if "line" in exp:
+        want = np.asarray(exp["line"], dtype=float)
+        lines = [l for ax in fig.axes for l in ax.lines]
+        if not lines:
+            return False, "The chart has no line yet. Draw one with `ax.plot(...)`."
+        hit = [l for l in lines if np.asarray(l.get_ydata(), dtype=float).shape == want.shape
+               and np.allclose(np.asarray(l.get_ydata(), dtype=float), want, rtol=1e-7, atol=1e-9)]
+        if not hit:
+            return False, f"The chart has a line, but none with the {len(want)} monthly rates. Plot `rate` itself, not the counts."
+        ax = hit[0].axes
+        if not ax.get_title().strip():
+            return False, "The line is right. Give the chart a title with `ax.set_title(...)`."
+        if not ax.get_xlabel().strip() or not ax.get_ylabel().strip():
+            return False, "Nearly: the board wants both axes labelled, with `ax.set_xlabel(...)` and `ax.set_ylabel(...)`."
+        return True, f"The chart has the {len(want)}-month line, a title and both axis labels. It's on the office wall."
     bars = []
     for ax in fig.axes:
         for c in ax.containers:
@@ -1725,10 +2222,12 @@ def check_tests(ns, name, exp):
              if k.startswith("test") and callable(v) and getattr(getattr(v, "__code__", None), "co_filename", "") == FILENAME]
     if not tests:
         return False, "I couldn't find any test functions. Write functions whose names start with `test_`, each with an `assert`."
-    real = ns.get("instalment")
+    target = exp.get("target", "instalment")
+    spec, mutants = TEST_TARGETS[target]
+    real = ns.get(target)
 
     def run_all(fn):
-        ns["instalment"] = fn
+        ns[target] = fn
         bad = []
         for k, t in tests:
             try:
@@ -1742,21 +2241,22 @@ def check_tests(ns, name, exp):
         return bad
 
     try:
-        bad = run_all(instalment_spec)
+        bad = run_all(spec)
         if bad:
             k, why = bad[0]
-            return False, (f"`{k}` fails on the correct version of `instalment` ({why}). "
+            return False, (f"`{k}` fails on the correct version of `{target}` ({why}). "
                            "A test should pass on code that does what the spec says.")
-        slipped = [label for label, fn in MUTANTS if not run_all(fn)]
+        slipped = [label for label, fn in mutants if not run_all(fn)]
     finally:
-        ns["instalment"] = real
-    caught = len(MUTANTS) - len(slipped)
+        ns[target] = real
+    MUTANTS_ = mutants
+    caught = len(MUTANTS_) - len(slipped)
     if slipped:
         who = "Your test passes" if len(tests) == 1 else f"Your {len(tests)} tests pass"
         verb = "catches" if len(tests) == 1 else "catch"
-        return False, (f"{who} on the correct version and {verb} {caught} of {len(MUTANTS)} broken ones. "
+        return False, (f"{who} on the correct version and {verb} {caught} of {len(MUTANTS_)} broken ones. "
                        f"One that slipped through {slipped[0]}.")
-    return True, f"Your {len(tests)} tests pass on the correct version and catch all {len(MUTANTS)} broken ones."
+    return True, f"Your {len(tests)} tests pass on the correct version and catch all {len(MUTANTS_)} broken ones."
 
 
 def check_portfolio(ns, name, exp):
@@ -1874,6 +2374,50 @@ def check_func(ns, name, exp):
     return True, f"`{name}` gets all {len(cases)} test cases right."
 
 
+def _same(got, want):
+    if isinstance(want, (bool, np.bool_)):
+        return isinstance(got, (bool, np.bool_)) and bool(got) == bool(want)
+    if isinstance(want, str):
+        return str(got) == want
+    try:
+        return _close(float(got), float(want))
+    except Exception:
+        return False
+
+
+def check_cls(ns, name, exp):
+    """A class, tried on a few made-up records: each case makes one and calls its methods."""
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    C = ns[name]
+    if not isinstance(C, type):
+        return False, f"`{name}` should be a class (made with `class {name}:`), but it's a {type(C).__name__}."
+    for args, calls in exp[name]:
+        make = f"{name}({', '.join(_short(a) for a in args)})"
+        try:
+            obj = _guard(C, *args)
+        except OutOfTicks:
+            return False, f"`{make}` ran too long."
+        except Exception as e:
+            return False, f"`{make}` failed: {type(e).__name__}: {e}."
+        for meth, margs, want in calls:
+            call = f"{make}.{meth}({', '.join(_short(a) for a in margs)})"
+            fn = getattr(obj, meth, None)
+            if not callable(fn):
+                return False, f"`{name}` has no method `{meth}`."
+            try:
+                got = _guard(fn, *margs)
+            except OutOfTicks:
+                return False, f"`{call}` ran too long."
+            except Exception as e:
+                return False, f"`{call}` failed: {type(e).__name__}: {e}."
+            if not _same(got, want):
+                return False, f"`{call}` gave {_fmt(got)}, but it should be {want!r}." if isinstance(want, (bool, np.bool_)) else f"`{call}` gave {_fmt(got)}, but it should be {_fmt(want)}."
+    k = sum(len(c) for _, c in exp[name])
+    return True, f"`{name}` gets all {k} method calls right on {len(exp[name])} test records."
+
+
 def check_typed(ns, name, exp):
     """A function with type hints on every argument and the return, and a docstring."""
     ok, msg = check_func(ns, name, exp)
@@ -1907,7 +2451,74 @@ def check_modfile(ns, name, exp):
     missing = [f for f in fns if not callable(getattr(mod, f, None))]
     if missing:
         return False, f"`{name}.py` should define {', '.join('`' + f + '`' for f in missing)}."
+    if isinstance(exp[name], dict):   # try each function in the module on test cases
+        for f, cases in exp[name].items():
+            ok, msg = check_func({f: getattr(mod, f)}, f, {f: cases})
+            if not ok:
+                return False, f"In `{name}.py`: " + msg.replace(f"`{f}(", f"`{name}.{f}(")
     return True, f"`{name}.py` defines {', '.join('`' + f + '`' for f in fns)}, and the main script uses it."
+
+
+def check_family(ns, name, exp):
+    mods = ns.get("__modules__") or {}
+    if name not in mods:
+        return False, f"I couldn't find a module file called `{name}.py`. Start it with a line that says exactly `# file: {name}.py`."
+    mod = (ns.get("__built__") or {}).get(name)
+    if mod is None:
+        return False, f"`{name}.py` is there, but the main script never imports it. Try `from {name} import make`."
+    cl = {}
+    for c in ("Product", "Funeral", "Life", "Disability"):
+        cl[c] = getattr(mod, c, None)
+        if not isinstance(cl[c], type):
+            return False, f"`{name}.py` should define a class `{c}`."
+    for kid, mum in (("Funeral", "Product"), ("Life", "Product"), ("Disability", "Life")):
+        if not issubclass(cl[kid], cl[mum]):
+            return False, f"`{kid}` should inherit from `{mum}`: write `class {kid}({mum}):`."
+    if "rate" not in vars(cl["Disability"]):
+        return False, "`Disability` should have its own `rate` method that builds on Life's with `super().rate(age)`."
+    try:
+        _guard(lambda: cl["Product"](1000.0).rate(40))
+        return False, "`Product(1000.0).rate(40)` should raise NotImplementedError: only the products below it know their rates."
+    except NotImplementedError:
+        pass
+    except OutOfTicks:
+        return False, "`Product(1000.0).rate(40)` ran too long."
+    except Exception as e:
+        return False, f"`Product(1000.0).rate(40)` should raise NotImplementedError, but it raised {type(e).__name__}: {e}."
+    make = getattr(mod, "make", None)
+    if not callable(make):
+        return False, f"`{name}.py` should define a function `make(code, cover)`."
+    ann = getattr(make, "__annotations__", {})
+    if not {"code", "cover", "return"} <= set(ann):
+        return False, "`make` works with the house style only when `code`, `cover` and the return all have type hints, like `def make(code: str, cover: float) -> Product:`."
+    if len((make.__doc__ or "").strip()) < 10:
+        return False, "`make` needs a docstring: a line in triple quotes under the `def` saying what it does."
+    cases = [(("LIF", 500000.0), 35, 800.0, "Life"), (("DIS", 500000.0), 35, 1120.0, "Disability"),
+             (("FUN", 50000.0), 70, 225.0, "Funeral"), (("LIF", 1000000.0), 64, 10800.0, "Life"), (("DIS", 200000.0), 71, 5460.0, "Disability")]
+    for args, age, want, kind in cases:
+        call = f"make({args[0]!r}, {_fmt(args[1])})"
+        try:
+            obj = _guard(make, *args)
+            got = _guard(obj.premium, age)
+        except OutOfTicks:
+            return False, f"`{call}.premium({age})` ran too long."
+        except Exception as e:
+            return False, f"`{call}.premium({age})` failed: {type(e).__name__}: {e}."
+        if type(obj).__name__ != kind:
+            return False, f"`{call}` should give back a `{kind}`, but it gave a `{type(obj).__name__}`."
+        if not _same(got, want):
+            return False, f"`{call}.premium({age})` gave {_fmt(got)}, but it should be {_fmt(want)}."
+    for args, why in ((("FUN", 150000.0), "Funeral cover over R100 000"), (("XYZ", 1000.0), "an unknown code")):
+        try:
+            _guard(make, *args)
+            return False, f"`make({args[0]!r}, {_fmt(args[1])})` should raise ValueError for {why}."
+        except ValueError:
+            pass
+        except OutOfTicks:
+            return False, f"`make({args[0]!r}, ...)` ran too long."
+        except Exception as e:
+            return False, f"`make({args[0]!r}, {_fmt(args[1])})` should raise ValueError, but it raised {type(e).__name__}."
+    return True, f"`{name}.py` holds the whole family: Funeral, Life and Disability inherit properly, and `make` is hinted, documented and right on every test."
 
 
 def check_file(ns, name, exp):
@@ -1945,7 +2556,7 @@ def check_text(ns, name, exp):
     return True, f"`{name}`: all {len(w)} lines exactly right."
 
 
-CUSTOM = {"text": check_text, "func": check_func, "typed": check_typed, "modfile": check_modfile, "file": check_file, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
+CUSTOM = {"frame": check_frame, "cls": check_cls, "family": check_family, "text": check_text, "func": check_func, "typed": check_typed, "modfile": check_modfile, "file": check_file, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
           "fig": check_fig, "tests": check_tests}
 
 
@@ -2025,6 +2636,29 @@ class _VFile(io.StringIO):
         super().close()
 
 
+class _PdFiles:
+    """pandas, but read_csv and read_json find the office's files by name."""
+    def __init__(self, pd, files):
+        self._pd, self._files = pd, files
+
+    def __getattr__(self, k):
+        return getattr(self._pd, k)
+
+    def _src(self, f):
+        if isinstance(f, str) and "\n" not in f:
+            name = f.replace("\\", "/").split("/")[-1]
+            if name not in self._files:
+                raise FileNotFoundError(f"No file called '{f}' in the office. The files are: {', '.join(sorted(self._files))}.")
+            return io.StringIO(self._files[name])
+        return f
+
+    def read_csv(self, f, *a, **kw):
+        return self._pd.read_csv(self._src(f), *a, **kw)
+
+    def read_json(self, f, *a, **kw):
+        return self._pd.read_json(self._src(f), *a, **kw)
+
+
 def _vopen(files):
     def open(file, mode="r", *args, **kw):
         name = str(file).replace("\\", "/").split("/")[-1]
@@ -2100,6 +2734,7 @@ def _namespace(desk, day, n, tools, charging=None, importer_note="", event="", m
         hidden = {"time", "_strptime", "locale", "calendar", "_datetime", "_csv", "_json", "sre_compile", "sre_parse", "copyreg", "encodings"}
     real_import = _bi.__import__
     mods, built = modules if modules is not None else {}, {}
+    proxies = {}
 
     def office_import(name, globals=None, locals=None, fromlist=(), level=0):
         root = name.split(".")[0]
@@ -2118,6 +2753,8 @@ def _namespace(desk, day, n, tools, charging=None, importer_note="", event="", m
                               f"You have: {', '.join(sorted(allowed))}.")
         if root == "pytest":
             return PYTEST
+        if name in proxies:
+            return proxies[name]
         return real_import(name, globals, locals, fromlist, level)
 
     bdict = dict(_bi.__dict__)
@@ -2128,20 +2765,23 @@ def _namespace(desk, day, n, tools, charging=None, importer_note="", event="", m
     bdict.pop("input", None)
     bdict.pop("open", None)
     ns = {"__builtins__": bdict, "__name__": "__office__"}
-    if "numpy" in allowed:
-        ns["np"] = np
-    if "pandas" in allowed:
-        import pandas as pd
-        ns["pd"] = pd
-    if "matplotlib" in allowed:
-        ns["plt"] = _plt()
-    if "pytest" in allowed:
-        ns["pytest"] = PYTEST
     data, exp = _get(desk, day, n, event)
     data = _fresh(data)
     if "files" in data:   # this task's inbox is a folder of files: open() reads them
         data["files"] = dict(data["files"])
         bdict["open"] = _vopen(data["files"])
+    if "numpy" in allowed:
+        ns["np"] = np
+    if "pandas" in allowed:
+        import pandas as pd
+        if "files" in data:   # pd.read_csv("name.csv") reads the office's files too
+            pd = _PdFiles(pd, data["files"])
+            proxies["pandas"] = pd
+        ns["pd"] = pd
+    if "matplotlib" in allowed:
+        ns["plt"] = _plt()
+    if "pytest" in allowed:
+        ns["pytest"] = PYTEST
     ns.update(data)
     ns["__built__"] = built
     return ns, exp
@@ -2194,21 +2834,41 @@ def run_day(desk, day, n, code, tools, want_events=True, event=""):
             return local
         return None
 
+    def charge(args, f):
+        if len(args) == 1:
+            a = args[0]
+            if not hasattr(a, "__len__"):
+                a = list(a)
+                args = (a,)
+            try:
+                k = len(a)
+            except Exception:
+                k = 0
+            if k and f.f_code.co_filename == FILENAME:
+                add(f.f_lineno, k, 1)
+        return args
+
     def charging(fn):
+        if isinstance(fn, type):   # list, tuple and set stay types: list[float] and isinstance(x, list) still work
+            class Charged(type):
+                def __call__(cls, *args, **kw):
+                    return fn(*charge(args, sys._getframe(1)), **kw)
+
+                def __instancecheck__(cls, obj):
+                    return isinstance(obj, fn)
+
+                def __subclasscheck__(cls, sub):
+                    return issubclass(sub, fn)
+
+                def __getitem__(cls, item):
+                    return fn[item]
+
+                def __repr__(cls):
+                    return repr(fn)
+            return Charged(fn.__name__, (), {"__doc__": fn.__doc__})
+
         def wrapped(*args, **kw):
-            if len(args) == 1:
-                a = args[0]
-                if not hasattr(a, "__len__"):
-                    a = list(a)
-                    args = (a,)
-                try:
-                    k = len(a)
-                except Exception:
-                    k = 0
-                f = sys._getframe(1)
-                if k and f.f_code.co_filename == FILENAME:
-                    add(f.f_lineno, k, 1)
-            return fn(*args, **kw)
+            return fn(*charge(args, sys._getframe(1)), **kw)
         wrapped.__name__ = fn.__name__
         wrapped.__doc__ = fn.__doc__
         return wrapped
