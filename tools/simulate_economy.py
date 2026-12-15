@@ -62,6 +62,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             avail = []
             for it in SHOP:
                 if it["id"] in owned or (it["kind"] == "book" and it["book"] <= book): continue
+                if it.get("after") and it["after"] not in owned: continue
                 need = int(it["needs"].split(":")[1]) - 1 if it.get("needs") else 0
                 if stage_open(need):
                     shop_times.setdefault(it["id"], {"opens_min": round(minute), "money_at_open": round(money)})
@@ -76,7 +77,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             if books and money >= books[0]["price"]: take(books[0]); books = books[1:]
             reserve = books[0]["price"] if books else 0
             for it in perks:
-                if perks_on and money - it["price"] >= reserve * 0.5 and money >= it["price"]: take(it)
+                if perks_on and money - it["price"] >= reserve and money >= it["price"]: take(it)
             if perks_on and not books and not [it for it in perks if it["id"] not in owned]:
                 for it in decor:
                     if money >= it["price"]: take(it)
@@ -111,6 +112,6 @@ if __name__ == "__main__":
         print(f"\n== {name}: {tm} min a task, {bm} a boss, about {total} min in all")
         for k, m, money, book, pm in log: print(f"  stage {k} boss beaten at {m:>4} min, bank R{money:>11,}, book {book:,}, earning R{pm:,} a minute")
         for i, s in shop.items(): print(f"  {i:<10} opens {s['opens_min']:>4} min with R{s['money_at_open']:>11,} in the bank; bought at {s.get('bought_min', '-')}")
-        print(f"  bank when the capital model is beaten: R{bank:,}")
+        print(f"  bank when the final boss is beaten: R{bank:,}")
         gaps = [round(b - a, 1) for a, b in zip(crises, crises[1:])]
         print(f"  crises: {len(crises)}, first at {crises[0] if crises else '-'} min, gaps {gaps}")

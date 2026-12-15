@@ -253,24 +253,49 @@ desk("codereview", "Code review", 2.0, "Testing with assert and pytest.raises",
  "<p>Each test pins down one rule. Try a value that doesn't divide evenly, like <code>instalment(1000, 12) == 83.33</code>, and each allowed frequency.</p>"
  "<p>For the error rule: <code>with pytest.raises(ValueError):</code> then <code>instalment(1000, 3)</code> indented under it. Try your tests in the scratchpad on today's version to see which bug it has.</p>")
 
-desk("launch", "Boss: Product launch", 5.0, "Boss task: classes, pandas and a chart together",
- "<p><b>Boss task.</b> Marketing is launching the range. Build the <code>Product</code> class and the <code>products</code> dict as on the Product range task, then work out the premium income by product from today's <code>sales</code> table, and chart it as bars with a title.</p>"
- "<p>Pass this to open the last stage.</p>",
+desk("launch", "Product launch", 5.0, "Mixed practice: classes, pandas and a chart together",
+ "<p>Marketing is launching the range. Build the <code>Product</code> class and the <code>products</code> dict as on the Product range task, then work out the premium income by product from today's <code>sales</code> table, and chart it as bars with a title.</p>",
  [["rates", "dict: product name to rate per R1 000"], ["sales", "DataFrame: sale_id, product, sum_assured"]],
  [["Product", "your class"], ["products", "dict: name to Product"], ["income_by_product", "Series: premium income per product"], ["fig", "a bar chart of that income, with a title"]],
  "from dataclasses import dataclass\n\n@dataclass\nclass Product:\n    ...\n\nproducts = ...\nincome_by_product = ...\nfig, ax = plt.subplots()\n",
  "<p>A new column does most of the work: <code>sales[\"product\"].map(rates)</code> gives each sale its rate. Times <code>sum_assured / 1000</code> is its premium; then <code>groupby(\"product\")</code>.</p>"
  "<p><code>ax.bar(income_by_product.index, income_by_product.values)</code> draws one bar per product.</p>")
 
-desk("orsa", "Boss: Capital model", 12.0, "Boss task: seeded simulation, catastrophes and quantiles",
- "<p><b>The final boss.</b> The regulator wants the company's capital requirement. Simulate <code>sims</code> years. In each year, every life dies with probability <code>qx[age]</code>, and on top of that a random number of catastrophes happens, averaging <code>cat_rate</code> a year, each costing <code>cat_size</code>.</p>"
+desk("orsa", "Capital model", 12.0, "Mixed practice: seeded simulation, catastrophes and quantiles",
+ "<p>The regulator wants the company's capital requirement. Simulate <code>sims</code> years. In each year, every life dies with probability <code>qx[age]</code>, and on top of that a random number of catastrophes happens, averaging <code>cat_rate</code> a year, each costing <code>cat_size</code>.</p>"
  "<p>To match the regulator, use one generator <code>rng = np.random.default_rng(seed)</code>, draw the deaths first with <code>rng.random((sims, len(age)))</code>, then the catastrophes with <code>rng.poisson(cat_rate, sims)</code>.</p>"
- "<p>Report each year's loss, the mean loss, the 1-in-200 loss (99.5th percentile), and the capital: the 1-in-200 loss minus the mean. Pass this to win the corner office.</p>",
+ "<p>Report each year's loss, the mean loss, the 1-in-200 loss (99.5th percentile), and the capital: the 1-in-200 loss minus the mean.</p>",
  [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "the mortality table"], ["seed", "today's seed"], ["sims", "years to simulate"], ["cat_rate", "average catastrophes a year"], ["cat_size", "cost of one catastrophe"]],
  [["losses", "one total loss per simulated year"], ["mean_loss", "their average"], ["var995", "the 99.5th percentile"], ["capital", "var995 minus mean_loss"]],
  "rng = np.random.default_rng(seed)\ndied = ...\ncats = ...\nlosses = ...\nmean_loss = ...\nvar995 = ...\ncapital = ...\n",
  "<p>It's the Risk task plus one line: <code>cats = rng.poisson(cat_rate, sims)</code>, drawn <i>after</i> the deaths. Add <code>cats * cat_size</code> to each year's death claims.</p>"
  "<p><code>np.quantile(losses, 0.995)</code> gives the 1-in-200 year.</p>")
+
+desk("portfolio", "Boss: Portfolio object", 5.0, "Boss task: a class that wraps a table, raises errors and draws a chart",
+ "<p>The pricing team keeps writing the same pandas lines over and over. Wrap the book in a class they can reuse. <code>Portfolio(df)</code> keeps a policies table (with a <code>premium</code> column) and has three methods:</p>"
+ "<ul><li><code>income()</code>: the total premium.</li>"
+ "<li><code>by(col)</code>: premium totals for each value of any column, like <code>by(\"region\")</code> or <code>by(\"product\")</code>.</li>"
+ "<li><code>stressed(factor)</code>: a <i>new</i> <code>Portfolio</code> with every premium times <code>factor</code>. The original must keep its premiums. A factor of 0 or less raises <code>ValueError</code>.</li></ul>"
+ "<p>Then make <code>book = Portfolio(policies)</code>, report premium income by region and the income after today's <code>stress</code>, and chart income by region as bars with a title.</p>"
+ "<p>The checker tries your class on a small test book of its own first, so it has to work for any table, not just today's.</p>",
+ [["policies", "DataFrame: policy_id, region, product, premium"], ["stress", "today's stress factor, like 1.2"]],
+ [["Portfolio", "your class"], ["book", "Portfolio(policies)"], ["income_by_region", "premium per region, from book.by(\"region\")"], ["stressed_income", "book.stressed(stress).income()"], ["fig", "bars of income by region, with a title"]],
+ "class Portfolio:\n    def __init__(self, df):\n        self.df = df\n\n    def income(self):\n        ...\n\n    def by(self, col):\n        ...\n\n    def stressed(self, factor):\n        ...\n\nbook = Portfolio(policies)\nincome_by_region = ...\nstressed_income = ...\nfig, ax = plt.subplots()\n",
+ "<p><code>self.df.groupby(col)[\"premium\"].sum()</code> works for any column name passed in. For <code>stressed</code>, check the factor first and <code>raise ValueError(\"...\")</code>, then build the new one from a copy: <code>self.df.assign(premium=self.df[\"premium\"] * factor)</code> leaves the original alone.</p>"
+ "<p>Return <code>Portfolio(...)</code> from <code>stressed</code>, so <code>.income()</code> works on what comes back.</p>")
+
+desk("solvency", "Boss: Solvency over a year", 12.0, "Boss task: simulating cash month by month, ruin and the capital to avoid it",
+ "<p><b>The final boss.</b> The regulator doesn't just want a bad year's loss: it wants to know whether the company runs out of cash <i>during</i> the year. Simulate <code>sims</code> years, month by month.</p>"
+ "<ul><li>Cash starts at <code>start_capital</code>.</li>"
+ "<li>Every month, <code>monthly_premium</code> comes in and a random number of claims goes out: on average <code>claims_per_month</code> of them, each costing <code>claim_size</code>.</li>"
+ "<li>Draw all the claim counts at once with <code>rng = np.random.default_rng(seed)</code> and <code>rng.poisson(claims_per_month, (sims, 12))</code>.</li></ul>"
+ "<p>Report <code>cash</code>, the cash at the end of every month in every simulation (one row per simulation), <code>p_ruin</code>, the share of simulations where cash drops below 0 at any month-end, and <code>extra_capital</code>: how much more starting capital would cut ruin to 1 in 200 or less. That's minus the 0.5th percentile of each simulation's lowest cash, or 0 if that's already positive.</p>"
+ "<p>Pass this to win the corner office.</p>",
+ [["start_capital", "cash at the start"], ["monthly_premium", "premium in each month"], ["claims_per_month", "average claims a month"], ["claim_size", "cost of each claim"], ["seed", "today's seed"], ["sims", "how many years to simulate"]],
+ [["cash", "sims rows by 12 columns: cash after each month"], ["p_ruin", "share of simulations that go below 0"], ["extra_capital", "extra start capital for 1-in-200 ruin"]],
+ "rng = np.random.default_rng(seed)\ncounts = rng.poisson(claims_per_month, (sims, 12))\ncash = ...\np_ruin = ...\nextra_capital = ...\n",
+ "<p>Each month's net cash flow is <code>monthly_premium - counts * claim_size</code>, a whole grid at once. <code>np.cumsum(..., axis=1)</code> runs the total along each row, month by month; add <code>start_capital</code>.</p>"
+ "<p><code>cash.min(axis=1)</code> is each simulation's worst month. Below 0 means ruin, so <code>.mean()</code> of that mask is <code>p_ruin</code>. <code>np.quantile(low, 0.005)</code> gives the 1-in-200 worst month.</p>")
 
 # ---- harder optional tasks: a stage doesn't need them, but they stretch you and pay more
 desk("brokers", "Broker league", 1.0, "Dictionaries: a running total per name",
@@ -378,12 +403,12 @@ STAGES = [
  {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "pandas"], "boss": "bordereau",
   "tasks": ["reports", "agents", "experience", "cleanup", "boardpack"],
   "blurb": "pandas opens: DataFrames, groupby, merge and cleaning messy text."},
- {"id": "oop", "name": "Classes, charts and tests", "need": 3, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "launch",
-  "tasks": ["products", "office", "wallchart", "codereview"],
+ {"id": "oop", "name": "Classes, charts and tests", "need": 3, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "portfolio",
+  "tasks": ["products", "office", "wallchart", "codereview", "launch"],
   "blurb": "Your own classes, matplotlib charts for the office wall, and tests that catch a colleague's bugs."},
- {"id": "sim", "name": "Simulation", "need": 2, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "orsa",
-  "tasks": ["risk", "catastrophe"],
-  "blurb": "Seeded random numbers and Monte Carlo. Beat the capital model to win the corner office."},
+ {"id": "sim", "name": "Simulation", "need": 2, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "solvency",
+  "tasks": ["risk", "catastrophe", "orsa"],
+  "blurb": "Seeded random numbers and Monte Carlo. Beat the solvency boss to win the corner office."},
 ]
 
 # Office crises: now and then one hits for a few days and changes some tasks' inbox.
@@ -403,9 +428,9 @@ EVENTS = [
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
 # Optional tasks that stretch further than the basics, marked "harder" in the list. They pay more.
-HARDER = {"brokers", "doublepay", "streaks", "monthend", "outliers", "renewals", "fullval", "boardpack"}
+HARDER = {"brokers", "doublepay", "streaks", "monthend", "outliers", "renewals", "fullval", "boardpack", "launch", "orsa"}
 # These were the bosses before the bosses got their own problems. A save that beat one keeps its stage open.
-OLD_BOSSES = {"python": "monthend", "numpy": "renewals", "lookups": "fullval", "pandas": "boardpack"}
+OLD_BOSSES = {"python": "monthend", "numpy": "renewals", "lookups": "fullval", "pandas": "boardpack", "oop": "launch", "sim": "orsa"}
 
 for ev in EVENTS:
     ev["desks"] = list(engine.EVENT_DESKS[ev["id"]])
@@ -422,24 +447,25 @@ SHOP = [
   "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."},
  {"id": "book30000", "kind": "book", "cat": "books", "name": "Grow the book to 30 000 policies", "price": 180000000, "needs": "stage:5", "book": 30000,
   "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
- # Staff: cheaper ticks and longer days.
- {"id": "juniors", "kind": "perk", "cat": "staff", "name": "Hire junior clerks", "price": 15000, "needs": "stage:1", "effect": {"wage": 0.7},
-  "blurb": "Wages drop from R0.10 to R0.07 a tick. Helps most while your scripts still loop."},
- {"id": "overtime", "kind": "perk", "cat": "staff", "name": "Overtime budget", "price": 4000000, "needs": "stage:3", "effect": {"closing": 250000},
-  "blurb": "Closing time moves from 100 000 to 250 000 ticks, so a slow script gets longer before it jams. A loop still pays a tick of wages per row."},
- # Speed: more shift days a minute.
- {"id": "express", "kind": "perk", "cat": "speed", "name": "Express post room", "price": 60000000, "needs": "stage:4", "effect": {"day": 0.67},
-  "blurb": "Inboxes arrive faster, so a shift day takes about 2 seconds instead of 3. That's about half as much income again every minute."},
- # Crisis protection.
- {"id": "legal", "kind": "perk", "cat": "crisis", "name": "In-house legal team", "price": 250000, "needs": "stage:2", "effect": {"fine": 0.5},
-  "blurb": "Fines for a jammed task are halved, crisis or not."},
- {"id": "drplan", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan", "price": 400000, "needs": "stage:2", "effect": {"crisis_days": 0.5},
-  "blurb": "Crises last half as many shift days. They still come as often."},
- # Bonuses.
- {"id": "training", "kind": "perk", "cat": "bonus", "name": "Training budget", "price": 3000, "needs": "stage:1", "effect": {"peek": 0.5},
-  "blurb": "Every \"Show one way\" answer costs half."},
- {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Three-star client programme", "price": 8000000, "needs": "stage:3", "effect": {"gold_fee": 1.25},
-  "blurb": "Tasks with all three stars earn 25% more in fees every day. A good reason to go back and polish old scripts."},
+ # Upgrades come in tiers: each tier opens at a later stage, once you own the one before ("after").
+ # Early tiers are small, so the game's balance comes from your scripts, not the shop.
+ {"id": "juniors", "kind": "perk", "cat": "staff", "name": "Hire junior clerks I", "price": 4000, "needs": "stage:1", "effect": {"wage": 0.95}, "blurb": "Wages drop 5%, from R0.100 to R0.095 a tick. Small, but it adds up while your scripts still loop."},
+ {"id": "juniors2", "kind": "perk", "cat": "staff", "name": "Hire junior clerks II", "price": 150000, "needs": "stage:2", "effect": {"wage": 0.93}, "blurb": "Wages drop another 7%, from R0.095 to R0.088 a tick.", "after": "juniors"},
+ {"id": "juniors3", "kind": "perk", "cat": "staff", "name": "Hire junior clerks III", "price": 2000000, "needs": "stage:4", "effect": {"wage": 0.9}, "blurb": "Wages drop another 10%, from R0.088 to R0.080 a tick.", "after": "juniors2"},
+ {"id": "overtime", "kind": "perk", "cat": "staff", "name": "Overtime budget I", "price": 1500000, "needs": "stage:3", "effect": {"closing": 130000}, "blurb": "Closing time moves from 100 000 to 130 000 ticks, so a slow script gets a little longer before it jams. A loop still pays a tick of wages per row."},
+ {"id": "overtime2", "kind": "perk", "cat": "staff", "name": "Overtime budget II", "price": 30000000, "needs": "stage:5", "effect": {"closing": 200000}, "blurb": "Closing time moves to 200 000 ticks.", "after": "overtime"},
+ {"id": "express", "kind": "perk", "cat": "speed", "name": "Express post room I", "price": 4000000, "needs": "stage:3", "effect": {"day": 0.93}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 3.0 to 2.8 seconds, about 8% more days a minute."},
+ {"id": "express2", "kind": "perk", "cat": "speed", "name": "Express post room II", "price": 12000000, "needs": "stage:4", "effect": {"day": 0.9}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.8 to 2.5 seconds, about 11% more days a minute.", "after": "express"},
+ {"id": "express3", "kind": "perk", "cat": "speed", "name": "Express post room III", "price": 80000000, "needs": "stage:6", "effect": {"day": 0.88}, "blurb": "Inboxes arrive faster: a shift day's fixed wait drops from 2.5 to 2.2 seconds, about 14% more days a minute.", "after": "express2"},
+ {"id": "legal", "kind": "perk", "cat": "crisis", "name": "In-house legal team I", "price": 60000, "needs": "stage:2", "effect": {"fine": 0.85}, "blurb": "Fines for a jammed task drop 15%, crisis or not."},
+ {"id": "legal2", "kind": "perk", "cat": "crisis", "name": "In-house legal team II", "price": 5000000, "needs": "stage:4", "effect": {"fine": 0.75}, "blurb": "Fines drop another 25%, to about two thirds of the full fine.", "after": "legal"},
+ {"id": "drplan", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan I", "price": 100000, "needs": "stage:2", "effect": {"crisis_days": 0.8}, "blurb": "Crises last a fifth fewer shift days (rounded up). They still come as often."},
+ {"id": "drplan2", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan II", "price": 8000000, "needs": "stage:4", "effect": {"crisis_days": 0.75}, "blurb": "Crises shrink again, to about 60% of their full length.", "after": "drplan"},
+ {"id": "training", "kind": "perk", "cat": "bonus", "name": "Training budget I", "price": 2000, "needs": "stage:1", "effect": {"peek": 0.9}, "blurb": "Every \"Show one way\" answer costs 10% less."},
+ {"id": "training2", "kind": "perk", "cat": "bonus", "name": "Training budget II", "price": 800000, "needs": "stage:3", "effect": {"peek": 0.8}, "blurb": "\"Show one way\" answers cost another 20% less.", "after": "training"},
+ {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Three-star client programme I", "price": 250000, "needs": "stage:2", "effect": {"gold_fee": 1.05}, "blurb": "Tasks with all three stars earn 5% more in fees every day. A reason to go back and polish old scripts."},
+ {"id": "goldclients2", "kind": "perk", "cat": "bonus", "name": "Three-star client programme II", "price": 8000000, "needs": "stage:4", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 16% over the base fee in all.", "after": "goldclients"},
+ {"id": "goldclients3", "kind": "perk", "cat": "bonus", "name": "Three-star client programme III", "price": 45000000, "needs": "stage:6", "effect": {"gold_fee": 1.1}, "blurb": "Three-star tasks earn another 10%, 27% over the base fee in all.", "after": "goldclients2"},
  # The office itself: nothing changes but the view. Something to save up for late on.
  {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 25000000, "needs": "stage:4", "icon": "☕",
   "blurb": "For the office. Changes nothing but morale. Shows on the office floor."},
@@ -448,6 +474,8 @@ SHOP = [
  {"id": "jet", "kind": "office", "cat": "office", "name": "Company jet", "price": 1500000000, "needs": "stage:6", "icon": "✈",
   "blurb": "For the office, and the long game after the corner office. Shows on the office floor."},
 ]
+# What the old one-step upgrades cost. A save that owned one gets that money back once, to buy the new tiers.
+REFUND_PERKS = {"juniors": 15000, "overtime": 4000000, "express": 60000000, "legal": 250000, "drplan": 400000, "training": 3000, "goldclients": 8000000}
 SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
@@ -484,6 +512,8 @@ GOLD_HINTS = {
  "outliers": ["Every step is one numpy call: filter, mean, std, compare.", "real = amount[amount > 0], then the cut-off, then one mask for the flags."],
  "debitrun": ["Three masks and one np.minimum do the whole run.", "ok = ~np.isnan(premium); manual = ok & (bounced >= 2); go = ok & ~manual. Then pick amounts with each mask."],
  "groupcover": ["Two lookups, one grid, no loops.", "rate[band, smoker.astype(int)] picks every rate at once, and np.minimum(cover[:, None], caps) makes the grid for by_cap."],
+ "portfolio": ["Each method is one pandas line; the class just keeps the table in self.df.", "by() is self.df.groupby(col)['premium'].sum(); stressed() checks the factor, then returns Portfolio(self.df.assign(premium=...))."],
+ "solvency": ["One Poisson grid, one cumsum along the months, then masks on each row's minimum.", "cash = start_capital + np.cumsum(monthly_premium - counts * claim_size, axis=1); low = cash.min(axis=1)."],
  "bordereau": ["Tidy two columns with .str, merge once, and let groupby add up.", "Use .assign(...) to replace policy_id and amount in one go, merge on policy_id, then groupby product and reindex."],
  "underwriting": ["Every rule is a comparison on a whole column. Build each one as a mask, then combine the masks.", "Use & for and, | for or and ~ for not. Brackets matter: (a > 1) & (b < 2)."],
  "claims": ["Build one True/False mask for 'this claim gets paid', then use it once.", "The mask is two conditions joined with &. Then claim_amount[mask].sum()."],
@@ -545,5 +575,5 @@ for d in D:
         d["boss"] = True
     if d["id"] in HARDER:
         d["harder"] = True
-json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")

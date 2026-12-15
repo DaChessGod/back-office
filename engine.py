@@ -40,7 +40,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "overdue", "biggest", "commission", "indexation", "lapses", "rating", "agents", "catastrophe",
          "monthend", "renewals", "fullval", "boardpack", "products", "office", "wallchart",
          "codereview", "launch", "orsa",
-         "brokers", "doublepay", "streaks", "reconcile", "outliers", "debitrun", "groupcover", "bordereau"]
+         "brokers", "doublepay", "streaks", "reconcile", "outliers", "debitrun", "groupcover", "bordereau",
+         "portfolio", "solvency"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -57,7 +58,7 @@ EVENT_DESKS = {
 SHOCKED = EVENT_DESKS["pandemic"]   # these desks always get `shock` (1.0 on a normal day)
 PANDEMIC_SHOCK = 1.5
 ROWS_FIFTH = ("claims", "quotes", "cleanup", "wallchart", "outliers")
-ROWS_CAP = ("risk", "catastrophe", "orsa")
+ROWS_CAP = ("risk", "catastrophe", "orsa", "solvency")
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
 PRODUCTS = ["Funeral", "Life", "Disability", "Dread disease"]
@@ -533,6 +534,31 @@ def _make_more(desk, day, n, event, rng, erng, m, q, qs):
         by = by.reindex(PRODUCTS).fillna(0.0)
         return ({"policies": pol, "claims": cl},
                 {"recovery_by_product": by, "total_recovery": float(rec.sum())})
+    if desk == "portfolio":
+        import pandas as pd
+        reg = rng.choice(REGIONS, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        prem = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 + 600, 2)
+        pol = pd.DataFrame({"policy_id": _ids(m), "region": reg, "product": prod, "premium": prem})
+        stress = float(np.round(rng.uniform(1.05, 1.4), 2))
+        g = pol.groupby("region")["premium"].sum()
+        return ({"policies": pol, "stress": stress},
+                {"income_by_region": g, "stressed_income": float(prem.sum() * stress), "bars": np.sort(g.values)})
+    if desk == "solvency":
+        scale = max(1, n // 300)
+        lam = float(np.round(rng.uniform(6, 14), 1)) * scale
+        size = float(np.round(rng.uniform(20, 60), 0)) * 1000
+        premium = float(np.round(lam * size * rng.uniform(1.02, 1.08), -2))
+        start = float(np.round(np.sqrt(12 * lam) * size * rng.uniform(1.2, 1.8), -3))
+        seed = int(rng.integers(1000, 10_000))
+        sims = 2000
+        counts = np.random.default_rng(seed).poisson(lam, (sims, 12))
+        cash = start + np.cumsum(premium - counts * size, axis=1)
+        low = cash.min(axis=1)
+        return ({"start_capital": start, "monthly_premium": premium, "claims_per_month": lam,
+                 "claim_size": size, "seed": seed, "sims": sims},
+                {"cash": cash, "p_ruin": float((low < 0).mean()),
+                 "extra_capital": float(max(0.0, -np.quantile(low, 0.005)))})
     raise KeyError(desk)
 
 
@@ -700,6 +726,8 @@ SPEC = {
     "debitrun": [("n_debited", "int"), ("n_manual", "int"), ("collected", "num"), ("first_week", "num")],
     "groupcover": [("premium", "arr"), ("total", "num"), ("by_cap", "arr")],
     "bordereau": [("recovery_by_product", "series"), ("total_recovery", "num")],
+    "portfolio": [("Portfolio", "portfolio"), ("income_by_region", "series"), ("stressed_income", "num"), ("fig", "fig")],
+    "solvency": [("cash", "arr"), ("p_ruin", "num"), ("extra_capital", "num")],
 }
 
 
@@ -822,7 +850,9 @@ def check_fig(ns, name, exp):
             if type(c).__name__ == "BarContainer":
                 bars += [float(r.get_height()) for r in c]
     want = exp.get("monthly")
-    if want is None:
+    if want is None and "bars" in exp:
+        want, bars = exp["bars"], sorted(bars)
+    elif want is None:
         want = np.asarray(exp["income_by_product"].values, dtype=float)
         bars, want = sorted(bars), sorted(want)
     if len(bars) != len(want):
@@ -873,7 +903,60 @@ def check_tests(ns, name, exp):
     return True, f"Your {len(tests)} tests pass on the correct version and catch all {len(MUTANTS)} broken ones."
 
 
-CUSTOM = {"product": check_product, "products": check_products, "office": check_office,
+def check_portfolio(ns, name, exp):
+    import pandas as pd
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    P = ns[name]
+    if not isinstance(P, type):
+        return False, f"`{name}` should be a class, but it's a {type(P).__name__}."
+    df = pd.DataFrame({"policy_id": ["A", "B", "C"], "region": ["North", "South", "North"],
+                       "product": ["Life", "Life", "Funeral"], "premium": [100.0, 50.0, 25.0]})
+    try:
+        p = _guard(P, df.copy())
+        inc = float(_guard(p.income))
+    except Exception as e:
+        return False, f"On a 3-policy test book, `{name}(df).income()` failed: {type(e).__name__}: {e}."
+    if not _close(inc, 175.0):
+        return False, f"On a 3-policy test book with premiums 100, 50 and 25, `.income()` gave {_fmt(inc)}, not 175."
+    try:
+        by = _guard(p.by, "region")
+        by = pd.Series(by) if isinstance(by, dict) else by
+        ok_by = _close(float(by["North"]), 125.0) and _close(float(by["South"]), 50.0)
+    except Exception as e:
+        return False, f"`.by(\"region\")` failed on the test book: {type(e).__name__}: {e}."
+    if not ok_by:
+        return False, "On the test book, `.by(\"region\")` should give North 125 and South 50."
+    try:
+        s = _guard(p.stressed, 2.0)
+    except Exception as e:
+        return False, f"`.stressed(2)` failed on the test book: {type(e).__name__}: {e}."
+    if not isinstance(s, P):
+        return False, f"`.stressed(2)` should return a new `{name}`, so you can call `.income()` on it."
+    try:
+        s_inc, p_inc = float(_guard(s.income)), float(_guard(p.income))
+    except Exception as e:
+        return False, f"`.income()` on the stressed book failed: {type(e).__name__}: {e}."
+    if not _close(s_inc, 350.0):
+        return False, f"`.stressed(2).income()` should be 350 on the test book, but it's {_fmt(s_inc)}."
+    if not _close(p_inc, 175.0):
+        return False, "`.stressed(2)` changed the original book too. Build the new one from a copy, so the original keeps its premiums."
+    for bad in (0, -1.5):
+        try:
+            _guard(p.stressed, bad)
+        except ValueError:
+            continue
+        except Exception as e:
+            return False, f"`.stressed({bad})` should raise ValueError, but it raised {type(e).__name__}."
+        return False, f"`.stressed({bad})` should raise ValueError: a stress factor has to be above 0."
+    book = ns.get("book")
+    if not isinstance(book, P):
+        return False, f"Make `book = {name}(policies)` for today's book, and use it for the answers."
+    return True, f"`{name}` passes the test book: income, by, stressed (with a copy) and the ValueError."
+
+
+CUSTOM = {"portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
           "fig": check_fig, "tests": check_tests}
 
 

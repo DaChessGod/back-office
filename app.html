@@ -327,12 +327,12 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <button role="tab" id="t-floor" aria-controls="p-floor" data-rtab="floor">The floor</button>
   </div>
   <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
-   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital model. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
+   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the solvency boss. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
    <p class="verdict" id="verdict">Ready when you are</p>
    <div id="rbody" class="small">Press Test to try this task's script on today's inbox.</div>
   </div>
   <div role="tabpanel" id="p-floor" aria-labelledby="t-floor" hidden>
-   <figure class="wall" id="wall" hidden><img id="wallimg" alt="The latest chart from your Wall chart or Product launch task"><figcaption id="wallcap">On the office wall</figcaption></figure>
+   <figure class="wall" id="wall" hidden><img id="wallimg" alt="The latest chart from one of your chart tasks"><figcaption id="wallcap">On the office wall</figcaption></figure>
    <div class="floor"><canvas id="floor" aria-label="The office floor, one strip per working task"></canvas></div>
    <div class="dayline"><span id="dayinfo">Get a task working, then start the shift.</span><span id="daylen"></span></div>
    <ul class="ledger" id="ledger" aria-live="polite"></ul>
@@ -420,6 +420,13 @@ if (!save.stars) {
 // A save that beat an old boss keeps that stage done, so nothing locks again.
 let regrown = false;
 for (const [sid, ob] of Object.entries(G.old_bosses || {})) if (save.staffed[ob] && !save.grand[sid]) { save.grand[sid] = true; regrown = true; }
+// The one-step upgrades became smaller tiers. A save that bought an old one gets its price back once,
+// so it can buy the new tiers instead of keeping a big early boost.
+const refunded = [];
+if (!save.perks2) {
+  for (const [id, price] of Object.entries(G.refund_perks || {})) if (save.owned[id]) { save.money += price; delete save.owned[id]; refunded.push([id, price]); }
+  save.perks2 = true;
+}
 // A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
 if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
@@ -504,7 +511,9 @@ const closing = () => perk("closing", 100000);
 const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ? perk("gold_fee", 1) : 1));
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
-const unlocked = it => { const k = stageNeed(it); return k == null || stageOpen(k); };
+const unlocked = it => { const k = stageNeed(it); return (k == null || stageOpen(k)) && (!it.after || !!save.owned[it.after]); };
+// A tier is replaced in the list by the next one once that one is bought.
+const superseded = it => SHOP.some(x => x.after === it.id && save.owned[x.id]);
 const needsText = it => { const k = stageNeed(it); return k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens`; };
 const peekPrice = d => { const m = perk("peek", 1); return Math.max(Math.round(E.peek_min * m), Math.round(E.peek_days * dayFee(d) * m / 100) * 100); };
 const BONUS_DAYS = E.bonus_days || 5;
@@ -714,6 +723,8 @@ const TRIES = {
   wallchart: ["claim_month[:10]", "np.bincount(claim_month)", "np.bincount(claim_month, minlength=13)[1:]", "fig, ax = plt.subplots(figsize=(4, 2.5))\nax.bar(np.arange(1, 13), np.bincount(claim_month, minlength=13)[1:])\nfig"],
   codereview: ["instalment(1000, 12)", "instalment(1000, 4)", "instalment(1200, 12)", "instalment(1000, 3)"],
   launch: ["sales.head()", "rates", "sales['product'].map(rates).head()", "sales.groupby('product')['sum_assured'].sum()"],
+  portfolio: ["policies.head()", "stress", "policies.groupby('region')['premium'].sum()", "policies.assign(premium=policies['premium'] * 2).head()"],
+  solvency: ["start_capital, monthly_premium, claims_per_month, claim_size", "c = np.random.default_rng(seed).poisson(claims_per_month, (3, 12))\nc", "np.cumsum(np.array([[1, 2, 3], [4, 5, 6]]), axis=1)", "np.array([[5, -1, 2], [3, 4, 6]]).min(axis=1)"],
   orsa: ["seed, sims, cat_rate, cat_size", "np.random.default_rng(seed).poisson(cat_rate, 10)", "len(age), (qx[age] * sum_assured).sum()", "np.quantile(np.arange(1, 201), 0.995)"],
   catastrophe: ["expected_claims, threshold, seed, sims", "rng = np.random.default_rng(seed)\nrng.poisson(expected_claims, 5)", "np.random.default_rng(1).poisson(30, 10)", "(np.arange(10) > 6).mean()"],
 };
@@ -728,7 +739,8 @@ function renderShop() {
   for (const [cat, title] of SHOP_CATS) {
     const items = SHOP.filter(it => (it.cat || "books") === cat), shown = [];
     for (const it of items) {
-      const owned = hasItem(it), open = unlocked(it), soon = !open && stageNeed(it) === next;
+      const owned = hasItem(it), open = unlocked(it), soon = !open && stageNeed(it) === next && (!it.after || !!save.owned[it.after]);
+      if (owned && superseded(it)) continue;
       if (!owned && !open && !soon) { later++; continue; }
       const short = it.price - save.money;
       let side;
@@ -1293,7 +1305,7 @@ const TOUR = [
   {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
   {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
-  {t: "The goal", b: "Clear all six stages and beat the capital model to win the corner office. You can replay this tour any time from the Tour button at the top."},
+  {t: "The goal", b: "Clear all six stages and beat the final boss to win the corner office. You can replay this tour any time from the Tour button at the top."},
 ];
 let tourEl = null;
 function tour(i) {
@@ -1423,6 +1435,10 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
     if (save.won) $("win").hidden = false;
     if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
+    else if (refunded.length) {
+      const list = refunded.map(([id, p]) => `${esc(SHOP.find(s => s.id === id).name.replace(/ I$/, ""))} (${rand(p)})`).join(", ");
+      say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);
+    }
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get any three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Tasks marked harder are optional. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");

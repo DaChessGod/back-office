@@ -2,7 +2,7 @@
 
 A browser game for practising numpy and pandas. Each desk gets a fresh random inbox every day;
 a correct script earns its fee, a wrong one is fined and the desk jams. Every tick costs clerk wages.
-35 tasks sit in six stages (STAGES in make_desks.py): plain Python, numpy, lookups, pandas,
+37 tasks sit in six stages (STAGES in make_desks.py): plain Python, numpy, lookups, pandas,
 classes/charts/tests, simulation. Getting `need` tasks of a stage working opens its boss (a new, harder
 problem using the stage's ideas); beating the boss opens the next stage. The first pass pays a 5-day bonus.
 Tasks in HARDER are optional stretch tasks (shown as "harder") and pay more; they include the old bosses.
@@ -11,7 +11,9 @@ OLD_BOSSES lets saves that beat an old boss keep that stage done.
 - Stars: Unaided (no "Show one way"), Efficient (close to the best ticks with the tools open now; plain
   Python in stage 1 before numpy, from eff_plain) and Sturdy (passes 3 unseen days, one tiny). 1.5 days' fees each.
 - Shop: books, staff, speed, crisis protection, bonuses and office items (SHOP, SHOP_CATS), opened by stage,
-  in a drawer from the header with Events.
+  in a drawer from the header with Events. Upgrades come in tiers ("after" names the tier before); early
+  tiers are 5-10%. Saves that owned an old one-step upgrade get its price back once (REFUND_PERKS, save.perks2).
+  tools/simulate_economy.py checks a sensible player's upgrades never delay a bigger book.
 - Crises (EVENTS in make_desks.py, EVENT_DESKS in engine.py): data glitch (None values), pandemic
   (shock = 1.5 on mortality desks), duplicate rows, rush (5x rows). They start at random from day 6
   and last 2 to 3 days; scripts that don't handle them fail on the floor.

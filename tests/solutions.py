@@ -617,6 +617,88 @@ n_double = len(paid_twice)
 "reconcile": LOOP["reconcile"],
 })
 
+LOOP.update({
+"portfolio": """class Portfolio:
+    def __init__(self, df):
+        self.df = df
+
+    def income(self):
+        total = 0
+        for p in self.df["premium"]:
+            total = total + p
+        return total
+
+    def by(self, col):
+        out = {}
+        for k, p in zip(self.df[col], self.df["premium"]):
+            out[k] = out.get(k, 0) + p
+        return out
+
+    def stressed(self, factor):
+        if factor <= 0:
+            raise ValueError("stress factor must be above 0")
+        new = self.df.copy()
+        new["premium"] = new["premium"] * factor
+        return Portfolio(new)
+
+book = Portfolio(policies)
+income_by_region = book.by("region")
+stressed_income = book.stressed(stress).income()
+fig, ax = plt.subplots()
+ax.bar(list(income_by_region.keys()), list(income_by_region.values()))
+ax.set_title("Premium income by region")
+""",
+"solvency": """rng = np.random.default_rng(seed)
+counts = rng.poisson(claims_per_month, (sims, 12))
+cash = []
+for s in range(sims):
+    c = start_capital
+    row = []
+    for t in range(12):
+        c = c + monthly_premium - counts[s, t] * claim_size
+        row.append(c)
+    cash.append(row)
+cash = np.array(cash)
+p_ruin = (cash.min(axis=1) < 0).mean()
+extra_capital = max(0, -np.quantile(cash.min(axis=1), 0.005))
+""",
+})
+FAST.update({
+"portfolio": """class Portfolio:
+    def __init__(self, df):
+        self.df = df
+
+    def income(self):
+        return self.df["premium"].sum()
+
+    def by(self, col):
+        return self.df.groupby(col)["premium"].sum()
+
+    def stressed(self, factor):
+        if factor <= 0:
+            raise ValueError("stress factor must be above 0")
+        return Portfolio(self.df.assign(premium=self.df["premium"] * factor))
+
+book = Portfolio(policies)
+income_by_region = book.by("region")
+stressed_income = book.stressed(stress).income()
+fig, ax = plt.subplots()
+ax.bar(income_by_region.index, income_by_region.values)
+ax.set_title("Premium income by region")
+""",
+"solvency": """rng = np.random.default_rng(seed)
+counts = rng.poisson(claims_per_month, (sims, 12))
+cash = start_capital + np.cumsum(monthly_premium - counts * claim_size, axis=1)
+low = cash.min(axis=1)
+p_ruin = (low < 0).mean()
+extra_capital = max(0, -np.quantile(low, 0.005))
+""",
+})
+WRONG.update({
+"portfolio": FAST["portfolio"].replace("        return Portfolio(self.df.assign(premium=self.df[\"premium\"] * factor))", "        self.df[\"premium\"] = self.df[\"premium\"] * factor\n        return self"),
+"solvency": "rng = np.random.default_rng(seed)\ncounts = rng.poisson(claims_per_month, (sims, 12))\ncash = start_capital + monthly_premium - counts * claim_size\nlow = cash.min(axis=1)\np_ruin = (low < 0).mean()\nextra_capital = 0\n",
+})
+
 # Event-proof versions: what a patched script looks like during each office crisis.
 FIXED = {
 "glitch": {

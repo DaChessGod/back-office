@@ -468,7 +468,7 @@ INTROS = {
   "b.name == 'Funeral' and b.amount == 15000.0 and hasattr(Benefit, '__dataclass_fields__')",
   "from dataclasses import dataclass\n\n@dataclass\nclass Benefit:\n    name: str\n    amount: float\n\nb = Benefit(\"Funeral\", 15000.0)"),
  step("What this stage is about",
-  "<p>Stage 5 has four tasks: a class for products, an object that simulates cash day by day, a chart for the office wall, and tests that catch a colleague's bugs. "
+  "<p>Stage 5's main tasks: a class for products, an object that simulates cash day by day, a chart for the office wall, and tests that catch a colleague's bugs. Product launch is a harder optional one. "
   "Get three working, then beat the boss to open Simulation. Ticks still count, but here the point is tidy, trustworthy code.</p>",
   "rates\n"),
 ]},
@@ -480,7 +480,7 @@ INTROS = {
   "np.array_equal(u, np.random.default_rng(seed).random(5))",
   "u = np.random.default_rng(seed).random(5)"),
  step("The last stage",
-  "<p>Both tasks here simulate thousands of possible years and ask how bad a bad one gets. Get <b>both</b> working to open the last boss, then beat it for the corner office.</p>",
+  "<p>The tasks here simulate thousands of possible years and ask how bad a bad one gets. Get <b>two</b> working to open the last boss, then beat it for the corner office. The Capital model is a harder optional one.</p>",
   "np.random.default_rng(seed).integers(1, 7, 10)\n"),
 ]},
 }

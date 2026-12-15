@@ -8,8 +8,8 @@ from solutions import LOOP, FAST, WRONG, PLAIN, FIXED
 G = json.load(open(os.path.join(os.path.dirname(here), "desks.json")))
 STARTER = {d["id"]: d["starter"] for d in G["desks"]}
 ALL = "numpy,pandas,matplotlib,pytest"
-OOP = ("products", "office", "launch")   # classes: a few dozen ticks even done well
-BOSS = ("reconcile", "debitrun", "bordereau")   # chained bosses: a handful more lines
+OOP = ("products", "office", "launch", "portfolio")   # classes: a few dozen ticks even done well
+BOSS = ("reconcile", "debitrun", "bordereau", "portfolio")   # chained bosses: a handful more lines
 fails = []
 
 def run(desk, day, n, code, tools=ALL, event=""):
