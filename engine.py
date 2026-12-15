@@ -3739,3 +3739,329 @@ def assist(desk, day, n, tools, code, target, mode):
         return json.dumps([{"t": k, "k": v} for k, v in sorted(pool.items(), key=lambda kv: (kv[1] not in "io", kv[0].lower())) if k.startswith(pre) and k != pre][:60])
     except Exception:
         return json.dumps(None if mode == "sig" else [])
+
+
+# ---------------------------------------------------------------- "could be shorter" tips
+# After a test, look over the player's script for long-hand patterns that a tool they've
+# already been taught does in less code. Each pattern names the Reference section that
+# teaches the shorter tool; the page only passes in the sections the player has opened,
+# so a tip never points at something they haven't met. Tips are hints, never a penalty.
+import ast as _ast
+
+
+def _src(node, code):
+    try:
+        return _ast.get_source_segment(code, node) or ""
+    except Exception:
+        return ""
+
+
+def _name(n):
+    return n.id if isinstance(n, _ast.Name) else None
+
+
+def _is_empty_list(v):
+    return isinstance(v, _ast.List) and not v.elts or (isinstance(v, _ast.Call) and _name(v.func) == "list" and not v.args)
+
+
+def _is_zero(v):
+    return isinstance(v, _ast.Constant) and v.value in (0, 0.0) and not isinstance(v.value, bool)
+
+
+def _is_empty_str(v):
+    return isinstance(v, _ast.Constant) and v.value == ""
+
+
+def _is_empty_dict(v):
+    return isinstance(v, _ast.Dict) and not v.keys or (isinstance(v, _ast.Call) and _name(v.func) == "dict" and not v.args)
+
+
+def _adds_to(stmt, var):
+    """var += x  or  var = var + x  ->  x"""
+    if isinstance(stmt, _ast.AugAssign) and isinstance(stmt.op, _ast.Add) and _name(stmt.target) == var:
+        return stmt.value
+    if (isinstance(stmt, _ast.Assign) and len(stmt.targets) == 1 and _name(stmt.targets[0]) == var
+            and isinstance(stmt.value, _ast.BinOp) and isinstance(stmt.value.op, _ast.Add) and _name(stmt.value.left) == var):
+        return stmt.value.right
+    return None
+
+
+def _uses(node, name):
+    return any(isinstance(n, _ast.Name) and n.id == name for n in _ast.walk(node))
+
+
+def _range_len(it):
+    """range(len(xs)) -> 'xs'"""
+    if (isinstance(it, _ast.Call) and _name(it.func) == "range" and len(it.args) == 1 and isinstance(it.args[0], _ast.Call)
+            and _name(it.args[0].func) == "len" and len(it.args[0].args) == 1):
+        return it.args[0].args[0]
+    return None
+
+
+def _only_indexes(body, i, seq_src, code):
+    """Every use of i in body is seq[i]."""
+    uses = 0
+    ok = 0
+    for stmt in body:
+        for n in _ast.walk(stmt):
+            if isinstance(n, _ast.Name) and n.id == i:
+                uses += 1
+            if isinstance(n, _ast.Subscript) and _name(n.slice) == i and _src(n.value, code) == seq_src and isinstance(n.ctx, _ast.Load):
+                ok += 1
+    return uses > 0 and uses == ok
+
+# Toy versions of each tip, shown while the task's Efficient star is still to win, so a tip
+# points the way without handing over the answer.
+_GEN = {
+    "npwhere": "a = np.array([55, 62, 40])\nnp.where(a < 60, 1.06, 1.03)",
+    "vector": "a = np.array([100, 250, 80])\na * 1.1 + 5",
+    "comp": "xs = [5, 3, 8, 3]\n[x * 2 for x in xs if x > 3]",
+    "dictzip": "dict(zip([\"a\", \"b\"], [1, 2]))",
+    "count": "[\"Life\", \"Funeral\", \"Life\"].count(\"Life\")",
+    "masksum": "a = np.array([5, 70, 80, 3])\n(a > 60).sum()",
+    "sum": "sum([5, 3, 8])",
+    "sumgen": "xs = [5, 3, 8, 3]\nsum(x * 2 for x in xs if x > 3)",
+    "maxmin": "max([5, 3, 8]), min([5, 3, 8])",
+    "join": "\", \".join([\"Ann\", \"Ben\", \"Cara\"])",
+    "direct": "for name in [\"Ann\", \"Ben\"]:\n    print(name)",
+    "zip": "for name, age in zip([\"Ann\", \"Ben\"], [34, 51]):\n    print(name, age)",
+    "iterrows": "df[\"net\"] = df[\"premium\"] - df[\"commission\"]",
+    "ternary": "x = 7\n\"big\" if x > 5 else \"small\"",
+    "boolret": "def is_big(x):\n    return x > 5",
+    "dictget": "d = {\"Life\": 2}\nd[\"Funeral\"] = d.get(\"Funeral\", 0) + 1",
+}
+
+
+class _Vec(_ast.NodeTransformer):
+    """arr[i] -> arr, a if c else b -> np.where(c, a, b), x (the loop name) -> the array."""
+    def __init__(self, i, swap=None):
+        self.i, self.swap = i, swap or {}
+    def visit_Subscript(self, n):
+        self.generic_visit(n)
+        if _name(n.slice) == self.i and isinstance(n.value, _ast.Name):
+            return _ast.Name(id=n.value.id, ctx=_ast.Load())
+        return n
+    def visit_Name(self, n):
+        if n.id in self.swap:
+            return _ast.Name(id=self.swap[n.id], ctx=_ast.Load())
+        return n
+    def visit_IfExp(self, n):
+        self.generic_visit(n)
+        return _ast.Call(func=_ast.Attribute(value=_ast.Name(id="np", ctx=_ast.Load()), attr="where", ctx=_ast.Load()),
+                         args=[n.test, n.body, n.orelse], keywords=[])
+
+
+def _vec_src(node, i, swap=None):
+    import copy
+    try:
+        return _ast.unparse(_ast.fix_missing_locations(_Vec(i, swap).visit(copy.deepcopy(node))))
+    except Exception:
+        return ""
+
+
+def _tip(out, node, key, title, msg, example, sec, end=None):
+    out.append({"line": node.lineno, "end": end or getattr(node, "end_lineno", node.lineno), "key": key,
+                "title": title, "msg": msg, "ex": example, "gen": _GEN.get(key, example), "sec": sec})
+
+
+def _block(stmts, code, opened, out, arrays):
+    for k, st in enumerate(stmts):
+        prev = stmts[k - 1] if k else None
+        init = None
+        if isinstance(prev, _ast.Assign) and len(prev.targets) == 1 and _name(prev.targets[0]):
+            init = (_name(prev.targets[0]), prev.value)
+
+        if isinstance(st, _ast.For):
+            body = st.body
+            tgt = _src(st.target, code)
+            it = _src(st.iter, code)
+            seq = _range_len(st.iter)
+            one = body[0] if len(body) == 1 else None
+
+            # for i in range(len(arr)): out[i] = f(arr[i])   ->  whole-array maths
+            if seq is not None and one is not None and isinstance(one, _ast.Assign) and len(one.targets) == 1 \
+                    and isinstance(one.targets[0], _ast.Subscript) and _name(one.targets[0].slice) == _name(st.target) \
+                    and "np" in opened and (_name(seq) in arrays or _name(one.targets[0].value) in arrays):
+                cond = any(isinstance(n, _ast.IfExp) for n in _ast.walk(one.value))
+                rhs = _vec_src(one.value, _name(st.target))
+                ex = f"{_src(one.targets[0].value, code)} = {rhs}" if rhs and _name(st.target) not in rhs.split("(")[0].split() else ""
+                if cond:
+                    _tip(out, st, "npwhere", "One line with np.where",
+                         "This loop works out each item on its own with an if inside. np.where makes the same choice for every item at once, for one tick.",
+                         ex or "new = np.where(age < 60, premium * 1.06, premium * 1.03)", "np")
+                else:
+                    _tip(out, st, "vector", "Whole-array maths",
+                         "This loop does the same sum to every item of an array. numpy does it to the whole array in one line.",
+                         ex or "new = premium * 1.06", "np")
+                continue
+
+            # x = []  then  for v in xs: x.append(...)   ->  comprehension
+            app = None
+            cond = None
+            if one is not None:
+                inner = one
+                if isinstance(one, _ast.If) and len(one.body) == 1 and not one.orelse:
+                    cond, inner = one.test, one.body[0]
+                if (isinstance(inner, _ast.Expr) and isinstance(inner.value, _ast.Call) and isinstance(inner.value.func, _ast.Attribute)
+                        and inner.value.func.attr == "append" and len(inner.value.args) == 1):
+                    app = (_name(inner.value.func.value), inner.value.args[0])
+            if app and init and init[0] == app[0] and _is_empty_list(init[1]) and "comp" in opened:
+                item = _src(app[1], code)
+                ex = f"{app[0]} = [{item} for {tgt} in {it}" + (f" if {_src(cond, code)}" if cond is not None else "") + "]"
+                if len(ex) > 90:
+                    ex = f"{app[0]} = [... for {tgt} in {it}" + (" if ..." if cond is not None else "") + "]"
+                _tip(out, prev, "comp", "A list comprehension",
+                     "An empty list, then a loop that only appends to it" + (", with an if" if cond is not None else "") + ", is what a list comprehension writes in one line.",
+                     ex, "comp", end=st.end_lineno)
+                continue
+
+            # d = {}  then  for k, v in zip(a, b): d[k] = v   ->  dict(zip(a, b))
+            if (one is not None and isinstance(one, _ast.Assign) and init and _is_empty_dict(init[1]) and len(one.targets) == 1
+                    and isinstance(one.targets[0], _ast.Subscript) and _name(one.targets[0].value) == init[0]
+                    and isinstance(st.target, _ast.Tuple) and len(st.target.elts) == 2
+                    and _src(one.targets[0].slice, code) == _src(st.target.elts[0], code) and _src(one.value, code) == _src(st.target.elts[1], code)
+                    and isinstance(st.iter, _ast.Call) and _name(st.iter.func) == "zip" and "dict" in opened):
+                _tip(out, prev, "dictzip", "dict(zip(...))",
+                     "Pairing keys with values one at a time is what dict(zip(keys, values)) does in one go.",
+                     f"{init[0]} = dict({it})", "dict", end=st.end_lineno)
+                continue
+
+            # total = 0  then  for v in xs: total += ...   ->  sum(...)
+            if one is not None and init and _is_zero(init[1]):
+                inner, cond = one, None
+                if isinstance(one, _ast.If) and len(one.body) == 1 and not one.orelse:
+                    cond, inner = one.test, one.body[0]
+                add = _adds_to(inner, init[0])
+                if add is not None:
+                    var = init[0]
+                    counting = isinstance(add, _ast.Constant) and add.value == 1
+                    plain = _src(add, code) == tgt and cond is None
+                    if counting and cond is not None and isinstance(cond, _ast.Compare) and len(cond.ops) == 1 \
+                            and isinstance(cond.ops[0], _ast.Eq) and _src(cond.left, code) == tgt and "list" in opened and _name(st.iter) not in arrays:
+                        _tip(out, prev, "count", "list.count",
+                             "Counting how often one value turns up is what .count does.",
+                             f"{var} = {it}.count({_src(cond.comparators[0], code)})", "list", end=st.end_lineno)
+                    elif counting and cond is not None and _name(st.iter) in arrays and "mask" in opened:
+                        _tip(out, prev, "masksum", "Count with a mask",
+                             "A mask is True where the test holds, and True counts as 1, so .sum() of the mask counts the matches.",
+                             f"{var} = ({_vec_src(cond, None, {tgt: it})}).sum()", "mask", end=st.end_lineno)
+                    elif plain and "list" in opened:
+                        _tip(out, prev, "sum", "sum()",
+                             "Adding up every item in a loop is what sum() does.",
+                             f"{var} = sum({it})" if _name(st.iter) not in arrays else f"{var} = {it}.sum()", "list", end=st.end_lineno)
+                    elif "comp" in opened and _name(st.iter) not in arrays:
+                        _tip(out, prev, "sumgen", "sum() over a comprehension",
+                             "A running total in a loop" + (" with an if" if cond is not None else "") + " can be sum() over a comprehension.",
+                             f"{var} = sum({_src(add, code)} for {tgt} in {it}" + (f" if {_src(cond, code)}" if cond is not None else "") + ")", "comp", end=st.end_lineno)
+                    continue
+
+            # best = xs[0]  then  for v in xs: if v > best: best = v   ->  max(xs)
+            if (one is not None and init and isinstance(one, _ast.If) and len(one.body) == 1 and not one.orelse
+                    and isinstance(one.test, _ast.Compare) and len(one.test.ops) == 1 and isinstance(one.test.ops[0], (_ast.Gt, _ast.Lt, _ast.GtE, _ast.LtE))
+                    and _src(one.test.left, code) == tgt and _name(one.test.comparators[0]) == init[0]
+                    and isinstance(one.body[0], _ast.Assign) and _name(one.body[0].targets[0]) == init[0] and _src(one.body[0].value, code) == tgt
+                    and "list" in opened):
+                f = "max" if isinstance(one.test.ops[0], (_ast.Gt, _ast.GtE)) else "min"
+                _tip(out, prev, "maxmin", f"{f}()",
+                     f"Keeping the {'biggest' if f == 'max' else 'smallest'} so far in a loop is what {f}() does.",
+                     f"{init[0]} = {f}({it})" if _name(st.iter) not in arrays else f"{init[0]} = {it}.{f}()", "list", end=st.end_lineno)
+                continue
+
+            # s = ""  then  for w in ws: s += w + ", "   ->  ", ".join(ws)
+            if one is not None and init and _is_empty_str(init[1]):
+                add = _adds_to(one, init[0])
+                if add is not None and "str" in opened:
+                    _tip(out, prev, "join", "str.join",
+                         "Gluing text together in a loop is what \", \".join(items) does, and it doesn't leave a stray comma at the end.",
+                         f'{init[0]} = ", ".join({it})', "str", end=st.end_lineno)
+                    continue
+
+            # for i in range(len(xs)): ... only xs[i] ...   ->  for x in xs
+            if seq is not None and isinstance(st.target, _ast.Name) and "loops" in opened and _name(seq) not in arrays:
+                sq = _src(seq, code)
+                if _only_indexes(body, st.target.id, sq, code):
+                    _tip(out, st, "direct", "Loop over the items",
+                         f"The loop only uses i to read {sq}[i]. Looping over the list itself gives you each item straight away.",
+                         f"for x in {sq}:", "list", end=st.lineno)
+                elif any(isinstance(n, _ast.Subscript) and _name(n.slice) == st.target.id for n in _ast.walk(st)):
+                    _tip(out, st, "zip", "zip or enumerate",
+                         "range(len(...)) with [i] everywhere reads better with zip (two lists side by side) or enumerate (the item and its position).",
+                         "for name, age in zip(names, ages):", "loops", end=st.lineno)
+
+            # pandas: for ... in df.iterrows()
+            if isinstance(st.iter, _ast.Call) and isinstance(st.iter.func, _ast.Attribute) and st.iter.func.attr in ("iterrows", "itertuples") and "pd" in opened:
+                _tip(out, st, "iterrows", "Work on whole columns",
+                     "Going through a DataFrame row by row is slow and long. Columns do maths, masks and np.where all at once.",
+                     'df["net"] = df["premium"] - df["commission"]', "pd", end=st.lineno)
+
+        # if c: x = a  else: x = b   ->  x = a if c else b
+        if (isinstance(st, _ast.If) and len(st.body) == 1 and len(st.orelse) == 1 and isinstance(st.body[0], _ast.Assign)
+                and isinstance(st.orelse[0], _ast.Assign) and len(st.body[0].targets) == 1 and len(st.orelse[0].targets) == 1
+                and _src(st.body[0].targets[0], code) == _src(st.orelse[0].targets[0], code) and "comp" in opened):
+            t = _src(st.body[0].targets[0], code)
+            ex = f"{t} = {_src(st.body[0].value, code)} if {_src(st.test, code)} else {_src(st.orelse[0].value, code)}"
+            _tip(out, st, "ternary", "A one-line if",
+                 "An if and an else that only set the same name can be one line.", ex if len(ex) <= 90 else f"{t} = a if test else b", "comp")
+
+        # if c: return True  else: return False   ->  return c
+        if (isinstance(st, _ast.If) and len(st.body) == 1 and isinstance(st.body[0], _ast.Return)
+                and isinstance(st.body[0].value, _ast.Constant) and isinstance(st.body[0].value.value, bool)):
+            other = st.orelse[0] if len(st.orelse) == 1 else (stmts[k + 1] if k + 1 < len(stmts) and not st.orelse else None)
+            if (isinstance(other, _ast.Return) and isinstance(other.value, _ast.Constant) and isinstance(other.value.value, bool)
+                    and other.value.value != st.body[0].value.value and "func" in opened):
+                c = _src(st.test, code)
+                _tip(out, st, "boolret", "Return the test itself",
+                     "A comparison is already True or False, so you can return it directly.",
+                     f"return {c}" if st.body[0].value.value else f"return not ({c})", "func", end=getattr(other, "end_lineno", st.end_lineno))
+
+        # if k in d: d[k] += 1  else: d[k] = 1   ->  d[k] = d.get(k, 0) + 1
+        if (isinstance(st, _ast.If) and isinstance(st.test, _ast.Compare) and len(st.test.ops) == 1 and isinstance(st.test.ops[0], (_ast.In, _ast.NotIn))
+                and len(st.body) == 1 and len(st.orelse) == 1 and "dict" in opened):
+            d = _src(st.test.comparators[0], code)
+            key = _src(st.test.left, code)
+            sides = [st.body[0], st.orelse[0]]
+            if all(isinstance(x, (_ast.Assign, _ast.AugAssign)) for x in sides) and all(
+                    _src(x.targets[0] if isinstance(x, _ast.Assign) else x.target, code) == f"{d}[{key}]" for x in sides):
+                _tip(out, st, "dictget", "dict.get with a default",
+                     "Checking whether the key is there before adding one is what .get(key, 0) handles: it gives 0 when the key is missing.",
+                     f"{d}[{key}] = {d}.get({key}, 0) + 1", "dict")
+
+        for field in ("body", "orelse", "finalbody"):
+            sub = getattr(st, field, None)
+            if isinstance(sub, list) and sub and isinstance(sub[0], _ast.stmt):
+                _block(sub, code, opened, out, arrays)
+        for h in getattr(st, "handlers", []) or []:
+            _block(h.body, code, opened, out, arrays)
+
+
+def shorter(code, opened, arrays=()):
+    """Tips for the script `code`. `opened`: Reference section ids the player has opened.
+    `arrays`: inbox names that hold numpy arrays."""
+    try:
+        tree = _ast.parse(code)
+    except Exception:
+        return json.dumps([])
+    opened = set(opened)
+    arrays = set(arrays)
+    out = []
+    try:
+        _block(tree.body, code, opened, out, arrays)
+    except Exception:
+        pass
+    seen, keep = set(), []
+    for t in sorted(out, key=lambda t: t["line"]):
+        if (t["line"], t["key"]) in seen:
+            continue
+        seen.add((t["line"], t["key"]))
+        keep.append(t)
+    return json.dumps(keep[:4])
+
+
+def shorter_for(desk, day, book, code, opened):
+    """shorter(), with the names of this task's inbox that hold numpy arrays filled in."""
+    try:
+        inbox = make(desk, day, 30)[0]
+        arrays = [k for k, v in inbox.items() if isinstance(v, np.ndarray)]
+    except Exception:
+        arrays = []
+    return shorter(code, opened, arrays)

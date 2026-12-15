@@ -242,6 +242,15 @@ h3{font-size:19px;margin:0 0 8px;font-weight:800}
 .cm-s-default .cm-def{color:light-dark(#0e6b72,#6fd3d9)}
 .CodeMirror-gutter.costs{width:46px}.cost{font-size:11px;color:var(--brick);font-weight:600;padding-left:4px;white-space:nowrap}
 .errline{background:light-dark(#f6ddd6,#4a2420)}
+.shortline{background:light-dark(#fff4cf,#3d3416)}
+.shorter{border:1px solid light-dark(#e9d58a,#6b5a22);background:light-dark(#fffaf0,#2a2412);border-radius:10px;padding:10px 12px;margin:12px 0}
+.shorter>b{display:block;font-size:14.5px;margin-bottom:2px}
+.shorter .tipx{border-top:1px solid light-dark(#efe2b0,#4a3f1c);padding:8px 0 2px;margin-top:6px}
+.shorter .tipx:first-of-type{border-top:0;margin-top:2px}
+.shorter .tipx h4{margin:0 0 2px;font-size:14px}
+.shorter .tipx h4 small{color:var(--soft);font-weight:500;margin-left:6px}
+.shorter pre{margin:6px 0;background:var(--tile);padding:6px 8px;border-radius:6px;overflow:auto;font-size:13px}
+.shorter .row{gap:8px;margin-top:4px}
 textarea.code{display:block;width:100%;border:0;background:var(--code);color:var(--ink);font:14.5px/1.5 "JetBrains Mono",monospace;padding:10px;resize:vertical}
 #fallback{height:320px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -1369,7 +1378,7 @@ function renderDesk() {
   renderPeek(); renderDeskState(); renderSide(); renderTries(); renderLesson(true);
   $("scr").placeholder = "Try: " + ((TRIES[d.id] || [])[0] || (d.inbox[0] || ["premiums"])[0]);
   $("log").innerHTML = "";
-  if (cm) for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline");
+  if (cm) for (let i = 0; i < cm.lineCount(); i++) { cm.removeLineClass(i, "background", "errline"); cm.removeLineClass(i, "background", "shortline"); }
 }
 
 const solutionFor = d => (!owns("numpy") && d.plain) ? d.plain : d.solution;
@@ -1891,7 +1900,7 @@ async function test() {
   }
   const d = D(), code = getCode(), day = save.day + 1;
   busy = true; $("test").disabled = true; $("shift").disabled = true;
-  if (cm) { cm.clearGutter("costs"); for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline"); }
+  if (cm) { cm.clearGutter("costs"); for (let i = 0; i < cm.lineCount(); i++) { cm.removeLineClass(i, "background", "errline"); cm.removeLineClass(i, "background", "shortline"); } }
   showRight("floor");
   try {
     if (!(await ready())) throw new Error("A Python package didn't load");
@@ -1910,6 +1919,33 @@ async function test() {
     say("Something broke in the office", fixme(e && e.message || e), true);
   }
   busy = false; $("test").disabled = false; $("shift").disabled = false;
+}
+
+// After a test: long-hand bits of the script that a tool you've already met writes shorter.
+// A hint only, never a cost or a star. Toy examples until the Efficient star is won, so it
+// doesn't hand over the answer; your own code rewritten after that.
+let pyShorter = null;
+function shorterTips(d, code) {
+  if (!py) return [];
+  try {
+    pyShorter = pyShorter || py.globals.get("shorter_for");
+    const opened = REF.filter(refOpen).map(sec => sec.id);
+    return JSON.parse(pyShorter(d.id, save.day + 1, save.book, code, opened)) || [];
+  } catch (e) { return []; }
+}
+function shorterHtml(d, tips) {
+  if (!tips.length) return "";
+  const own = !!starOf(d.id).e || !!save.peeked[d.id];
+  return `<div class="shorter" role="note"><b>Could be shorter</b><span class="small">${own ? "Your own lines, rewritten." : "Small examples of the idea. Try it on your own lines; the Efficient star is still yours to win."} The lines are marked in the editor.</span>`
+    + tips.map(t => {
+      const sec = REF.findIndex(r => r.id === t.sec), lines = t.end > t.line ? `lines ${t.line} to ${t.end}` : `line ${t.line}`;
+      return `<div class="tipx"><h4>${esc(t.title)}<small>${lines}</small></h4><p class="small" style="margin:0">${esc(t.msg)}</p><pre><code>${esc(own ? t.ex : t.gen)}</code></pre>`
+        + `<div class="row"><button class="slim" data-tryx="${esc(own ? t.ex : t.gen)}">Try it in the scratchpad</button>${sec >= 0 ? `<button class="slim" data-refsec="${sec}">${esc(REF[sec].name)} in the Reference</button>` : ""}</div></div>`;
+    }).join("") + `</div>`;
+}
+function markShorter(tips) {
+  if (!cm) return;
+  for (const t of tips) for (let ln = t.line; ln <= t.end && ln <= cm.lineCount(); ln++) cm.addLineClass(ln - 1, "background", "shortline");
 }
 
 function markCosts(res) {
@@ -2068,7 +2104,15 @@ function report(res, d, code) {
       + `<div class="costs">${top.map(([ln, c]) => `<div><span>line ${ln}</span><em style="width:${Math.max(1, c / mx * 100)}%"></em><span>${num(c)}</span></div><p class="small cw"><code>${esc((lines[ln - 1] || "").trim().slice(0, 70))}</code> ${why(ln, c)}</p>`).join("")}</div></details>`;
   }
   if (res.out) html += `<details ${res.out.length < 400 ? "open" : ""}><summary>Printed output</summary><pre class="out">${esc(res.out)}</pre></details>`;
+  const tips = res.error ? [] : shorterTips(d, code);
+  if (tips.length) {
+    const h = shorterHtml(d, tips), at = html.indexOf('<ul class="checks">');
+    html = at >= 0 ? html.slice(0, at) + h + html.slice(at) : html + h;
+  }
   B.innerHTML = html;
+  markShorter(tips);
+  for (const b of B.querySelectorAll("[data-refsec]")) b.onclick = () => { refShown.add(+b.dataset.refsec); $("refq").value = ""; showLeft("ref"); const el = document.querySelector(`[data-ri="${b.dataset.refsec}"]`); if (el) { el.open = true; el.scrollIntoView({block: "start"}); } };
+  for (const b of B.querySelectorAll("[data-tryx]")) b.onclick = () => { showLeft("scratch"); $("scr").value = b.dataset.tryx; scratch(); };
   const gs = $("goshift"); if (gs) gs.onclick = startShift;
   const go = $("gostage"); if (go) go.onclick = () => { const sid = STAGES[openCount() - 1].id; switchDesk(INTRO_DESK[sid] || STAGES[openCount() - 1].tasks[0], "lesson"); };
   const gb = $("goboss"); if (gb) gb.onclick = () => switchDesk(STAGES[d.stage].boss, "task");
