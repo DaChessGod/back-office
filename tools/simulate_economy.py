@@ -1,0 +1,86 @@
+"""Simulated play-throughs of Back Office: money over real time, shop timing and crises.
+
+Reads the real economy and shop from desks.json and tick counts from tools/ticks.json
+(made by tools/ticks.py). Run: python tools/simulate_economy.py
+"""
+import json, os, random
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(here)
+G = json.load(open(os.path.join(root, "desks.json")))
+T = json.load(open(os.path.join(here, "ticks.json")))
+E, SHOP, STAGES = G["econ"], G["shop"], G["stages"]
+DESK = {d["id"]: d for d in G["desks"]}
+BOOKS = sorted({300} | {it["book"] for it in SHOP if it["kind"] == "book"})
+
+def rows(d, n):
+    k = DESK[d]["rows_kind"]
+    return max(60, n // 5) if k == "fifth" else min(n, 2000) if k == "cap" else n
+
+def ticks(d, n, fast):
+    t = T[d][str(n)] if str(n) in T[d] else None
+    if t is None:   # book size not measured: scale the nearest one
+        m = min(T[d], key=lambda x: abs(int(x) - n)); t = T[d][m]; s = n / int(m)
+        return (t["fast"] if fast or t.get("loop") is None else t["loop"] * s)
+    v = t["fast"] if fast else t.get("loop")
+    return t["fast"] if v is None else v
+
+def play(task_min, boss_min, upgrade, seed=0, verbose=False):
+    rnd = random.Random(seed)
+    order = [(k, t, False) for k, st in enumerate(STAGES) for t in st["tasks"][:st["need"]]] + []
+    # play each stage: its needed tasks, then its boss
+    plan = []
+    for k, st in enumerate(STAGES):
+        plan += [(k, t, False) for t in st["tasks"][:st["need"]]] + [(k, st["boss"], True)]
+    money, book, minute, day = E["start_money"], E["start_book"], 0.0, 0
+    staffed, fast = [], {}
+    log, crises, due, last_crisis_end = [], [], 0, -1e9
+    owned = set()
+    open_stage = 0
+    def stage_open(k): return k <= open_stage
+    def income_day():
+        f = w = tk = 0
+        for d in staffed:
+            r = rows(d, book); t = ticks(d, book, fast[d]); f += DESK[d]["rate"] * r; w += t * E["wage"]; tk += t
+        return f - w, min(E["max_day_ms"], E["day_ms"] + tk * E["ms_per_tick"]) / 60000
+    shop_times = {}
+    for (k, d, boss) in plan:
+        work = (boss_min if boss else task_min) * rnd.uniform(0.7, 1.3)
+        # the shift runs while you work; buy books as soon as they open and you can afford them
+        t_end = minute + work
+        while minute < t_end:
+            net, dmin = income_day() if staffed else (0, E["day_ms"] / 60000)
+            money += net; minute += dmin; day += 1
+            for it in SHOP:
+                if it["id"] in owned: continue
+                need = int(it["needs"].split(":")[1]) - 1 if it.get("needs") else 0
+                if stage_open(need):
+                    shop_times.setdefault(it["id"], {"opens_min": round(minute), "money_at_open": round(money)})
+                    if money >= it["price"] and it["book"] > book:
+                        money -= it["price"]; owned.add(it["id"]); book = it["book"]
+                        shop_times[it["id"]]["bought_min"] = round(minute)
+            # crisis check (mirrors the page): due after CRISIS_EVERY new passes from stage 2, not while reading a lesson
+            in_lesson = (minute - (t_end - work)) < work * 0.4    # first ~40% of a task is the lesson
+            if due >= E["crisis_every"] and not in_lesson and minute - last_crisis_end >= E["crisis_gap_min"]:
+                crises.append(round(minute, 1)); due = 0; last_crisis_end = minute
+        is_fast = k >= 1 or False
+        staffed.append(d); fast[d] = is_fast
+        if upgrade and k == 1:
+            for x in fast: fast[x] = True
+        daily = DESK[d]["rate"] * rows(d, book)
+        medal_days = (E["silver_days"] + E["gold_days"]) if is_fast else 0
+        money += daily * (E["bonus_days"] + medal_days)
+        if k >= 1 or (boss and k == 0):
+            due += 1 if k >= 1 else 0
+        if boss:
+            open_stage = k + 1
+            net, dmin = income_day()
+            log.append((k + 1, round(minute), round(money), book, round(net / dmin)))
+    return log, shop_times, crises, round(minute)
+
+if __name__ == "__main__":
+    for name, tm, bm, up in (("quick, upgrades loops", 4, 7, True), ("steady, upgrades loops", 6, 10, True), ("steady, keeps loops", 6, 10, False), ("slow", 9, 14, True)):
+        log, shop, crises, total = play(tm, bm, up)
+        print(f"\n== {name}: {tm} min a task, {bm} a boss, about {total} min in all")
+        for k, m, money, book, pm in log: print(f"  stage {k} boss beaten at {m:>4} min, bank R{money:>11,}, book {book:,}, earning R{pm:,} a minute")
+        for i, s in shop.items(): print(f"  {i:<10} opens {s['opens_min']:>4} min with R{s['money_at_open']:>11,} in the bank; bought at {s.get('bought_min', '-')}")
+        gaps = [round(b - a, 1) for a, b in zip(crises, crises[1:])]
+        print(f"  crises: {len(crises)}, first at {crises[0] if crises else '-'} min, gaps {gaps}")

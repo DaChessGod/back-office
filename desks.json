@@ -23,6 +23,10 @@
    "solution": "total = np.sum(premiums)\n",
    "plain": "total = sum(premiums)\n",
    "gold": 3,
+   "gold_hints": [
+    "numpy can add up a whole list in one call, so there's no loop at all.",
+    "Look at np.sum. It takes the whole list."
+   ],
    "rows_kind": "all",
    "stage": 0
   },
@@ -53,6 +57,10 @@
    "solution": "d = np.array(days_late)\nn_overdue = (d > 30).sum()\nworst = d.max()\n",
    "plain": "n_overdue = len([d for d in days_late if d > 30])\nworst = max(days_late)\n",
    "gold": 5,
+   "gold_hints": [
+    "Turn days_late into a numpy array once, then ask questions of the whole array.",
+    "A comparison like d > 30 gives True/False for every policy at once, and True counts as 1 when you add. Arrays also have .max()."
+   ],
    "rows_kind": "all",
    "stage": 0
   },
@@ -83,6 +91,10 @@
    "solution": "a = np.array(premiums)\ntop_index = a.argmax()\ntop_premium = a[top_index]\n",
    "plain": "top_premium = max(premiums)\ntop_index = premiums.index(top_premium)\n",
    "gold": 5,
+   "gold_hints": [
+    "You need the position of the biggest premium, and numpy can find it without a loop.",
+    "Look at .argmax() on an array. It gives the index, and the index gives the premium."
+   ],
    "rows_kind": "all",
    "stage": 0
   },
@@ -109,6 +121,10 @@
    "solution": "a = np.array(premiums)\ncommission = (0.10 * np.minimum(a, 5000) + 0.05 * np.maximum(a - 5000, 0)).sum()\n",
    "plain": "commission = 0\nfor p in premiums:\n    commission = commission + 0.10 * min(p, 5000) + 0.05 * max(p - 5000, 0)\n",
    "gold": 4,
+   "gold_hints": [
+    "Split each premium into the part up to R5 000 and the part above it, for every policy at once.",
+    "np.minimum(a, 5000) is the first part and np.maximum(a - 5000, 0) is the second. Weight them and add the lot."
+   ],
    "rows_kind": "all",
    "stage": 0
   },
@@ -147,6 +163,10 @@
    "solution": "p = np.array(premiums)\nd = np.array(days_late)\ntotal_billed = p.sum()\nn_overdue = (d > 30).sum()\noverdue_premium = p[d > 30].sum()\n",
    "plain": "total_billed = 0\nn_overdue = 0\noverdue_premium = 0\nfor p, d in zip(premiums, days_late):\n    total_billed = total_billed + p\n    if d > 30:\n        n_overdue = n_overdue + 1\n        overdue_premium = overdue_premium + p\n",
    "gold": 8,
+   "gold_hints": [
+    "Each answer is one numpy call on a whole array. The overdue premium uses a True/False mask.",
+    "Make the mask d > 30 once, then use it to pick premiums with p[mask] before you add them up."
+   ],
    "rows_kind": "all",
    "stage": 0,
    "boss": true
@@ -181,6 +201,10 @@
    "hint": "<p>Comparing a whole array gives a whole array of True/False: <code>age &gt; 65</code> is a <em>mask</em>, one answer per applicant, in one tick.</p><p>Combine masks with <code>&amp;</code> (and), <code>|</code> (or) and <code>~</code> (not). Wrap each comparison in brackets, because <code>&amp;</code> binds tighter than <code>&gt;</code>: <code>smoker &amp; (sum_assured &gt; 2_000_000)</code>.</p>",
    "solution": "too_old = age > 65\nrisky_smoker = smoker & (sum_assured > 2_000_000)\ntoo_big = sum_assured > 8_000_000\naccept = ~too_old & ~risky_smoker & ~too_big\n",
    "gold": 6,
+   "gold_hints": [
+    "Every rule is a comparison on a whole column. Build each one as a mask, then combine the masks.",
+    "Use & for and, | for or and ~ for not. Brackets matter: (a > 1) & (b < 2)."
+   ],
    "rows_kind": "all",
    "stage": 1
   },
@@ -218,6 +242,10 @@
    "hint": "<p>Build <code>pay</code> as a mask from two comparisons joined with <code>&amp;</code>.</p><p>A mask can also <em>filter</em>: <code>claim_amount[pay]</code> keeps only the claims where <code>pay</code> is True. Add <code>.sum()</code> on the end.</p>",
    "solution": "pay = (months_in_force >= 6) & (claim_amount <= sum_assured)\ntotal_paid = claim_amount[pay].sum()\n",
    "gold": 4,
+   "gold_hints": [
+    "Build one True/False mask for 'this claim gets paid', then use it once.",
+    "The mask is two conditions joined with &. Then claim_amount[mask].sum()."
+   ],
    "rows_kind": "fifth",
    "stage": 1
   },
@@ -251,6 +279,10 @@
    "hint": "<p><code>np.where(condition, a, b)</code> picks <code>a</code> where the condition is True and <code>b</code> where it's False, item by item. So <code>np.where(age &lt; 60, 1.06, 1.03)</code> is everyone's increase factor in one line.</p>",
    "solution": "new_premium = premium * np.where(age < 60, 1.06, 1.03)\nextra_income = (new_premium - premium).sum()\n",
    "gold": 4,
+   "gold_hints": [
+    "Pick the increase for every policy at once instead of an if inside a loop.",
+    "np.where(condition, value_if_true, value_if_false) works on whole arrays."
+   ],
    "rows_kind": "all",
    "stage": 1
   },
@@ -288,6 +320,10 @@
    "hint": "<p>Make one mask, <code>lapsed = months_unpaid &gt;= 3</code>, and reuse it. <code>.sum()</code> counts Trues, and <code>.mean()</code> gives the fraction that are True.</p><p>The lost premium is the filter trick: <code>premium[lapsed].sum()</code>.</p>",
    "solution": "lapsed = months_unpaid >= 3\nn_lapsed = lapsed.sum()\nlapse_rate = lapsed.mean()\nlost_premium = premium[lapsed].sum()\n",
    "gold": 6,
+   "gold_hints": [
+    "Make one mask for lapsed policies and get all four answers from it.",
+    "A mask's .sum() counts the Trues and its .mean() gives the share. premium[mask] picks their premiums."
+   ],
    "rows_kind": "all",
    "stage": 1
   },
@@ -329,6 +365,10 @@
    "hint": "<p>Build the increase with <code>np.where(age &lt; 60, 1.06, 1.03)</code> and the smoker loading with <code>np.where(smoker, 1.10, 1.0)</code>; multiply them into <code>premium</code>.</p><p>Then filter: <code>new[keep].sum()</code>, and <code>keep.sum()</code> counts the renewals.</p>",
    "solution": "keep = months_unpaid < 3\nnew = premium * np.where(age < 60, 1.06, 1.03) * np.where(smoker, 1.10, 1.0)\nn_renewed = keep.sum()\nrenewal_premium = new[keep].sum()\n",
    "gold": 6,
+   "gold_hints": [
+    "Two np.where calls cover both increases, and a mask picks the policies that stay.",
+    "Multiply premium by one np.where for age and another for smoker, then pick with the keep mask."
+   ],
    "rows_kind": "all",
    "stage": 1,
    "boss": true
@@ -367,6 +407,10 @@
    "hint": "<p>You can index an array with another array. <code>qx[age]</code> looks up every policy's rate at once and gives back an array as long as <code>age</code>. That's the numpy version of a lookup table.</p><p>Then it's arrays times arrays, and <code>.sum()</code>.</p>",
    "solution": "q = np.minimum(qx * shock, 1)\nexpected_claims = (q[age] * sum_assured).sum()\n",
    "gold": 3,
+   "gold_hints": [
+    "qx is a table you can index with a whole array of ages in one go.",
+    "qx[age] gives every policy's mortality rate at once. Multiply by sum_assured and add up."
+   ],
    "rows_kind": "all",
    "stage": 2
   },
@@ -404,6 +448,10 @@
    "hint": "<p><code>age // 10</code> is the band number for every applicant at once: 47 becomes 4. Then look them all up in one go: <code>rate_per_1000[age // 10]</code>.</p>",
    "solution": "premium = rate_per_1000[age // 10] * sum_assured / 1000\ntotal_premium = premium.sum()\n",
    "gold": 4,
+   "gold_hints": [
+    "Work out every policy's age band at once, then look up all the rates in one go.",
+    "age // 10 gives the band for every policy, and rate_per_1000[bands] looks them all up."
+   ],
    "rows_kind": "all",
    "stage": 2
   },
@@ -437,6 +485,10 @@
    "hint": "<p>Make a grid: one row per applicant, one column per year. <code>age[:, None]</code> turns ages into a column, <code>np.arange(10)</code> is a row of 0 to 9, and adding them <em>broadcasts</em> into a table of every age each applicant passes through.</p><p>Look the grid up in <code>qx</code>, take <code>1 - </code> that, and multiply along each row with <code>.prod(axis=1)</code>.</p>",
    "solution": "q = np.minimum(qx * shock, 1)\np10 = (1 - q[age[:, None] + np.arange(10)]).prod(axis=1)\n",
    "gold": 4,
+   "gold_hints": [
+    "Build a grid with one row per policy and one column per future year, then work down the rows.",
+    "age[:, None] + np.arange(10) makes the grid of ages. Index qx with it, and .prod(axis=1) multiplies along each row."
+   ],
    "rows_kind": "fifth",
    "stage": 2
   },
@@ -478,6 +530,10 @@
    "hint": "<p><code>q = qx[age[:, None] + np.arange(5)]</code> is the table of rates. Survival to the end of each year is <code>np.cumprod(1 - q, axis=1)</code>; to get survival to the <i>start</i> of each year, divide that by <code>(1 - q)</code>.</p><p>Then <code>(alive * q * sum_assured[:, None]).sum(axis=0)</code> adds down the policies, leaving one number per year.</p>",
    "solution": "qx = np.minimum(qx * shock, 1)\nq = qx[age[:, None] + np.arange(5)]\nalive = np.cumprod(1 - q, axis=1) / (1 - q)\nby_year = (alive * q * sum_assured[:, None]).sum(axis=0)\ntotal = by_year.sum()\n",
    "gold": 6,
+   "gold_hints": [
+    "Same grid idea as Quotes: one row per policy, one column per year, no loops.",
+    "np.cumprod(1 - q, axis=1) gives survival to each year. Sum the grid with axis=0 for one total per year."
+   ],
    "rows_kind": "all",
    "stage": 2,
    "boss": true
@@ -508,6 +564,10 @@
    "hint": "<p><code>policies.groupby(\"region\")[\"premium\"].sum()</code> reads as: split the rows by region, take the premium column, add up each group. You get a Series with one total per region.</p><p>A Series knows where its biggest value is: <code>.idxmax()</code>.</p>",
    "solution": "premium_by_region = policies.groupby(\"region\")[\"premium\"].sum()\ntop_region = premium_by_region.idxmax()\n",
    "gold": 4,
+   "gold_hints": [
+    "pandas can group the whole table by region in one call.",
+    "Look at .groupby('region')['premium'].sum(), then .idxmax()."
+   ],
    "rows_kind": "all",
    "stage": 3
   },
@@ -537,6 +597,10 @@
    "hint": "<p><code>sales[\"product\"].value_counts()</code> counts how often each value appears in a column.</p><p>For the agent, group by agent, add up premium, then <code>.idxmax()</code>.</p>",
    "solution": "sales_by_product = sales[\"product\"].value_counts()\ntop_agent = sales.groupby(\"agent\")[\"premium\"].sum().idxmax()\n",
    "gold": 4,
+   "gold_hints": [
+    "Both answers are one pandas call each, with no loop.",
+    "Look at .value_counts() for counting, and groupby then .idxmax() for the top agent."
+   ],
    "rows_kind": "all",
    "stage": 3
   },
@@ -570,6 +634,10 @@
    "hint": "<p><code>df = policies.merge(table, on=\"age\")</code> brings each policy's qx across, like a VLOOKUP. New columns are just assignments: <code>df[\"expected\"] = df[\"exposure\"] * df[\"qx\"]</code>.</p><p>Add a band column the same way, then <code>df.groupby(\"band\")[[\"died\", \"expected\"]].sum()</code> and divide one column by the other.</p>",
    "solution": "df = policies.merge(table, on=\"age\")\ndf[\"expected\"] = df[\"exposure\"] * df[\"qx\"]\ndf[\"band\"] = df[\"age\"] // 10 * 10\ng = df.groupby(\"band\")[[\"died\", \"expected\"]].sum()\nae = g[\"died\"] / g[\"expected\"]\noverall_ae = df[\"died\"].sum() / df[\"expected\"].sum()\n",
    "gold": 9,
+   "gold_hints": [
+    "Join the mortality table on once, then let groupby do the banding and adding up.",
+    "merge on age, add the columns you need, then groupby the age band and sum died and expected together."
+   ],
    "rows_kind": "all",
    "stage": 3
   },
@@ -603,6 +671,10 @@
    "hint": "<p><code>raw.drop_duplicates()</code> drops repeated rows. To drop missing dates, keep rows where <code>df[\"birth_date\"].fillna(\"\") != \"\"</code>.</p><p>Text columns have a <code>.str</code> toolkit that works on every row at once: <code>.str.replace(\"R\", \"\")</code>, <code>.str.upper()</code>, <code>.str.startswith(\"Y\")</code>. <code>.astype(float)</code> turns cleaned text into numbers. For the year, <code>.str.extract(r\"(\\d{4})\")</code> pulls out the first four digits in a row.</p>",
    "solution": "df = raw.drop_duplicates()\ndf = df[df[\"birth_date\"].fillna(\"\") != \"\"]\nsa = df[\"sum_assured\"].str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float)\nis_smoker = df[\"smoker\"].str.upper().str.startswith(\"Y\")\nn_clean = len(df)\nsmoker_sa = sa[is_smoker].sum()\nmean_birth_year = df[\"birth_date\"].str.extract(r\"(\\d{4})\")[0].astype(int).mean()\n",
    "gold": 11,
+   "gold_hints": [
+    "Every clean-up step works on a whole column with pandas' .str methods. No loops needed.",
+    "Chain .str.replace(...).astype(float) for amounts, .str.upper().str.startswith('Y') for smokers, and .str.extract for years."
+   ],
    "rows_kind": "fifth",
    "stage": 3
   },
@@ -636,6 +708,10 @@
    "hint": "<p><code>claims.merge(policies, on=\"policy_id\")</code> gives every claim its region. Group that by region for claims paid, and group <code>policies</code> by region for premium.</p><p>Dividing one Series by another lines them up by label, so <code>paid / prem</code> just works. Then <code>.idxmax()</code>.</p>",
    "solution": "df = claims.merge(policies, on=\"policy_id\")\npaid = df.groupby(\"region\")[\"amount\"].sum()\nprem = policies.groupby(\"region\")[\"premium\"].sum()\nloss_ratio = paid / prem\nworst_region = loss_ratio.idxmax()\n",
    "gold": 8,
+   "gold_hints": [
+    "Merge the two tables once, then group by region for both claims and premiums.",
+    "Divide the two grouped Series straight away: pandas lines them up by region for you."
+   ],
    "rows_kind": "all",
    "stage": 3,
    "boss": true
@@ -678,6 +754,10 @@
    "hint": "<p>A dict comprehension builds the products: <code>{name: Product(name, rate) for name, rate in rates.items()}</code>.</p><p>A loop over the sales calling <code>products[name].premium(sa)</code> works. For gold, look up every sale's rate at once with <code>pd.Series(rates)[sale_product].values</code>.</p>",
    "solution": "from dataclasses import dataclass\n\n@dataclass\nclass Product:\n    name: str\n    rate: float\n\n    def premium(self, sum_assured):\n        return self.rate * sum_assured / 1000\n\nproducts = {name: Product(name, rate) for name, rate in rates.items()}\nrate = pd.Series(rates)[sale_product].values\ntotal_premium = (rate * sale_sa / 1000).sum()\n",
    "gold": 24,
+   "gold_hints": [
+    "Your class can stay as it is. The ticks go on working out every sale's premium.",
+    "Turn rates into a pandas Series, look up every sale's rate with it in one go, and do the sum on arrays."
+   ],
    "rows_kind": "all",
    "stage": 4
   },
@@ -719,6 +799,10 @@
    "hint": "<p>Inside <code>step</code>, change <code>self.cash</code>, then <code>self.history.append(self.cash)</code> and <code>return self.cash</code>.</p><p>Drive it with <code>for inc, cl in zip(daily_income, daily_claims): office.step(inc, cl)</code>. Then <code>min(office.history)</code>.</p>",
    "solution": "class Office:\n    def __init__(self, cash):\n        self.cash = cash\n        self.history = []\n\n    def step(self, income, claims):\n        self.cash = self.cash + income - claims\n        self.history.append(self.cash)\n        return self.cash\n\noffice = Office(start_cash)\nfor inc, cl in zip(daily_income, daily_claims):\n    office.step(inc, cl)\nfinal_cash = office.cash\nlowest = min(office.history)\n",
    "gold": 285,
+   "gold_hints": [
+    "Most ticks here are the class itself running, so keep step() short.",
+    "step only needs to update cash, append to history and return. Avoid extra loops or copies inside it."
+   ],
    "rows_kind": "all",
    "stage": 4
   },
@@ -752,6 +836,10 @@
    "hint": "<p><code>np.bincount(claim_month, weights=claim_amount, minlength=13)</code> adds up the amounts for each month number. Position 0 is empty because months start at 1, so slice it off with <code>[1:]</code>.</p><p><code>ax.bar(np.arange(1, 13), monthly)</code> draws the bars and <code>ax.set_title(\"...\")</code> names the chart.</p>",
    "solution": "monthly = np.bincount(claim_month, weights=claim_amount, minlength=13)[1:]\nfig, ax = plt.subplots()\nax.bar(np.arange(1, 13), monthly)\nax.set_title(\"Claims by month\")\n",
    "gold": 6,
+   "gold_hints": [
+    "Add up the claims for each month without looping over the claims.",
+    "np.bincount(claim_month, weights=claim_amount) adds amounts per month in one call."
+   ],
    "rows_kind": "fifth",
    "stage": 4
   },
@@ -781,6 +869,10 @@
    "hint": "<p>Each test pins down one rule. Try a value that doesn't divide evenly, like <code>instalment(1000, 12) == 83.33</code>, and each allowed frequency.</p><p>For the error rule: <code>with pytest.raises(ValueError):</code> then <code>instalment(1000, 3)</code> indented under it. Try your tests in the scratchpad on today's version to see which bug it has.</p>",
    "solution": "def test_monthly():\n    assert instalment(1200, 12) == 100\n\ndef test_rounds_to_cents():\n    assert instalment(1000, 12) == 83.33\n\ndef test_quarterly():\n    assert instalment(1000, 4) == 250\n\ndef test_bad_frequency():\n    with pytest.raises(ValueError):\n        instalment(1000, 3)\n",
    "gold": 60,
+   "gold_hints": [
+    "Each test only needs one assert. Extra set-up code costs ticks.",
+    "Call instalment directly inside each test, and use pytest.raises for the bad frequency."
+   ],
    "rows_kind": "all",
    "stage": 4
   },
@@ -822,6 +914,10 @@
    "hint": "<p>A new column does most of the work: <code>sales[\"product\"].map(rates)</code> gives each sale its rate. Times <code>sum_assured / 1000</code> is its premium; then <code>groupby(\"product\")</code>.</p><p><code>ax.bar(income_by_product.index, income_by_product.values)</code> draws one bar per product.</p>",
    "solution": "from dataclasses import dataclass\n\n@dataclass\nclass Product:\n    name: str\n    rate: float\n\n    def premium(self, sum_assured):\n        return self.rate * sum_assured / 1000\n\nproducts = {name: Product(name, rate) for name, rate in rates.items()}\nsales[\"premium\"] = sales[\"product\"].map(rates) * sales[\"sum_assured\"] / 1000\nincome_by_product = sales.groupby(\"product\")[\"premium\"].sum()\nfig, ax = plt.subplots()\nax.bar(income_by_product.index, income_by_product.values)\nax.set_title(\"Income by product\")\n",
    "gold": 29,
+   "gold_hints": [
+    "Work out every sale's premium as one column, then group by product.",
+    "sales['product'].map(rates) looks up every rate at once."
+   ],
    "rows_kind": "all",
    "stage": 4,
    "boss": true
@@ -872,6 +968,10 @@
    "hint": "<p><code>died</code> is a table of True/False with one row per year and one column per life. Multiplying by <code>sum_assured</code> broadcasts the cover across every row, and <code>.sum(axis=1)</code> adds along each row.</p><p><code>np.quantile(claims, 0.995)</code> gives the 1-in-200 year.</p>",
    "solution": "rng = np.random.default_rng(seed)\nq = np.minimum(qx * shock, 1)\ndied = rng.random((sims, len(age))) < q[age]\nclaims = (died * sum_assured).sum(axis=1)\nvar995 = np.quantile(claims, 0.995)\n",
    "gold": 6,
+   "gold_hints": [
+    "Simulate every policy in every scenario at once as one big True/False grid.",
+    "rng.random((sims, len(age))) < q[age] gives deaths for the lot. Sum along axis=1 for each scenario's claims."
+   ],
    "rows_kind": "cap",
    "stage": 5
   },
@@ -913,6 +1013,10 @@
    "hint": "<p>One call makes all the years: <code>rng.poisson(expected_claims, sims)</code>. Then it's a mask and <code>.mean()</code>.</p>",
    "solution": "counts = np.random.default_rng(seed).poisson(expected_claims, sims)\np_over = (counts > threshold).mean()\n",
    "gold": 4,
+   "gold_hints": [
+    "Draw all the simulated years in one call.",
+    "rng.poisson(expected_claims, sims) gives every year's count. Then compare and take the mean."
+   ],
    "rows_kind": "cap",
    "stage": 5
   },
@@ -978,6 +1082,10 @@
    "hint": "<p>It's the Risk task plus one line: <code>cats = rng.poisson(cat_rate, sims)</code>, drawn <i>after</i> the deaths. Add <code>cats * cat_size</code> to each year's death claims.</p><p><code>np.quantile(losses, 0.995)</code> gives the 1-in-200 year.</p>",
    "solution": "rng = np.random.default_rng(seed)\nq = np.minimum(qx * shock, 1)\ndied = rng.random((sims, len(age))) < q[age]\ncats = rng.poisson(cat_rate, sims)\nlosses = (died * sum_assured).sum(axis=1) + cats * cat_size\nmean_loss = losses.mean()\nvar995 = np.quantile(losses, 0.995)\ncapital = var995 - mean_loss\n",
    "gold": 11,
+   "gold_hints": [
+    "Same grid as Risk, plus one Poisson draw for all the catastrophe years.",
+    "Build the deaths grid, add cats * cat_size, then np.quantile for the 99.5% point."
+   ],
    "rows_kind": "cap",
    "stage": 5,
    "boss": true
@@ -1085,27 +1193,45 @@
  ],
  "shop": [
   {
+   "id": "book1000",
+   "kind": "book",
+   "name": "Grow the book to 1 000 policies",
+   "price": 8000,
+   "needs": "stage:1",
+   "book": 1000,
+   "blurb": "Every task gets more than three times the rows and earns more than three times the fees. A loop also takes three times as long, and its wages grow with it."
+  },
+  {
    "id": "book3000",
    "kind": "book",
    "name": "Grow the book to 3 000 policies",
-   "price": 15000,
-   "needs": "stage:3",
+   "price": 750000,
+   "needs": "stage:2",
    "book": 3000,
-   "blurb": "Every task earns ten times more, and every loop takes ten times longer."
+   "blurb": "Three times the rows again. Worth it once your scripts hand whole arrays to numpy, because then a bigger book costs no extra wages."
+  },
+  {
+   "id": "book10000",
+   "kind": "book",
+   "name": "Grow the book to 10 000 policies",
+   "price": 12000000,
+   "needs": "stage:3",
+   "book": 10000,
+   "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."
   },
   {
    "id": "book30000",
    "kind": "book",
    "name": "Grow the book to 30 000 policies",
-   "price": 250000,
-   "needs": "stage:4",
+   "price": 180000000,
+   "needs": "stage:5",
    "book": 30000,
-   "blurb": "Ten times the income again. Loops over 30 000 rows mostly won't finish before closing time."
+   "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."
   }
  ],
  "econ": {
   "wage": 0.1,
-  "day_ms": 2000,
+  "day_ms": 3000,
   "ms_per_tick": 0.15,
   "max_day_ms": 25000,
   "start_money": 0,
@@ -1115,8 +1241,9 @@
   "bonus_days": 5,
   "silver_days": 2,
   "gold_days": 3,
-  "event_chance": 0.15,
-  "event_first_day": 6
+  "crisis_start_stage": 2,
+  "crisis_every": 3,
+  "crisis_gap_min": 5
  },
  "lessons": {
   "underwriting": [
@@ -1650,7 +1777,7 @@
   {
    "id": "glitch",
    "name": "The bank's feed is glitching",
-   "days": 3,
+   "days": 6,
    "blurb": "Some numbers in the lists arrive as None instead of a number.",
    "fix": "Skip the missing ones, for example [p for p in premiums if p is not None]. The books ignore them too.",
    "desks": [
@@ -1664,7 +1791,7 @@
   {
    "id": "pandemic",
    "name": "A pandemic hits",
-   "days": 3,
+   "days": 6,
    "blurb": "Mortality is 50% higher while it lasts, so these tasks get shock = 1.5 (it's 1.0 on a normal day).",
    "fix": "Use np.minimum(qx * shock, 1) wherever your script uses qx.",
    "desks": [
@@ -1678,7 +1805,7 @@
   {
    "id": "duplicates",
    "name": "The system sent rows twice",
-   "days": 3,
+   "days": 6,
    "blurb": "Some rows in today's tables appear twice.",
    "fix": "Drop the copies first with .drop_duplicates().",
    "desks": [
@@ -1690,7 +1817,7 @@
   {
    "id": "rush",
    "name": "Month-end rush",
-   "days": 2,
+   "days": 4,
    "blurb": "Five times the usual rows land on most tasks, and they pay five times the fee.",
    "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas.",
    "desks": [

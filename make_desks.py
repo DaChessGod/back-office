@@ -297,16 +297,16 @@ STAGES = [
 # Office crises: now and then one hits for a few days and changes some tasks' inbox.
 # A script that can't cope jams, so you patch it. A patched script still works on a normal day.
 EVENTS = [
- {"id": "glitch", "name": "The bank's feed is glitching", "days": 3,
+ {"id": "glitch", "name": "The bank's feed is glitching", "days": 6,
   "blurb": "Some numbers in the lists arrive as None instead of a number.",
   "fix": "Skip the missing ones, for example [p for p in premiums if p is not None]. The books ignore them too."},
- {"id": "pandemic", "name": "A pandemic hits", "days": 3,
+ {"id": "pandemic", "name": "A pandemic hits", "days": 6,
   "blurb": "Mortality is 50% higher while it lasts, so these tasks get shock = 1.5 (it's 1.0 on a normal day).",
   "fix": "Use np.minimum(qx * shock, 1) wherever your script uses qx."},
- {"id": "duplicates", "name": "The system sent rows twice", "days": 3,
+ {"id": "duplicates", "name": "The system sent rows twice", "days": 6,
   "blurb": "Some rows in today's tables appear twice.",
   "fix": "Drop the copies first with .drop_duplicates()."},
- {"id": "rush", "name": "Month-end rush", "days": 2,
+ {"id": "rush", "name": "Month-end rush", "days": 4,
   "blurb": "Five times the usual rows land on most tasks, and they pay five times the fee.",
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
@@ -316,15 +316,53 @@ for ev in EVENTS:
 # Money buys bigger books (more income, and loops get slower) and "Show one way" peeks.
 # "needs": "stage:N" means stage N (counting from 1) must be open.
 SHOP = [
- {"id": "book3000", "kind": "book", "name": "Grow the book to 3 000 policies", "price": 15000, "needs": "stage:3", "book": 3000,
-  "blurb": "Every task earns ten times more, and every loop takes ten times longer."},
- {"id": "book30000", "kind": "book", "name": "Grow the book to 30 000 policies", "price": 250000, "needs": "stage:4", "book": 30000,
-  "blurb": "Ten times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
+ {"id": "book1000", "kind": "book", "name": "Grow the book to 1 000 policies", "price": 8000, "needs": "stage:1", "book": 1000,
+  "blurb": "Every task gets more than three times the rows and earns more than three times the fees. A loop also takes three times as long, and its wages grow with it."},
+ {"id": "book3000", "kind": "book", "name": "Grow the book to 3 000 policies", "price": 750000, "needs": "stage:2", "book": 3000,
+  "blurb": "Three times the rows again. Worth it once your scripts hand whole arrays to numpy, because then a bigger book costs no extra wages."},
+ {"id": "book10000", "kind": "book", "name": "Grow the book to 10 000 policies", "price": 12000000, "needs": "stage:3", "book": 10000,
+  "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."},
+ {"id": "book30000", "kind": "book", "name": "Grow the book to 30 000 policies", "price": 180000000, "needs": "stage:5", "book": 30000,
+  "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
 ]
 
-ECON = {"wage": 0.10, "day_ms": 2000, "ms_per_tick": 0.15, "max_day_ms": 25000,
+ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
-        "bonus_days": 5, "silver_days": 2, "gold_days": 3, "event_chance": 0.15, "event_first_day": 6}
+        "bonus_days": 5, "silver_days": 2, "gold_days": 3,
+        # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
+        "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5}
+
+
+# Hints toward gold, shown one at a time after a bronze or silver pass. They point the way without giving the answer.
+GOLD_HINTS = {
+ "billing": ["numpy can add up a whole list in one call, so there's no loop at all.", "Look at np.sum. It takes the whole list."],
+ "overdue": ["Turn days_late into a numpy array once, then ask questions of the whole array.", "A comparison like d > 30 gives True/False for every policy at once, and True counts as 1 when you add. Arrays also have .max()."],
+ "biggest": ["You need the position of the biggest premium, and numpy can find it without a loop.", "Look at .argmax() on an array. It gives the index, and the index gives the premium."],
+ "commission": ["Split each premium into the part up to R5 000 and the part above it, for every policy at once.", "np.minimum(a, 5000) is the first part and np.maximum(a - 5000, 0) is the second. Weight them and add the lot."],
+ "monthend": ["Each answer is one numpy call on a whole array. The overdue premium uses a True/False mask.", "Make the mask d > 30 once, then use it to pick premiums with p[mask] before you add them up."],
+ "underwriting": ["Every rule is a comparison on a whole column. Build each one as a mask, then combine the masks.", "Use & for and, | for or and ~ for not. Brackets matter: (a > 1) & (b < 2)."],
+ "claims": ["Build one True/False mask for 'this claim gets paid', then use it once.", "The mask is two conditions joined with &. Then claim_amount[mask].sum()."],
+ "indexation": ["Pick the increase for every policy at once instead of an if inside a loop.", "np.where(condition, value_if_true, value_if_false) works on whole arrays."],
+ "lapses": ["Make one mask for lapsed policies and get all four answers from it.", "A mask's .sum() counts the Trues and its .mean() gives the share. premium[mask] picks their premiums."],
+ "renewals": ["Two np.where calls cover both increases, and a mask picks the policies that stay.", "Multiply premium by one np.where for age and another for smoker, then pick with the keep mask."],
+ "valuation": ["qx is a table you can index with a whole array of ages in one go.", "qx[age] gives every policy's mortality rate at once. Multiply by sum_assured and add up."],
+ "rating": ["Work out every policy's age band at once, then look up all the rates in one go.", "age // 10 gives the band for every policy, and rate_per_1000[bands] looks them all up."],
+ "quotes": ["Build a grid with one row per policy and one column per future year, then work down the rows.", "age[:, None] + np.arange(10) makes the grid of ages. Index qx with it, and .prod(axis=1) multiplies along each row."],
+ "fullval": ["Same grid idea as Quotes: one row per policy, one column per year, no loops.", "np.cumprod(1 - q, axis=1) gives survival to each year. Sum the grid with axis=0 for one total per year."],
+ "reports": ["pandas can group the whole table by region in one call.", "Look at .groupby('region')['premium'].sum(), then .idxmax()."],
+ "agents": ["Both answers are one pandas call each, with no loop.", "Look at .value_counts() for counting, and groupby then .idxmax() for the top agent."],
+ "experience": ["Join the mortality table on once, then let groupby do the banding and adding up.", "merge on age, add the columns you need, then groupby the age band and sum died and expected together."],
+ "cleanup": ["Every clean-up step works on a whole column with pandas' .str methods. No loops needed.", "Chain .str.replace(...).astype(float) for amounts, .str.upper().str.startswith('Y') for smokers, and .str.extract for years."],
+ "boardpack": ["Merge the two tables once, then group by region for both claims and premiums.", "Divide the two grouped Series straight away: pandas lines them up by region for you."],
+ "products": ["Your class can stay as it is. The ticks go on working out every sale's premium.", "Turn rates into a pandas Series, look up every sale's rate with it in one go, and do the sum on arrays."],
+ "office": ["Most ticks here are the class itself running, so keep step() short.", "step only needs to update cash, append to history and return. Avoid extra loops or copies inside it."],
+ "wallchart": ["Add up the claims for each month without looping over the claims.", "np.bincount(claim_month, weights=claim_amount) adds amounts per month in one call."],
+ "codereview": ["Each test only needs one assert. Extra set-up code costs ticks.", "Call instalment directly inside each test, and use pytest.raises for the bad frequency."],
+ "launch": ["Work out every sale's premium as one column, then group by product.", "sales['product'].map(rates) looks up every rate at once."],
+ "risk": ["Simulate every policy in every scenario at once as one big True/False grid.", "rng.random((sims, len(age))) < q[age] gives deaths for the lot. Sum along axis=1 for each scenario's claims."],
+ "catastrophe": ["Draw all the simulated years in one call.", "rng.poisson(expected_claims, sims) gives every year's count. Then compare and take the mean."],
+ "orsa": ["Same grid as Risk, plus one Poisson draw for all the catastrophe years.", "Build the deaths grid, add cats * cat_size, then np.quantile for the 99.5% point."],
+}
 
 # Every task gets the `shock` variable if a pandemic can reach it.
 for d in D:
@@ -341,6 +379,7 @@ for d in D:
     # "Show one way" for pandemic-hit tasks uses `shock`, so it still passes during a pandemic.
     if d["id"] in engine.SHOCKED:
         d["solution"] = FIXED["pandemic"][d["id"]]
+    d["gold_hints"] = GOLD_HINTS[d["id"]]
     d["rows_kind"] = "fifth" if d["id"] in engine.ROWS_FIFTH else "cap" if d["id"] in engine.ROWS_CAP else "all"
 
 here = os.path.dirname(os.path.abspath(__file__))
