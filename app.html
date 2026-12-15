@@ -849,14 +849,15 @@ const D = () => DESKS[save.cur];
 // The Reference tab: each type's handy methods and properties, opened with the task that teaches the type.
 const REF = G.reference || [];
 const refShown = new Set();
-const refOpen = sec => !!save.staffed[sec.after] || owns(sec.after);
+// A section opens with the task that teaches it, or once you've beaten that stage's boss (you've met it all by then).
+const refOpen = sec => !!save.staffed[sec.after] || owns(sec.after) || !!save.grand[STAGES[DESKS[sec.after].stage].id] || !!save.staffed[STAGES[DESKS[sec.after].stage].boss];
 function renderRef() {
   const q = ($("refq").value || "").trim().toLowerCase();
   let h = q ? "" : `<p class="small" style="margin:0 0 8px">Everything you've been shown so far: functions, types, their methods and modules, each with an example, in the order the lessons teach them. Each section opens with the task that teaches it. Try it runs the example in the scratchpad, for free.</p>`;
   let hits = 0;
   REF.forEach((sec, i) => {
     if (!refOpen(sec)) { if (!q) h += `<div class="refsec off"><b>${esc(sec.name)}</b><span class="small">Opens with ${esc(DESKS[sec.after].name)}</span></div>`; return; }
-    const head = (sec.name + " " + sec.intro).toLowerCase().includes(q);
+    const head = sec.name.toLowerCase().includes(q);
     const items = sec.items.map((it, j) => [it, j]).filter(([[code, what]]) => !q || head || (code + " " + what).toLowerCase().includes(q));
     if (!items.length) return;
     hits += items.length;
@@ -2152,9 +2153,13 @@ function editorHelp(c) {
   };
   let pend = 0;
   c.on("cursorActivity", ed => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => update(ed)); });
-  c.on("blur", () => { tip.hidden = true; });
-  c.on("keydown", (ed, e) => { if (e.key === "Escape") tip.hidden = true; });
-  c.getScrollerElement().addEventListener("scroll", () => { tip.hidden = true; });
+  // The suggestion's doc box must never outlive the suggestion list, whichever way the list closed.
+  const hdoc = floatBox("hintdoc"), hideDoc = () => { hdoc.hidden = true; };
+  c.on("endCompletion", hideDoc);
+  c.on("cursorActivity", ed => { if (!ed.state.completionActive) hideDoc(); });
+  c.on("blur", () => { tip.hidden = true; hideDoc(); });
+  c.on("keydown", (ed, e) => { if (e.key === "Escape") { tip.hidden = true; hideDoc(); } });
+  c.getScrollerElement().addEventListener("scroll", () => { tip.hidden = true; if (!c.state.completionActive) hideDoc(); });
 }
 
 async function bootEditor() {
