@@ -12,6 +12,7 @@ The same file runs in the browser (Pyodide) and in the local tests.
 import builtins as _bi
 import io
 import json
+import re
 import sys
 import traceback
 
@@ -33,6 +34,26 @@ def qx_table():
 
 
 QX = qx_table()
+QX2 = np.round(np.vstack([QX, np.minimum(QX * 0.72, 1.0)]), 6)   # row 0 men, row 1 women
+
+
+def annuity_table(qx2, i=0.07):
+    """Annuity due of 1 a year for life, by sex and age: sum over k of k-year survival times v^k."""
+    v = 1 / (1 + i)
+    out = np.zeros_like(qx2)
+    for s in range(qx2.shape[0]):
+        a = 1.0
+        for x in range(qx2.shape[1] - 1, -1, -1):
+            a = 1 + v * (1 - qx2[s, x]) * (a if x < qx2.shape[1] - 1 else 0.0)
+            out[s, x] = a
+    return np.round(out, 6)
+
+
+ANN = annuity_table(QX2)
+TERM_RATES = np.array([[0.9, 1.1, 1.4, 1.8], [1.3, 1.7, 2.2, 2.9], [2.6, 3.4, 4.4, 5.6],
+                       [5.4, 7.0, 8.9, 11.2], [11.0, 14.1, 17.6, 21.9]])
+SCEN_GROWTH = np.array([0.0, 0.04, 0.07, 0.11])
+SCEN_LAPSE = np.array([0.02, 0.05, 0.08, 0.15])
 REGIONS = ["Gauteng", "Western Cape", "KwaZulu-Natal", "Eastern Cape", "Free State"]
 # Appended, never reordered: a desk's position seeds its daily data.
 DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
@@ -44,7 +65,12 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "portfolio", "solvency",
          "avgprem", "bankbal", "agebands", "excess", "loyalty", "claimq", "premfn", "commfn",
          "prodcount", "ratecard", "newclients", "crosssell", "polcodes", "names",
-         "instalfn", "lapsefn", "helpers"]
+         "instalfn", "lapsefn", "helpers",
+         "compfilter", "dictcomp", "compnest", "superpy",
+         "fraudflags", "unclaimed", "discounts", "describe", "zscores", "vecfn", "clipfn", "supernumpy",
+         "annuity", "twoway", "smokerrates", "scenarios", "superlookup",
+         "safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "datesdue", "agecalc", "graceperiod",
+         "regexids", "regexphone", "fstring", "statement", "monthclose", "supertoolkit"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -61,7 +87,12 @@ EVENT_DESKS = {
 SHOCKED = EVENT_DESKS["pandemic"]   # these desks always get `shock` (1.0 on a normal day)
 PANDEMIC_SHOCK = 1.5
 ROWS_FIFTH = ("claims", "quotes", "cleanup", "wallchart", "outliers")
-ROWS_CAP = ("risk", "catastrophe", "orsa", "solvency")
+ROWS_CAP = ("risk", "catastrophe", "orsa", "solvency", "superpy")
+ROWS_DOUBLE = ("supernumpy",)
+ROWS_MEMBERS = ("superlookup",)
+ROWS_CAP = ROWS_CAP + ("safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "datesdue", "agecalc", "graceperiod",
+                       "regexids", "regexphone", "fstring", "statement", "monthclose")
+ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
 PRODUCTS = ["Funeral", "Life", "Disability", "Dread disease"]
@@ -82,6 +113,12 @@ def rows_for(desk, n, event=""):
         m = max(60, n // 5)
     elif desk in ROWS_CAP:
         m = min(n, 2000)
+    elif desk in ROWS_DOUBLE:
+        m = 2 * n
+    elif desk in ROWS_MEMBERS:
+        m = max(30, n // 20)
+    elif desk in ROWS_CLAIMS:
+        m = max(30, min(n // 10, 400))
     else:
         m = n
     if event == "rush" and desk in EVENT_DESKS["rush"]:
@@ -748,6 +785,578 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         return ({"base": base_l, "weight": weight, "height": height},
                 {"bmi": bmi_cases, "risk_premium": rp_cases,
                  "total": float(sum(rp(b, ww, hh) for b, ww, hh in zip(base_l, weight, height)))})
+    return _make_extra(desk, day, n, event, rng, erng, m, q, qs)
+
+
+# ---------------------------------------------------------------- the stage 1 super boss: a policy ledger
+
+def parse_amount(text):
+    """ "R 250 000" -> 250000.0, "182,50" -> 182.5"""
+    return float(str(text).strip().upper().replace("R", "").replace(" ", "").replace(",", "."))
+
+
+def migrate(ledger):
+    """Replay a ledger of policy events, in order. Returns the answers."""
+    pol, rej, back = {}, 0, 0
+    for line in ledger:
+        parts = [x.strip() for x in line.split("|")]
+        kind, pid = parts[1].upper(), parts[2].upper()
+        p = pol.get(pid)
+        if kind == "NEW" and p is None:
+            pol[pid] = {"product": parts[3].upper(), "cover": parse_amount(parts[4]),
+                        "premium": parse_amount(parts[5]), "active": True}
+        elif kind == "LAPSE" and p and p["active"]:
+            p["active"] = False
+        elif kind == "REINSTATE" and p and not p["active"]:
+            p["active"] = True
+            back += 1
+        elif kind == "COVER" and p and p["active"]:
+            new = parse_amount(parts[3])
+            p["premium"] = round(p["premium"] * new / p["cover"], 2)
+            p["cover"] = new
+        elif kind == "PREM" and p and p["active"]:
+            p["premium"] = parse_amount(parts[3])
+        else:
+            rej += 1
+    act = [p for p in pol.values() if p["active"]]
+    by = {}
+    for p in act:
+        by[p["product"]] = by.get(p["product"], 0) + 1
+    return {"n_active": len(act), "active_premium": float(sum(p["premium"] for p in act)),
+            "by_product": by, "n_rejected": rej, "n_reinstated": back}
+
+
+def _rand_money(rng, x, rand_style=True):
+    """Write an amount the way the old system did: sometimes R-prefixed, spaced thousands, a decimal comma."""
+    k = rng.integers(0, 4) if rand_style else 0
+    if float(x).is_integer() and k in (1, 2):
+        t = f"{int(x):,}".replace(",", " ")
+        return ("R " if k == 1 else "R") + t
+    t = f"{x:.2f}"
+    return t.replace(".", ",") if k == 3 else t
+
+
+def _ledger(rng, m):
+    import datetime as _dt
+    day0 = _dt.date(2026, 1, 1)
+    pol, lines, next_id = {}, [], 1
+    for i in range(m):
+        d = (day0 + _dt.timedelta(days=int(i * 300 / max(m, 1)))).isoformat()
+        r = rng.random()
+        keys = list(pol)
+        bad = rng.random() < 0.09
+        if r < 0.35 or not keys:
+            if bad and keys:
+                pid = keys[int(rng.integers(len(keys)))]      # a NEW for a policy that already exists
+            else:
+                pid = f"P{next_id:05d}"; next_id += 1
+            prod = str(rng.choice(["FUN", "LIF", "DIS", "DRD"], p=[0.4, 0.3, 0.18, 0.12]))
+            cover = float(rng.choice([20_000, 50_000, 100_000, 250_000, 500_000, 1_000_000]))
+            prem = float(np.round(cover / 1000 * rng.uniform(0.8, 6.0), 2))
+            if pid not in pol:
+                pol[pid] = True
+            f = [d, "NEW", pid, prod if rng.random() > 0.2 else prod.lower(), _rand_money(rng, cover), _rand_money(rng, prem)]
+        else:
+            if bad and rng.random() < 0.4:
+                pid = f"P{int(rng.integers(next_id, next_id + 500)):05d}"   # a policy nobody has heard of
+            else:
+                pid = keys[int(rng.integers(len(keys)))]
+            kind = str(rng.choice(["LAPSE", "REINSTATE", "COVER", "PREM", "LAPSE"] + (["MOVE"] if bad else [])))
+            if kind == "COVER":
+                f = [d, kind, pid, _rand_money(rng, float(rng.choice([50_000, 100_000, 200_000, 300_000, 750_000])))]
+            elif kind == "PREM":
+                f = [d, kind, pid, _rand_money(rng, float(np.round(rng.uniform(40, 3000), 2)))]
+            else:
+                f = [d, kind, pid]
+        if rng.random() < 0.15:
+            f[1] = f[1].lower()
+        if rng.random() < 0.1:
+            f[2] = f[2].lower()
+        sep = " | " if rng.random() < 0.2 else "|"
+        lines.append(sep.join(f))
+    return lines
+
+
+def _make_extra(desk, day, n, event, rng, erng, m, q, qs):
+    if desk == "compfilter":
+        prem = [float(p) for p in np.round(rng.lognormal(np.log(3000), 0.8, m), 2)]
+        return {"premiums": prem}, {"big": np.array([p for p in prem if p > 5000]),
+                                    "with_vat": np.array([p * 1.15 for p in prem])}
+    if desk == "dictcomp":
+        ids = _ids(m)
+        prem = [float(p) for p in np.round(rng.lognormal(np.log(800), 0.7, m), 2)]
+        return ({"policy_ids": ids, "premiums": prem},
+                {"monthly": dict(zip(ids, prem)),
+                 "annual_big": {i: 12 * p for i, p in zip(ids, prem) if p >= 1000}})
+    if desk == "compnest":
+        ages = [int(a) for a in rng.integers(20, 76, m)]
+        smoker = [bool(x) for x in rng.random(m) < 0.25]
+        covers = [int(c) for c in rng.choice([50_000, 100_000, 250_000, 500_000], m)]
+        rates = [6.0 if s else 2.5 if a >= 50 else 1.2 for a, s in zip(ages, smoker)]
+        bands = [a // 10 * 10 for a in ages]
+        return ({"ages": ages, "smoker": smoker, "covers": covers},
+                {"rates": np.array(rates), "total": float(sum(r * c / 1000 for r, c in zip(rates, covers))),
+                 "per_band": {b: bands.count(b) for b in set(bands)}})
+    if desk == "superpy":
+        ledger = _ledger(rng, m)
+        exp = migrate(ledger)
+        exp["parse_amount"] = [(("R 250 000",), 250000.0), (("182.50",), 182.5), (("R1 200,75",), 1200.75),
+                               ((" 90 ",), 90.0), (("r 5 000",), 5000.0)]
+        return {"ledger": ledger}, exp
+    return _make_numpy(desk, day, n, event, rng, erng, m, q, qs)
+
+
+def net_premium_rule(premium, commission):
+    return np.asarray(premium) * (1 - np.minimum(commission, 0.35))
+
+
+def hail_rules(claim, insured, excess, hours, photos, prior):
+    refuse = hours > 168
+    wo = ~refuse & (claim > 0.6 * insured)
+    auto = ~refuse & ~wo & (claim <= 15_000) & (photos >= 2) & (prior == 0) & (hours <= 72)
+    assess = ~refuse & ~wo & ~auto
+    decision = np.select([refuse, wo, auto], [0, 3, 1], 2)
+    payout = np.select([refuse, wo, auto],
+                       [0.0, insured - excess, np.maximum(np.minimum(claim, insured) - excess, 0)],
+                       np.maximum(0.9 * claim - excess, 0))
+    return decision, payout
+
+
+def _make_numpy(desk, day, n, event, rng, erng, m, q, qs):
+    if desk == "fraudflags":
+        avg = np.round(rng.lognormal(np.log(12000), 0.6, m), 2)
+        claim = np.round(avg * rng.lognormal(0, 0.7, m), 2)
+        days = rng.integers(0, 2000, m)
+        hosp = rng.random(m) < 0.3
+        flag = (claim > 3 * avg) | ((days < 60) & ~hosp)
+        return ({"claim": claim, "avg_claim": avg, "days_since_start": days, "hospital": hosp},
+                {"flagged": flag, "n_flagged": int(flag.sum()), "flagged_value": float(claim[flag].sum())})
+    if desk == "unclaimed":
+        died = rng.random(m) < 0.08
+        paid = died & (rng.random(m) < 0.75)
+        benefit = _sa(rng, m) / 10
+        days = np.where(died, rng.integers(1, 1500, m), 0)
+        u = died & ~paid
+        return ({"died": died, "paid": paid, "benefit": benefit, "days_since_death": days},
+                {"n_unclaimed": int(u.sum()), "unclaimed_total": float(benefit[u].sum()),
+                 "oldest": int(days[u].max()) if u.any() else 0, "urgent": int((u & (days > 365)).sum())})
+    if desk == "discounts":
+        years = rng.integers(0, 16, m)
+        prem = np.round(rng.lognormal(np.log(900), 0.5, m), 2)
+        rate = np.where(years >= 10, 0.15, np.where(years >= 5, 0.10, np.where(years >= 2, 0.05, 0.0)))
+        new = prem * (1 - rate)
+        return {"years": years, "premium": prem}, {"new_premium": new, "total_discount": float((prem - new).sum())}
+    if desk == "describe":
+        c = np.round(rng.lognormal(np.log(25000), 1.1, m), 2)
+        return {"claims": c}, {"mean": float(c.mean()), "median": float(np.median(c)), "std": float(c.std()),
+                               "p90": float(np.percentile(c, 90)), "p99": float(np.percentile(c, 99)),
+                               "share_big": float((c > 100_000).mean())}
+    if desk == "zscores":
+        sales = np.round(rng.normal(250_000, 60_000, m), 2)
+        k = max(2, m // 50)
+        hot = rng.choice(m, k, replace=False)
+        sales[hot] = sales[hot] + rng.choice([-1, 1], k) * rng.uniform(150_000, 250_000, k)
+        z = (sales - sales.mean()) / sales.std()
+        return {"sales": sales}, {"z": z, "stars": int((z > 2).sum()), "concerns": int((z < -2).sum())}
+    if desk == "vecfn":
+        prem = np.round(rng.lognormal(np.log(2500), 0.6, m), 2)
+        comm = np.round(rng.uniform(0.05, 0.5, m), 3)
+        net = net_premium_rule(prem, comm)
+        cases = [((1000.0, 0.2), 800.0), ((1000.0, 0.5), 650.0),
+                 ((np.array([1000.0, 2000.0, 300.0]), np.array([0.1, 0.5, 0.35])), [900.0, 1300.0, 195.0]),
+                 ((np.array([500.0, 800.0]), 0.4), [325.0, 520.0])]
+        return {"premiums": prem, "commission": comm}, {"net_premium": cases, "net": net, "net_total": float(net.sum())}
+    if desk == "clipfn":
+        claim = np.round(rng.lognormal(np.log(30000), 1.0, m), 2)
+        excess = rng.choice([1000.0, 2500.0, 5000.0], m)
+        limit = 150_000.0
+        paid = np.clip(claim - excess, 0, limit)
+        cases = [((10_000.0, 2500.0, 150_000.0), 7500.0), ((2000.0, 2500.0, 150_000.0), 0.0),
+                 ((400_000.0, 5000.0, 150_000.0), 150_000.0),
+                 ((np.array([3000.0, 200_000.0, 900.0]), np.array([1000.0, 1000.0, 1000.0]), 100_000.0), [2000.0, 100_000.0, 0.0])]
+        return ({"claim": claim, "excess": excess, "limit": limit},
+                {"capped_benefit": cases, "paid": paid, "total": float(paid.sum())})
+    if desk == "supernumpy":
+        insured = np.round(rng.choice([60_000, 120_000, 180_000, 250_000, 400_000], m) * rng.uniform(0.9, 1.1, m), -2)
+        claim = np.round(np.minimum(rng.lognormal(np.log(22_000), 1.0, m), insured * 1.2), 2)
+        excess = rng.choice([2500.0, 5000.0, 7500.0], m)
+        region = rng.integers(0, 5, m)
+        hours = np.round(rng.exponential(40, m), 1)
+        photos = rng.integers(0, 5, m)
+        prior = rng.poisson(0.4, m)
+        dec, pay = hail_rules(claim, insured, excess, hours, photos, prior)
+        paid = pay[pay > 0]
+        cases = [((10_000.0, 100_000.0, 2500.0, 10.0, 3, 0), 7500.0), ((10_000.0, 100_000.0, 2500.0, 200.0, 3, 0), 0.0),
+                 ((70_000.0, 100_000.0, 5000.0, 5.0, 4, 0), 95_000.0), ((30_000.0, 100_000.0, 2500.0, 5.0, 4, 0), 24_500.0),
+                 ((12_000.0, 100_000.0, 2500.0, 80.0, 3, 0), 8300.0), ((1000.0, 100_000.0, 2500.0, 1.0, 2, 0), 0.0)]
+        return ({"claim": claim, "sum_insured": insured, "excess": excess, "region": region, "hours": hours,
+                 "photos": photos, "prior_claims": prior},
+                {"payout_for": cases, "decision": dec, "payout": pay, "p95": float(np.percentile(paid, 95)),
+                 "region_total": np.bincount(region, weights=pay, minlength=5),
+                 "assessor_days": int(np.ceil((dec == 2).sum() / 240))})
+    return _make_lookup(desk, day, n, event, rng, erng, m, q, qs)
+
+
+def pension_fund(age, sex, salary, qx2=None, ann=None):
+    """The super boss sum: per member, PV of future contributions and of the pension at 65."""
+    qx2 = QX2 if qx2 is None else qx2
+    ann = ANN if ann is None else ann
+    t = np.arange(45)
+    att = np.minimum(age[:, None] + t, 120)
+    q = qx2[sex[:, None], att]
+    surv = np.hstack([np.ones((len(age), 1)), np.cumprod(1 - q, axis=1)[:, :-1]])
+    v = 1.07 ** -t
+    working = (age[:, None] + t) < 65
+    contrib = 0.15 * salary[:, None] * 1.05 ** t * working
+    pv_c = (surv * contrib * v).sum(axis=1)
+    n = 65 - age
+    final = salary * 1.05 ** (n - 1)
+    pension = 0.025 * n * final
+    s65 = surv[np.arange(len(age)), n]
+    pv_p = pension * ann[sex, 65] * s65 * 1.07 ** -n
+    return pv_c, pv_p
+
+
+def _make_lookup(desk, day, n, event, rng, erng, m, q, qs):
+    if desk == "annuity":
+        age = rng.integers(55, 96, m)
+        pension = np.round(rng.lognormal(np.log(90_000), 0.6, m), -2)
+        ax = ANN[0].copy()
+        r = pension * ax[age]
+        return {"age": age, "pension": pension, "ax": ax}, {"reserve": r, "total": float(r.sum()), "over_1m": int((r > 1_000_000).sum())}
+    if desk == "twoway":
+        age = rng.integers(20, 70, m)
+        term = rng.choice([5, 10, 15, 20], m)
+        cover = rng.choice([250_000.0, 500_000.0, 1_000_000.0, 2_000_000.0], m)
+        p = TERM_RATES[(age - 20) // 10, term // 5 - 1] * cover / 1000
+        return ({"age": age, "term": term, "cover": cover, "rates": TERM_RATES.copy()},
+                {"premium": p, "total": float(p.sum())})
+    if desk == "smokerrates":
+        age = rng.integers(20, 81, m)
+        smoker = rng.random(m) < 0.22
+        cover = _sa(rng, m)
+        sq = np.round(np.vstack([QX, np.minimum(QX * 2.1, 1.0)]), 6)
+        e = sq[smoker.astype(int), age] * cover
+        return ({"age": age, "smoker": smoker, "cover": cover, "qx2": sq},
+                {"expected": e, "total": float(e.sum()), "smoker_share": float(e[smoker].sum() / e.sum())})
+    if desk == "scenarios":
+        prem = np.round(rng.lognormal(np.log(6000), 0.6, m), 2)
+        g = np.round(SCEN_GROWTH * rng.uniform(0.6, 1.4, 4), 4)
+        l = np.round(SCEN_LAPSE * rng.uniform(0.6, 1.4, 4), 4)
+        table = prem[:, None] * ((1 + g) * (1 - l)) ** 5
+        tot = table.sum(axis=0)
+        return ({"premium": prem, "growth": g, "lapse": l},
+                {"projected": table, "totals": tot, "worst": int(np.argmin(tot))})
+    if desk == "superlookup":
+        age = rng.integers(25, 61, m)
+        sex = rng.integers(0, 2, m)
+        salary = np.round(rng.lognormal(np.log(420_000), 0.45, m), -3)
+        pv_c, pv_p = pension_fund(age, sex, salary)
+        gap = pv_p - pv_c
+        return ({"age": age, "sex": sex, "salary": salary, "qx": QX2.copy(), "annuity": ANN.copy()},
+                {"pv_contrib": pv_c, "pv_pension": pv_p, "funding_gap": float(gap.sum()), "worst_member": int(np.argmax(gap))})
+    return _make_toolkit(desk, day, n, event, rng, erng, m, q, qs)
+
+
+# ---------------------------------------------------------------- stage 4: files, dates, text and errors
+import datetime as _dt
+
+TODAY0 = _dt.date(2026, 3, 2)          # day 1 of the game is Monday 2 March 2026; each day moves on one day
+QUOTE_RATES = [0.0, 1.1, 1.3, 1.9, 3.2, 5.6, 9.8, 16.0]   # rate per R1 000, by decade of age (index age // 10)
+JUNK = ["n/a", "", "TBC", "R 450", "1.250.00", "--", "see note", "twelve hundred"]
+
+
+def to_amount(text):
+    """Reference for the safe parse task: a number, or None when it can't be read."""
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def quote_for(age, cover):
+    if age < 18 or age > 70:
+        raise ValueError(f"age {age} is outside 18 to 70")
+    if cover <= 0:
+        raise ValueError("cover must be positive")
+    return cover * QUOTE_RATES[age // 10] / 1000
+
+
+POLICY_RE = re.compile(r"POL[- ]?(\d{6})", re.I)
+
+
+def find_policy(text):
+    m = POLICY_RE.search(text)
+    return f"POL-{m.group(1)}" if m else ""
+
+
+def clean_phone(text):
+    t = re.sub(r"[\s\-()]", "", text)
+    if t.startswith("+27"):
+        t = "0" + t[3:]
+    elif t.startswith("27") and len(t) == 11:
+        t = "0" + t[2:]
+    return t if re.fullmatch(r"0[6-8]\d{8}", t) else ""
+
+
+def statement_line(name, amount, due):
+    return f"{name}: R{amount:,.2f} due {_dt.date.fromisoformat(due):%d %B %Y}"
+
+
+def _pol(rng):
+    return f"{int(rng.integers(100000, 1000000))}"
+
+
+def _narrative(rng, pid, kind):
+    first, last = FIRST[int(rng.integers(len(FIRST)))], LAST[int(rng.integers(len(LAST)))]
+    if kind == 0:
+        return f"EFT PMT POL-{pid} {first[0]} {last.upper()}"
+    if kind == 1:
+        return f"{first} {last} pol {pid} monthly"
+    if kind == 2:
+        return f"Ref: POL{pid} debit order"
+    if kind == 3:
+        return f"DEPOSIT {last.upper()} Pol {pid}"
+    return [f"CASH DEP {last.upper()}", f"EFT {first} {last}", f"Transfer ref {int(rng.integers(1000, 99999))}", "Unknown deposit"][int(rng.integers(4))]
+
+
+def _phone(rng):
+    d = f"0{int(rng.integers(6, 9))}{int(rng.integers(0, 10))}{int(rng.integers(1000000, 10000000))}"
+    k = int(rng.integers(0, 7))
+    if k == 0:
+        return d
+    if k == 1:
+        return f"{d[:3]} {d[3:6]} {d[6:]}"
+    if k == 2:
+        return f"+27 {d[1:3]} {d[3:6]} {d[6:]}"
+    if k == 3:
+        return "27" + d[1:]
+    if k == 4:
+        return f"({d[:3]}) {d[3:6]}-{d[6:]}"
+    if k == 5:
+        return d[:int(rng.integers(4, 9))]                      # cut short
+    return "0" + str(int(rng.integers(1, 6))) + d[2:]            # a landline, not a cellphone
+
+
+def _report(names, amounts, width=12):
+    lines = [f"{nm:<{width}}{x:>14,.2f}" for nm, x in zip(names, amounts)]
+    lines.append(f"{'Total':<{width}}{sum(amounts):>14,.2f}")
+    return "\n".join(lines)
+
+
+def audit_trail(lines):
+    """Reference for the audit trail super boss."""
+    seen, bad, events = set(), 0, []
+    for ln in lines:
+        if ln in seen:
+            continue
+        seen.add(ln)
+        try:
+            events.append(json.loads(ln))
+        except json.JSONDecodeError:
+            bad += 1
+    first, last, paid = {}, {}, 0.0
+    for e in events:
+        at = _dt.datetime.strptime(e["at"], "%Y-%m-%d %H:%M")
+        if e["type"] == "notified":
+            first[e["claim"]] = min(first.get(e["claim"], at), at)
+        if e["type"] == "paid":
+            last[e["claim"]] = max(last.get(e["claim"], at), at)
+            paid += to_amount(e["amount"].replace("R", "").strip())
+    days = {c: (last[c] - first[c]).days for c in last if c in first}
+    rows = sorted(days.items(), key=lambda kv: (-kv[1], kv[0]))
+    br = [r for r in rows if r[1] > 30]
+    csvtext = "claim,days\n" + "".join(f"{c},{d}\n" for c, d in br)
+    return {"bad_lines": bad, "paid_total": paid, "mean_days": float(np.mean(list(days.values()))),
+            "n_breaches": len(br), "breaches.csv": csvtext}
+
+
+def _make_toolkit(desk, day, n, event, rng, erng, m, q, qs):
+    today = TODAY0 + _dt.timedelta(days=int(day))
+    if desk == "safeparse":
+        good = np.round(rng.lognormal(np.log(900), 0.7, m), 2)
+        txt = []
+        for x in good:
+            r = rng.random()
+            txt.append(JUNK[int(rng.integers(len(JUNK)))] if r < 0.08 else f"{x:,.2f}" if r < 0.35 else f" {x:.2f} " if r < 0.45 else f"{x:.2f}")
+        vals = [to_amount(t) for t in txt]
+        ok = [v for v in vals if v is not None]
+        cases = [(["1250.00"], 1250.0), (["3,400.50"], 3400.5), ([" 99.9 "], 99.9), (["n/a"], None), ([""], None), (["R 450"], None)]
+        return {"amounts": txt}, {"to_amount": cases, "total": float(sum(ok)), "n_bad": len(vals) - len(ok)}
+    if desk == "raisefn":
+        age = rng.integers(14, 80, m)
+        cover = np.round(rng.choice([250_000, 500_000, 1_000_000, 0, -50_000], m, p=[0.35, 0.35, 0.24, 0.04, 0.02]).astype(float))
+        prems, bad = [], 0
+        for a, c in zip(age, cover):
+            try:
+                prems.append(quote_for(int(a), float(c)))
+            except ValueError:
+                bad += 1
+        cases = [([35, 500000.0], 950.0), ([62, 1000000.0], 9800.0), ([17, 500000.0], {"raises": "ValueError"}),
+                 ([71, 250000.0], {"raises": "ValueError"}), ([40, 0.0], {"raises": "ValueError"}), ([70, 100000.0], 1600.0)]
+        return ({"age": [int(a) for a in age], "cover": [float(c) for c in cover], "rate_per_1000": list(QUOTE_RATES)},
+                {"quote": cases, "total": float(sum(prems)), "n_refused": bad})
+    if desk == "fixscript":
+        pols = [f"POL-{_pol(rng)}" for _ in range(max(10, m // 4))]
+        due = {p: float(np.round(rng.uniform(150, 2500), 2)) for p in pols}
+        pays = []
+        for _ in range(m):
+            p = pols[int(rng.integers(len(pols)))]
+            pays.append({"policy": p, "amount": f"{due[p] * rng.choice([1.0, 1.0, 0.5, 0.25]):.2f}"})
+        paid = {}
+        for x in pays:
+            paid[x["policy"]] = paid.get(x["policy"], 0.0) + float(x["amount"])
+        short = {p: 3 * due[p] - paid.get(p, 0.0) for p in pols if paid.get(p, 0.0) < 3 * due[p] - 1e-9}
+        return ({"payments": pays, "due": due, "policies": pols},
+                {"paid": paid, "n_short": len(short), "short_total": float(sum(short.values()))})
+    if desk == "csvread":
+        rows, coll, nf, fa = ["policy,amount,status"], 0.0, 0, 0.0
+        for _ in range(m):
+            a = float(np.round(rng.lognormal(np.log(800), 0.6), 2))
+            s = rng.choice(["paid", "paid", "paid", "paid", "failed", "pending"])
+            rows.append(f"POL-{_pol(rng)},{a:.2f},{s}")
+            if s == "paid":
+                coll += a
+            elif s == "failed":
+                nf += 1; fa += a
+        return {"files": {"debits.csv": "\n".join(rows) + "\n"}}, {"collected": coll, "n_failed": nf, "failed_amount": fa}
+    if desk == "jsonread":
+        claims, st, nopen, paidt = [], {}, 0, 0.0
+        for i in range(m):
+            s = str(rng.choice(["open", "open", "paid", "paid", "paid", "declined"]))
+            c = float(np.round(rng.lognormal(np.log(25000), 0.9), 2))
+            p = float(np.round(c * rng.uniform(0.6, 1.0), 2)) if s == "paid" else 0.0
+            claims.append({"id": f"CLM-{i + 1:05d}", "policy": f"POL-{_pol(rng)}", "status": s, "amounts": {"claimed": c, "paid": p}})
+            st[s] = st.get(s, 0) + 1
+            nopen += s == "open"
+            paidt += p
+        return {"files": {"claims.json": json.dumps(claims, indent=1)}}, {"n_open": nopen, "paid_total": paidt, "by_status": {k: float(v) for k, v in st.items()}}
+    if desk == "writecsv":
+        reg = [REGIONS[int(i)] for i in rng.integers(0, 5, m)]
+        prem = [float(x) for x in np.round(rng.lognormal(np.log(700), 0.6, m), 2)]
+        tot, cnt = {}, {}
+        for r, p in zip(reg, prem):
+            tot[r] = tot.get(r, 0.0) + p; cnt[r] = cnt.get(r, 0) + 1
+        text = "region,policies,premium\n" + "".join(f"{r},{cnt[r]},{tot[r]:.2f}\n" for r in sorted(tot))
+        return {"region": reg, "premium": prem, "files": {"readme.txt": "Write summary.csv here.\n"}}, {"summary.csv": text}
+    if desk == "datesdue":
+        nd = rng.integers(0, 120, m)
+        noti = [(today - _dt.timedelta(days=int(k))).isoformat() for k in nd]
+        return {"notified": noti, "today": today.isoformat()}, {"days_open": nd.astype(float), "n_over_30": int((nd > 30).sum()), "oldest": int(nd.max())}
+    if desk == "agecalc":
+        dob = [today - _dt.timedelta(days=int(k)) for k in rng.integers(18 * 365, 80 * 365, m)]
+        ages = np.array([today.year - d.year - ((today.month, today.day) < (d.month, d.day)) for d in dob])
+        return ({"dob": [d.isoformat() for d in dob], "valuation_date": today.isoformat()},
+                {"ages": ages.astype(float), "mean_age": float(ages.mean()), "n_65_plus": int((ages >= 65).sum())})
+    if desk == "graceperiod":
+        dues, paids, lapsed, ingrace = [], [], 0, 0
+        for _ in range(m):
+            d = today - _dt.timedelta(days=int(rng.integers(0, 90)))
+            r = rng.random()
+            if r < 0.15:
+                p = ""
+            else:
+                p = (d + _dt.timedelta(days=int(rng.integers(-5, 45)))).isoformat()
+                if _dt.date.fromisoformat(p) > today:
+                    p = ""
+            dues.append(d.isoformat()); paids.append(p)
+            limit = d + _dt.timedelta(days=30)
+            if p == "":
+                lapsed += today > limit
+            elif _dt.date.fromisoformat(p) > limit:
+                lapsed += 1
+            elif _dt.date.fromisoformat(p) > d:
+                ingrace += 1
+        return {"due": dues, "paid_on": paids, "today": today.isoformat()}, {"n_lapsed": lapsed, "n_in_grace": ingrace}
+    if desk == "regexids":
+        nar, amt = [], []
+        for _ in range(m):
+            k = int(rng.choice([0, 0, 1, 2, 3, 4], p=[0.3, 0.2, 0.15, 0.15, 0.1, 0.1]))
+            nar.append(_narrative(rng, _pol(rng), k))
+            amt.append(float(np.round(rng.lognormal(np.log(900), 0.6), 2)))
+        pol = [find_policy(t) for t in nar]
+        mt = sum(a for p, a in zip(pol, amt) if p)
+        cases = [(["EFT PMT POL-123456 T MOKOENA"], "POL-123456"), (["Lerato Botha pol 654321 monthly"], "POL-654321"),
+                 (["Ref: POL777001 debit order"], "POL-777001"), (["CASH DEP NAIDOO"], ""), (["POL-12345 short"], "")]
+        return {"narrative": nar, "amount": amt}, {"find_policy": cases, "n_matched": sum(1 for p in pol if p), "matched_total": float(mt)}
+    if desk == "regexphone":
+        ph = [_phone(rng) for _ in range(m)]
+        cl = [clean_phone(p) for p in ph]
+        cases = [(["082 123 4567"], "0821234567"), (["+27 72 555 0101"], "0725550101"), (["27831112222"], "0831112222"),
+                 (["(061) 234-5678"], "0612345678"), (["011 555 1234"], ""), (["08212"], "")]
+        return {"phones": ph}, {"clean_phone": cases, "n_valid": sum(1 for c in cl if c)}
+    if desk == "fstring":
+        k = int(rng.integers(5, 9))
+        names = [nm for nm in ["Sandton", "Durban", "Gqeberha", "Bellville", "Polokwane", "Mahikeng", "Kimberley", "Mbombela", "Bloemfontein"]][:k]
+        prem = [float(x) for x in np.round(rng.lognormal(np.log(m * 900 / k), 0.5, k), 2)]
+        return {"branches": names, "premium": prem}, {"report": _report(names, prem)}
+    if desk == "statement":
+        nm = [f"{FIRST[int(i)]} {LAST[int(j)]}" for i, j in zip(rng.integers(0, 20, m), rng.integers(0, 20, m))]
+        am = [float(x) for x in np.round(rng.lognormal(np.log(600), 0.8, m), 2)]
+        du = [(today + _dt.timedelta(days=int(k))).isoformat() for k in rng.integers(5, 40, m)]
+        cases = [(["Sipho Dlamini", 1234.5, "2026-04-01"], "Sipho Dlamini: R1,234.50 due 01 April 2026"),
+                 (["Anika Nel", 99.0, "2026-12-25"], "Anika Nel: R99.00 due 25 December 2026"),
+                 (["Musa Zulu", 1000000.0, "2027-01-07"], "Musa Zulu: R1,000,000.00 due 07 January 2027")]
+        return ({"names": nm, "amounts": am, "due_dates": du},
+                {"statement_line": cases, "letters": "\n".join(statement_line(a, b, c) for a, b, c in zip(nm, am, du))})
+    if desk == "monthclose":
+        month = (today.replace(day=1) - _dt.timedelta(days=1)).strftime("%Y-%m")
+        start = _dt.date.fromisoformat(month + "-01") - _dt.timedelta(days=10)
+        rows, by, un, bad, k = ["date,narrative,amount"], {}, 0.0, 0, 0
+        for _ in range(m):
+            d = start + _dt.timedelta(days=int(rng.integers(0, 45)))
+            nar = _narrative(rng, _pol(rng), int(rng.choice([0, 1, 2, 3, 4], p=[0.35, 0.15, 0.15, 0.15, 0.2])))
+            a = float(np.round(rng.lognormal(np.log(900), 0.6), 2))
+            at = JUNK[int(rng.integers(len(JUNK)))] if rng.random() < 0.05 else f"{a:.2f}"
+            rows.append(f"{d.isoformat()},{nar},{at}")
+            if not d.isoformat().startswith(month):
+                continue
+            v = to_amount(at)
+            if v is None:
+                bad += 1
+                continue
+            k += 1
+            p = find_policy(nar)
+            if p:
+                by[p] = by.get(p, 0.0) + v
+            else:
+                un += v
+        summary = f"{month}: {k} payments, R{sum(by.values()):,.2f} matched, R{un:,.2f} unmatched, {bad} unreadable"
+        return {"files": {"bank.csv": "\n".join(rows) + "\n"}, "month": month}, {"by_policy": by, "bad_rows": bad, "summary": summary}
+    if desk == "supertoolkit":
+        lines = []
+        for c in range(m):
+            cid = f"CLM-{c + 1:05d}"
+            t = _dt.datetime.combine(today, _dt.time(8)) - _dt.timedelta(days=int(rng.integers(20, 120)), minutes=int(rng.integers(0, 600)))
+            evs = [("notified", t)]
+            t += _dt.timedelta(days=int(rng.integers(1, 15)), hours=int(rng.integers(0, 9)))
+            evs.append(("docs", t))
+            if rng.random() < 0.8:
+                t += _dt.timedelta(days=int(rng.integers(1, 25)), hours=int(rng.integers(0, 9)))
+                evs.append(("approved", t))
+                t += _dt.timedelta(days=int(rng.integers(0, 12)), hours=int(rng.integers(0, 9)))
+                evs.append(("paid", t))
+                if rng.random() < 0.1:   # reopened and paid again later
+                    t += _dt.timedelta(days=int(rng.integers(3, 20)))
+                    evs += [("reopened", t), ("paid", t + _dt.timedelta(days=int(rng.integers(1, 6))))]
+            for ty, at in evs:
+                amt = _rand_money(rng, float(np.round(rng.lognormal(np.log(18000), 0.7), 2)), False) if ty == "paid" else ""
+                if ty == "paid" and rng.random() < 0.5:
+                    a = float(amt)
+                    amt = f"R{a:,.2f}"
+                lines.append(json.dumps({"claim": cid, "at": at.strftime("%Y-%m-%d %H:%M"), "type": ty, "amount": amt}))
+        order = rng.permutation(len(lines))
+        lines = [lines[i] for i in order]
+        out = []
+        for ln in lines:
+            out.append(ln)
+            r = rng.random()
+            if r < 0.04:
+                out.append(ln)                       # sent twice
+            elif r < 0.07:
+                out.append(ln[: int(rng.integers(5, len(ln) - 5))])   # cut off mid-line
+        exp = audit_trail(out)
+        return {"files": {"events.jsonl": "\n".join(out) + "\n"}}, exp
     raise KeyError(desk)
 
 
@@ -941,6 +1550,40 @@ SPEC = {
     "instalfn": [("instalment", "func"), ("instalments", "arr"), ("monthly_total", "num")],
     "lapsefn": [("is_lapsed", "func"), ("n_lapsed", "int"), ("lost_premium", "num")],
     "helpers": [("bmi", "func"), ("risk_premium", "func"), ("total", "num")],
+    "compfilter": [("big", "arr"), ("with_vat", "arr")],
+    "dictcomp": [("monthly", "series"), ("annual_big", "series")],
+    "compnest": [("rates", "arr"), ("total", "num"), ("per_band", "series")],
+    "fraudflags": [("flagged", "arr"), ("n_flagged", "int"), ("flagged_value", "num")],
+    "unclaimed": [("n_unclaimed", "int"), ("unclaimed_total", "num"), ("oldest", "int"), ("urgent", "int")],
+    "discounts": [("new_premium", "arr"), ("total_discount", "num")],
+    "describe": [("mean", "num"), ("median", "num"), ("std", "num"), ("p90", "num"), ("p99", "num"), ("share_big", "num")],
+    "zscores": [("z", "arr"), ("stars", "int"), ("concerns", "int")],
+    "vecfn": [("net_premium", "func"), ("net", "arr"), ("net_total", "num")],
+    "clipfn": [("capped_benefit", "func"), ("paid", "arr"), ("total", "num")],
+    "supernumpy": [("payout_for", "func"), ("decision", "arr"), ("payout", "arr"), ("p95", "num"),
+                   ("region_total", "arr"), ("assessor_days", "int")],
+    "safeparse": [("to_amount", "func"), ("total", "num"), ("n_bad", "int")],
+    "raisefn": [("quote", "func"), ("total", "num"), ("n_refused", "int")],
+    "fixscript": [("paid", "series"), ("n_short", "int"), ("short_total", "num")],
+    "csvread": [("collected", "num"), ("n_failed", "int"), ("failed_amount", "num")],
+    "jsonread": [("n_open", "int"), ("paid_total", "num"), ("by_status", "series")],
+    "writecsv": [("summary.csv", "file")],
+    "datesdue": [("days_open", "arr"), ("n_over_30", "int"), ("oldest", "int")],
+    "agecalc": [("ages", "arr"), ("mean_age", "num"), ("n_65_plus", "int")],
+    "graceperiod": [("n_lapsed", "int"), ("n_in_grace", "int")],
+    "regexids": [("find_policy", "func"), ("n_matched", "int"), ("matched_total", "num")],
+    "regexphone": [("clean_phone", "func"), ("n_valid", "int")],
+    "fstring": [("report", "text")],
+    "statement": [("statement_line", "func"), ("letters", "text")],
+    "monthclose": [("by_policy", "series"), ("bad_rows", "int"), ("summary", "str")],
+    "supertoolkit": [("bad_lines", "int"), ("paid_total", "num"), ("mean_days", "num"), ("n_breaches", "int"), ("breaches.csv", "file")],
+    "annuity": [("reserve", "arr"), ("total", "num"), ("over_1m", "int")],
+    "twoway": [("premium", "arr"), ("total", "num")],
+    "smokerrates": [("expected", "arr"), ("total", "num"), ("smoker_share", "num")],
+    "scenarios": [("projected", "arr"), ("totals", "arr"), ("worst", "int")],
+    "superlookup": [("pv_contrib", "arr"), ("pv_pension", "arr"), ("funding_gap", "num"), ("worst_member", "int")],
+    "superpy": [("parse_amount", "func"), ("n_active", "int"), ("active_premium", "num"), ("by_product", "series"),
+                ("n_rejected", "int"), ("n_reinstated", "int")],
 }
 
 
@@ -1169,8 +1812,16 @@ def check_portfolio(ns, name, exp):
     return True, f"`{name}` passes the test book: income, by, stressed (with a copy) and the ValueError."
 
 
+def _short(x):
+    if hasattr(x, "shape") and getattr(x, "size", 0) > 4:
+        return f"array of {x.size}"
+    r = repr(x.tolist() if hasattr(x, "tolist") else x)
+    return r if len(r) < 50 else r[:47] + "..."
+
+
 def check_func(ns, name, exp):
-    """Call the player's function on a few test cases, with a line budget."""
+    """Call the player's function on a few test cases, with a line budget.
+    A case's answer can be a number, a string, an array, or {"raises": "ValueError"}."""
     m = _missing(ns, name)
     if m:
         return False, m
@@ -1179,13 +1830,41 @@ def check_func(ns, name, exp):
         return False, f"`{name}` should be a function (made with `def {name}(...):`), but it's a {type(fn).__name__}."
     cases = exp[name]
     for args, want in cases:
-        call = f"{name}({', '.join(repr(x) for x in args)})"
+        args = [a.copy() if hasattr(a, "copy") else a for a in args]
+        call = f"{name}({', '.join(_short(x) for x in args)})"
+        raises = want.get("raises") if isinstance(want, dict) else None
         try:
             got = _guard(fn, *args)
         except OutOfTicks:
             return False, f"`{call}` ran too long."
         except Exception as e:
+            if raises and type(e).__name__ == raises:
+                continue
+            if raises:
+                return False, f"`{call}` should raise {raises}, but it raised {type(e).__name__}: {e}."
             return False, f"`{call}` failed: {type(e).__name__}: {e}."
+        if raises:
+            return False, f"`{call}` should raise {raises}, but it gave back {_fmt(got)}."
+        if want is None:
+            if got is not None:
+                return False, f"`{call}` gave {_fmt(got)}, but it should give back None (it can't be read)."
+            continue
+        if got is None:
+            return False, f"`{call}` gave back None, but it should be {want!r}." if isinstance(want, str) else f"`{call}` gave back None, but it should be {_fmt(want)}. Did you forget `return`?"
+        if isinstance(want, str):
+            if str(got) != want:
+                return False, f"`{call}` gave {_fmt(got)}, but it should be {want!r}."
+            continue
+        if isinstance(want, (list, np.ndarray)):
+            try:
+                g = np.asarray(got, dtype=float)
+                w = np.asarray(want, dtype=float)
+                ok = g.shape == w.shape and np.allclose(g, w, rtol=1e-7, atol=1e-6)
+            except Exception:
+                ok = False
+            if not ok:
+                return False, f"`{call}` should give back an array of {len(want)} values, and they don't all match."
+            continue
         try:
             g = float(np.asarray(got).reshape(-1)[0]) if hasattr(got, "shape") else float(got)
         except Exception:
@@ -1195,7 +1874,78 @@ def check_func(ns, name, exp):
     return True, f"`{name}` gets all {len(cases)} test cases right."
 
 
-CUSTOM = {"func": check_func, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
+def check_typed(ns, name, exp):
+    """A function with type hints on every argument and the return, and a docstring."""
+    ok, msg = check_func(ns, name, exp)
+    if not ok:
+        return ok, msg
+    fn = ns[name]
+    ann = getattr(fn, "__annotations__", {})
+    code = getattr(fn, "__code__", None)
+    args = list(code.co_varnames[:code.co_argcount]) if code else []
+    miss = [a for a in args if a not in ann]
+    if miss:
+        return False, f"`{name}` works, but these arguments have no type hint: {', '.join(miss)}. Write them like `age: int`."
+    if "return" not in ann:
+        return False, f"`{name}` works, but it has no return type. Add `-> float` (or whatever it gives back) before the colon."
+    doc = (fn.__doc__ or "").strip()
+    if len(doc) < 10:
+        return False, f"`{name}` works and has its hints. Now give it a docstring: a line in triple quotes just under the `def`, saying what it does."
+    return True, f"`{name}` works, every argument and the return are hinted, and it has a docstring."
+
+
+def check_modfile(ns, name, exp):
+    """The player's own module file, made with a `# file: name.py` line, and used by the main script."""
+    mods = ns.get("__modules__") or {}
+    if name not in mods:
+        return False, (f"I couldn't find a module file called `{name}.py`. Start one with a line that says exactly "
+                       f"`# file: {name}.py`, and put the functions under it.")
+    mod = (ns.get("__built__") or {}).get(name)
+    fns = list(exp[name])
+    if mod is None:
+        return False, f"`{name}.py` is there, but the main script never imports it. Try `from {name} import ...`."
+    missing = [f for f in fns if not callable(getattr(mod, f, None))]
+    if missing:
+        return False, f"`{name}.py` should define {', '.join('`' + f + '`' for f in missing)}."
+    return True, f"`{name}.py` defines {', '.join('`' + f + '`' for f in fns)}, and the main script uses it."
+
+
+def check_file(ns, name, exp):
+    """A file the player writes into the office's files with open(..., "w")."""
+    files = ns.get("files") or {}
+    want = exp[name]
+    if name not in files:
+        return False, f"There's no file called `{name}` yet. Write it with `with open(\"{name}\", \"w\") as f:`."
+    got = [l.rstrip() for l in files[name].strip().splitlines()]
+    w = [l.rstrip() for l in want.strip().splitlines()]
+    if got[:1] != w[:1]:
+        return False, f"`{name}` should start with the header line `{w[0]}`, but it starts with `{(got or [''])[0][:60]}`."
+    if len(got) != len(w):
+        return False, f"`{name}` should have {len(w)} lines (a header and {len(w) - 1} rows), but it has {len(got)}."
+    bad = [i for i, (a, b) in enumerate(zip(got, w)) if a != b]
+    if bad:
+        return False, f"`{name}` has the right number of lines, but line {bad[0] + 1} should be `{w[bad[0]]}` and it's `{got[bad[0]]}`."
+    return True, f"`{name}` is written, all {len(w)} lines exactly right."
+
+
+def check_text(ns, name, exp):
+    """A block of text, like a report: compared line by line, so the message can point at the first wrong line."""
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    v = ns[name]
+    if not isinstance(v, str):
+        return False, f"`{name}` should be one string of text, but it's a {type(v).__name__}. Join the lines with \"\\n\".join(...)."
+    got, w = v.rstrip("\n").split("\n"), exp[name].rstrip("\n").split("\n")
+    if len(got) != len(w):
+        return False, f"`{name}` should have {len(w)} lines, but it has {len(got)}."
+    for i, (a, b) in enumerate(zip(got, w)):
+        if a != b:
+            return False, f"`{name}` line {i + 1} should read `{b}` but it reads `{a}`."
+    return True, f"`{name}`: all {len(w)} lines exactly right."
+
+
+CUSTOM = {"text": check_text, "func": check_func, "typed": check_typed, "modfile": check_modfile, "file": check_file, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
           "fig": check_fig, "tests": check_tests}
 
 
@@ -1228,7 +1978,62 @@ class OutOfTicks(Exception):
 
 
 CHARGED = ("sum", "min", "max", "sorted", "list", "tuple", "set", "any", "all")
-TOOLS = ("numpy", "pandas", "matplotlib", "pytest")
+TOOLS = ("numpy", "toolkit", "pandas", "matplotlib", "pytest")
+# The "toolkit" stage opens Python's own modules for files, dates, text and errors.
+TOOLKIT = {"re", "json", "csv", "datetime", "io", "statistics"}
+MODULE_HEAD = re.compile(r"^# file: ([A-Za-z_][A-Za-z0-9_]*)\.py[ \t]*$", re.M)
+
+
+def split_files(code):
+    """A script can hold extra module files: a line `# file: name.py` starts one,
+    and it runs to the next such line. Everything outside them is the main script.
+    Each part keeps the editor's line numbers (other lines are blanked), so ticks
+    and errors point at the right line. Returns (main, {name: source})."""
+    heads = list(MODULE_HEAD.finditer(code))
+    if not heads:
+        return code, {}
+    lines = code.split("\n")
+    starts = [code.count("\n", 0, m.start()) for m in heads]
+    owner = [None] * len(lines)
+    for i, (m, a) in enumerate(zip(heads, starts)):
+        b = starts[i + 1] if i + 1 < len(starts) else len(lines)
+        for j in range(a, b):
+            owner[j] = m.group(1)
+    def part(who):
+        return "\n".join(l if owner[j] == who else "" for j, l in enumerate(lines))
+    mods = {}
+    for m in heads:
+        if m.group(1) != "main":
+            mods[m.group(1)] = part(m.group(1))
+    main = part(None)
+    if "main" in [m.group(1) for m in heads]:
+        main = "\n".join(l if owner[j] in (None, "main") else "" for j, l in enumerate(lines))
+    return main, mods
+
+
+class _VFile(io.StringIO):
+    """An office file: reading gives its text; writing saves it back into the office's files on close."""
+    def __init__(self, files, name, mode):
+        self._files, self._name, self._mode = files, name, mode
+        super().__init__(files.get(name, "") if "a" in mode else ("" if "w" in mode else files[name]))
+        if "a" in mode:
+            self.seek(0, 2)
+
+    def close(self):
+        if not self.closed and ("w" in self._mode or "a" in self._mode):
+            self._files[self._name] = self.getvalue()
+        super().close()
+
+
+def _vopen(files):
+    def open(file, mode="r", *args, **kw):
+        name = str(file).replace("\\", "/").split("/")[-1]
+        if "b" in mode:
+            raise ValueError("Office files are text. Open them with mode 'r', 'w' or 'a'.")
+        if "w" not in mode and "a" not in mode and name not in files:
+            raise FileNotFoundError(f"No file called '{file}' in the office. The files are: {', '.join(sorted(files))}.")
+        return _VFile(files, name, mode)
+    return open
 
 
 class _Raises:
@@ -1287,14 +2092,29 @@ def _png(fig):
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def _namespace(desk, day, n, tools, charging=None, importer_note="", event=""):
+def _namespace(desk, day, n, tools, charging=None, importer_note="", event="", modules=None):
     allowed = {"math", "dataclasses", "typing"} | {t for t in tools.split(",") if t in TOOLS}
+    hidden = set()
+    if "toolkit" in allowed:
+        allowed = (allowed - {"toolkit"}) | TOOLKIT
+        hidden = {"time", "_strptime", "locale", "calendar", "_datetime", "_csv", "_json", "sre_compile", "sre_parse", "copyreg", "encodings"}
     real_import = _bi.__import__
+    mods, built = modules if modules is not None else {}, {}
 
     def office_import(name, globals=None, locals=None, fromlist=(), level=0):
         root = name.split(".")[0]
-        if root not in allowed:
-            raise ImportError(f"'{root}' isn't in your office yet{importer_note}. "
+        if root in mods:   # one of the player's own module files
+            if root not in built:
+                import types
+                m = types.ModuleType(root)
+                m.__dict__["__builtins__"] = bdict
+                m.__file__ = root + ".py"
+                built[root] = m
+                exec(compile(mods[root], FILENAME, "exec"), m.__dict__)
+            return built[root]
+        if root not in allowed and root not in hidden:   # Python's own helpers (dates need time) may load what they need
+            later = " (it opens at stage 4)" if root in TOOLKIT else importer_note
+            raise ImportError(f"'{root}' isn't in your office yet{later}. "
                               f"You have: {', '.join(sorted(allowed))}.")
         if root == "pytest":
             return PYTEST
@@ -1318,7 +2138,12 @@ def _namespace(desk, day, n, tools, charging=None, importer_note="", event=""):
     if "pytest" in allowed:
         ns["pytest"] = PYTEST
     data, exp = _get(desk, day, n, event)
-    ns.update(_fresh(data))
+    data = _fresh(data)
+    if "files" in data:   # this task's inbox is a folder of files: open() reads them
+        data["files"] = dict(data["files"])
+        bdict["open"] = _vopen(data["files"])
+    ns.update(data)
+    ns["__built__"] = built
     return ns, exp
 
 
@@ -1337,9 +2162,9 @@ def _errmsg(e):
     if isinstance(e, NameError) and "'np'" in msg:
         msg += "  (numpy opens at stage 2; stick to plain Python here)"
     if isinstance(e, NameError) and "'pd'" in msg:
-        msg += "  (pandas opens at stage 4)"
+        msg += "  (pandas opens at stage 5)"
     if isinstance(e, NameError) and ("'plt'" in msg or "'pytest'" in msg):
-        msg += "  (matplotlib and tests open at stage 5)"
+        msg += "  (matplotlib and tests open at stage 6)"
     if "ellipsis" in msg:
         msg += "  (there's still a ... in your script to fill in)"
     return msg
@@ -1390,7 +2215,9 @@ def run_day(desk, day, n, code, tools, want_events=True, event=""):
 
     if "matplotlib" in tools:
         _plt().close("all")
-    ns, exp = _namespace(desk, day, n, tools, charging, event=event)
+    code, mods = split_files(code)
+    ns, exp = _namespace(desk, day, n, tools, charging, event=event, modules=mods)
+    ns["__modules__"] = mods
     if event and event in EVENT_DESKS and desk not in EVENT_DESKS[event]:
         event = ""
     res = {"ticks": 0, "closing": CLOSING, "error": None, "capped": False,
@@ -1455,8 +2282,11 @@ def scratch(desk, day, n, code, tools, fresh=False, slot="pad", event=""):
     import ast
     key = (desk, int(day), int(n), tools, event or "")
     box = _SCRATCH.setdefault(slot, {})
+    code, mods = split_files(code)
+    if mods:
+        fresh = True
     if fresh or box.get("key") != key:
-        ns, _ = _namespace(desk, day, n, tools, event=event or "")
+        ns, _ = _namespace(desk, day, n, tools, event=event or "", modules=mods)
         box.clear()
         box.update(key=key, ns=ns)
     ns = box["ns"]

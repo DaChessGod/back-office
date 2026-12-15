@@ -11,7 +11,7 @@ for d in engine.DESKS:
         row = {}
         for kind, src in (("loop", LOOP), ("fast", FAST)):
             if d not in src: continue
-            r = json.loads(engine.run_day(d, 3, n, src[d], "numpy,pandas,matplotlib,pytest", False))
+            r = json.loads(engine.run_day(d, 3, n, src[d], "numpy,toolkit,pandas,matplotlib,pytest", False))
             row[kind] = r["ticks"] if r["correct"] else None
             row["rows"] = r["rows"]
         out[d][n] = row

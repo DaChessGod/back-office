@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back Office</title>
-<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through six stages (plain Python, numpy arrays and masks, lookups and broadcasting, pandas tables, classes with charts and tests, and simulation), each with a few tasks to pick from and a boss task that mixes everything. Office crises break scripts until you patch them, and each task has three stars to earn: unaided, efficient and sturdy. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
+<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Work through seven stages (plain Python, numpy arrays and masks, lookups and broadcasting, files, dates, text and errors, pandas tables, classes with charts and tests, and simulation), each with a few tasks to pick from and a boss task that mixes everything. Office crises break scripts until you patch them, and each task has three stars to earn: unaided, efficient and sturdy. Every task gets a fresh random inbox each day, and your script has to handle it. Working scripts earn fees every shift day, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Get enough tasks working to open the next stage, with short lessons along the way and a free scratchpad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -69,6 +69,7 @@ header{background:var(--band);color:var(--band-ink)}
 .task .medal{margin-left:auto}.task small+.medal{margin-left:6px}
 .task.boss{font-weight:700}.task.boss::before{content:"";width:0}
 .task.boss i{border-radius:2px;transform:rotate(45deg);width:8px;height:8px}
+.task.super{color:var(--accent)}
 .task.lockd{color:var(--soft);cursor:default;font-weight:500}.task.lockd:hover{background:none}
 .medals{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px;margin:8px 0 0}
 .medals span{display:flex;align-items:center;gap:6px}
@@ -131,6 +132,7 @@ header{background:var(--band);color:var(--band-ink)}
 .task i.on{background:var(--good);border-color:var(--good)}.task i.jam{background:var(--brick);border-color:var(--brick)}
 .task small{margin-left:auto;font-size:11.5px;color:var(--accent);font-weight:700}
 .task small.hard{color:var(--soft);font-weight:600}
+.task small.sup{color:var(--accent-ink);background:var(--accent);padding:0 6px;border-radius:8px}
 @media(max-width:899px){
  .side{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
  .stage.locked{display:none}.stage.locked.next{display:block}
@@ -455,6 +457,21 @@ for (const s of STAGES) if (s.core && !save.coreSeen[s.id]) {
   if (s.tasks.some(t => save.staffed[t])) coreNews.push(s);
   save.coreSeen[s.id] = true;
 }
+// A stage added to the game between two you'd already played doesn't lock what comes after it:
+// if the stage before it is beaten and the one after it is already open, the new one counts as passed.
+const OLD_STAGES = ["python", "numpy", "lookups", "pandas", "oop", "sim"];
+const seenStages = save.stagesSeen || OLD_STAGES;
+const supersNews = !save.stagesSeen && Object.keys(save.staffed || {}).length > 0;
+save.passOpen = save.passOpen || {};
+const stageNews = [];
+STAGES.forEach((s, k) => {
+  if (seenStages.includes(s.id) || k === 0) return;
+  const prev = STAGES[k - 1], next = STAGES[k + 1];
+  const prevDone = !!save.grand[prev.id] || !!save.staffed[prev.boss] || !!save.passOpen[prev.id];
+  const nextUsed = next && (!!save.grand[next.id] || next.tasks.concat([next.boss]).some(t => save.staffed[t]));
+  if (prevDone && nextUsed) { save.passOpen[s.id] = true; stageNews.push(s); }
+});
+save.stagesSeen = STAGES.map(s => s.id);
 // A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
 if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
@@ -462,7 +479,7 @@ const persist = () => { if (newGame) return; save.at = Date.now(); try { localSt
 
 /* ------------------------------------------------------------ stages */
 // Get enough of a stage's tasks working and its boss opens; beat the boss and the next stage opens.
-const TOOLS = ["numpy", "pandas", "matplotlib", "pytest"];
+const TOOLS = ["numpy", "toolkit", "pandas", "matplotlib", "pytest"];
 const passedIn = k => STAGES[k].tasks.filter(t => save.staffed[t]).length;
 // A grouped stage has one core task per idea, and all of them must work before its boss opens.
 // A stage without groups still opens its boss on any `need` tasks.
@@ -471,11 +488,13 @@ const needIn = k => STAGES[k].core ? STAGES[k].core.length : STAGES[k].need;
 const gotIn = k => STAGES[k].core ? STAGES[k].core.filter(t => save.staffed[t]).length : Math.min(passedIn(k), STAGES[k].need);
 const coreLeft = k => (STAGES[k].core || []).filter(t => !save.staffed[t]);
 const bossOpen = k => gotIn(k) >= needIn(k) || !!save.staffed[STAGES[k].boss] || !!save.grand[STAGES[k].id] || !!(save.kept || {})[STAGES[k].id];
-const stageDone = k => !!save.grand[STAGES[k].id] || (bossOpen(k) && !!save.staffed[STAGES[k].boss]);
+const stageDone = k => !!save.grand[STAGES[k].id] || !!(save.passOpen || {})[STAGES[k].id] || (bossOpen(k) && !!save.staffed[STAGES[k].boss]);
+// Each stage has an optional super boss: it opens once the stage's own boss is beaten, and opens nothing.
+const superOpen = k => !!STAGES[k].super && (!!save.staffed[STAGES[k].boss] || !!save.grand[STAGES[k].id]);
 function stageOpen(k) { if (k <= 0) return k === 0; if (k >= STAGES.length) return false; return stageOpen(k - 1) && stageDone(k - 1); }
 const openCount = () => STAGES.filter((_, k) => stageOpen(k)).length;
 const toolSet = () => new Set(STAGES.flatMap((s, k) => stageOpen(k) ? s.tools : []));
-const owns = id => DESKS[id] ? stageOpen(DESKS[id].stage) && (!DESKS[id].boss || bossOpen(DESKS[id].stage)) : TOOLS.includes(id) ? toolSet().has(id) : !!save.owned[id];
+const owns = id => DESKS[id] ? stageOpen(DESKS[id].stage) && (!DESKS[id].boss || bossOpen(DESKS[id].stage)) && (!DESKS[id].super || superOpen(DESKS[id].stage)) : TOOLS.includes(id) ? toolSet().has(id) : !!save.owned[id];
 const tools = () => TOOLS.filter(t => toolSet().has(t)).join(",");
 const allDone = () => stageDone(STAGES.length - 1) && stageOpen(STAGES.length - 1);
 if (!owns(save.cur)) save.cur = "billing";
@@ -525,7 +544,7 @@ function maybeEvent(day) {
    have now (plain Python in stage 1 until numpy opens). Sturdy: also passes three unseen days, one a tiny book. */
 const STAR = {u: "Unaided", e: "Efficient", s: "Sturdy"}, STARS = ["u", "e", "s"];
 const plainTier = d => d.stage === 0 && !!d.eff_plain && !owns("numpy");
-const effLimit = (d, rows) => plainTier(d) ? Math.ceil((d.eff_plain[0] + d.eff_plain[1] * rows) * 1.25) + 2 : d.gold;
+const effLimit = (d, rows) => d.eff_lin ? Math.ceil((d.eff_lin[0] + d.eff_lin[1] * rows) * 1.25) + 2 : plainTier(d) ? Math.ceil((d.eff_plain[0] + d.eff_plain[1] * rows) * 1.25) + 2 : d.gold;
 const starOf = id => (save.stars = save.stars || {})[id] || (save.stars[id] = {});
 const starCount = id => { const t = (save.stars || {})[id] || {}; return STARS.filter(k => t[k]).length; };
 // A plain-Python Efficient star from stage 1 stays, but once numpy opens there's a leaner answer to reach for.
@@ -626,7 +645,7 @@ const taskState = id => save.jam[id] ? "jam" : (save.staffed[id] && save.live[id
 function renderSide() {
   let html = "", nextShown = false;
   STAGES.forEach((s, k) => {
-    const open = stageOpen(k), done = stageDone(k) && open, got = gotIn(k), need = needIn(k);
+    const open = stageOpen(k), done = (!!save.grand[s.id] || !!save.staffed[s.boss]) && open, got = gotIn(k), need = needIn(k);
     if (!open) {
       const isNext = !nextShown; nextShown = true;
       html += `<div class="stage locked ${isNext ? "next" : ""}"><div class="sh"><span class="n">${k + 1}</span><span class="nm">${esc(s.name)}</span></div>` +
@@ -656,6 +675,12 @@ function renderSide() {
     html += bo
       ? `<button class="task boss ${b === save.cur ? "cur" : ""}" data-d="${b}" aria-current="${b === save.cur}"><i class="${bst}" aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (${bst === "on" ? "beaten" : bst === "jam" ? "jammed" : "open"})</span>${!save.staffed[b] ? `<small>open</small>` : ""}${starsHtml(b)}</button>`
       : `<button class="task boss lockd" data-d="${b}" aria-disabled="true" title="${s.core ? "Opens when every core task above works" : `Opens when ${s.need} tasks above work`}"><i aria-hidden="true"></i>${esc(DESKS[b].name)}<span class="sr"> (locked until ${s.core ? "every core task works" : `${s.need} tasks work`})</span></button>`;
+    if (s.super) {
+      const u = s.super, uo = superOpen(k), ust = taskState(u);
+      html += uo
+        ? `<button class="task boss super ${u === save.cur ? "cur" : ""}" data-d="${u}" aria-current="${u === save.cur}"><i class="${ust}" aria-hidden="true"></i>${esc(DESKS[u].name)}<span class="sr"> (${ust === "on" ? "beaten" : ust === "jam" ? "jammed" : "open, optional"})</span>${!save.staffed[u] ? `<small class="sup" title="Optional: very hard, and pays a lot">optional</small>` : ""}${starsHtml(u)}</button>`
+        : `<button class="task boss super lockd" data-d="${u}" aria-disabled="true" title="Opens when you beat this stage's boss. Optional."><i aria-hidden="true"></i>${esc(DESKS[u].name)}<span class="sr"> (locked until the boss is beaten; optional)</span></button>`;
+    }
     html += `</div></div>`;
   });
   $("side").innerHTML = html;
@@ -782,6 +807,38 @@ const TRIES = {
   debitrun: ["premium[:5], arrears[:5]", "bounced[:10]", "debit_day[:10]", "(premium + arrears)[:5]"],
   groupcover: ["age[:5], grade[:5]", "multiple", "rate", "caps"],
   bordereau: ["policies.head()", "claims.head()", "claims.dtypes", "claims.merge(policies, on='policy_id').head()"],
+  compfilter: ["premiums[:5]", "[p * 2 for p in premiums[:5]]", "[p for p in premiums if p > 5000][:5]"],
+  dictcomp: ["policy_ids[:3], premiums[:3]", "{i: p for i, p in zip(policy_ids[:3], premiums[:3])}"],
+  compnest: ["list(zip(ages[:5], smoker[:5]))", "[6.0 if s else 1.2 for s in smoker[:5]]", "[a // 10 * 10 for a in ages[:5]]"],
+  superpy: ["ledger[:8]", "ledger[2].split(\"|\")", "[x.strip() for x in ledger[6].split(\"|\")]", "\"R 250 000\".replace(\"R\", \"\").replace(\" \", \"\")"],
+  fraudflags: ["claim[:5], avg_claim[:5]", "(claim > 3 * avg_claim).sum()", "((days_since_start < 60) & ~hospital).sum()"],
+  unclaimed: ["(died & ~paid).sum()", "benefit[died & ~paid][:5]"],
+  discounts: ["years[:8], premium[:8]", "np.where(years >= 10, 0.15, 0.0)[:8]"],
+  describe: ["claims[:5]", "claims.mean(), np.median(claims)", "np.percentile(claims, [50, 90, 99])"],
+  zscores: ["sales[:5]", "sales.mean(), sales.std()", "((sales - sales.mean()) / sales.std())[:5]"],
+  vecfn: ["premiums[:4], commission[:4]", "np.minimum(commission[:4], 0.35)", "np.minimum(0.5, 0.35)"],
+  clipfn: ["claim[:4], excess[:4], limit", "np.clip(np.array([-5, 3, 200]), 0, 100)"],
+  safeparse: ["amounts[:10]", "float(\"3,400.50\".replace(\",\", \"\"))"],
+  raisefn: ["list(zip(age, cover))[:5]", "rate_per_1000"],
+  fixscript: ["payments[:3]", "list(due.items())[:3]"],
+  csvread: ["open(\"debits.csv\").read()[:200]"],
+  jsonread: ["import json; json.load(open(\"claims.json\"))[0]"],
+  writecsv: ["sorted(set(region))", "f\"{1234.5:.2f}\""],
+  datesdue: ["today, notified[:3]"],
+  agecalc: ["valuation_date, dob[:3]"],
+  graceperiod: ["list(zip(due, paid_on))[:5], today"],
+  regexids: ["narrative[:6]"],
+  regexphone: ["phones[:8]"],
+  fstring: ["list(zip(branches, premium))", "f\"[{1234.5:>14,.2f}]\""],
+  statement: ["names[0], amounts[0], due_dates[0]"],
+  monthclose: ["month", "open(\"bank.csv\").read()[:300]"],
+  supertoolkit: ["open(\"events.jsonl\").read()[:400]"],
+  annuity: ["age[:5], ax[age[:5]]", "(pension * ax[age])[:5]"],
+  twoway: ["rates", "((age - 20) // 10)[:5], (term // 5 - 1)[:5]"],
+  smokerrates: ["qx2.shape, smoker[:5].astype(int)", "qx2[smoker[:5].astype(int), age[:5]]"],
+  scenarios: ["growth, lapse", "premium[:3, None] * np.ones(4)"],
+  superlookup: ["age.shape, qx.shape, annuity[:, 65]", "np.minimum(age[:3, None] + np.arange(45), 120)", "np.cumprod([0.9, 0.9, 0.9])"],
+  supernumpy: ["claim.shape, np.bincount(region)", "(hours > 168).sum()", "(claim > 0.6 * sum_insured).sum()", "np.select([claim < 5000, claim < 20000], [1, 2], 3)[:8]"],
   risk: ["seed, sims, len(age)", "rng = np.random.default_rng(seed)\nrng.random((2, 5))", "np.quantile(np.arange(1, 201), 0.995)", "(np.ones((3, 4)) * np.arange(4)).sum(axis=1)"],
   monthend: ["premiums[:5]", "days_late[:5]", "list(zip(premiums[:3], days_late[:3]))", "len([d for d in days_late if d > 30])"],
   renewals: ["age[:5], premium[:5]", "(months_unpaid < 3).sum()", "np.where(smoker, 1.10, 1.0)[:5]", "np.where(age < 60, 1.06, 1.03)[:5]"],
@@ -1116,7 +1173,7 @@ function report(res, d, code) {
       if (save.crisisDue === E.crisis_every) save.dueDay = save.day;
     }
     if (prev == null || res.ticks < prev) save.best[d.id] = res.ticks;
-    const daily = dayFee(d.id), bonus = first ? Math.round(BONUS_DAYS * daily) : 0;
+    const daily = dayFee(d.id), bonus = first ? Math.round((d.super ? E.super_bonus_days : BONUS_DAYS) * daily) : 0;
     const t = starOf(d.id), got = [], starPay = Math.round(E.star_days * daily);
     if (!t.u && !save.peeked[d.id]) { t.u = true; got.push("Unaided"); }
     const tier = plainTier(d) ? "plain" : "full";
@@ -1126,8 +1183,9 @@ function report(res, d, code) {
     const mbonus = got.length * starPay;
     save.money += bonus + mbonus;
     V.className = "verdict ok";
-    V.textContent = d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
-    if (bonus) html += `<p><b>First pass bonus: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
+    V.textContent = d.super && first ? "Super boss beaten" : d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
+    if (bonus) html += `<p><b>${d.super ? "Super boss bonus" : "First pass bonus"}: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
+    if (d.boss && !d.super && first && s.super) html += `<p><b>This stage's super boss is open too: ${esc(DESKS[s.super].name.replace(/^Super boss: /, ""))}.</b> It's optional and much harder, and it pays ${E.super_bonus_days} days' fees the first time it works. It's at the bottom of this stage's list.</p>`;
     else html += `<p>Each shift day, this script runs on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${ticksTxt(prev)}.` : ""}</p>`;
     if (got.length) html += `<p><span class="stars" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
     else html += `<p class="small">${starCount(d.id)} of 3 stars on this task.</p>`;
@@ -1370,13 +1428,13 @@ function logEntry(code, out, err, target, img) {
 /* ------------------------------------------------------------ tour */
 const TOUR = [
   {t: "Welcome to the back office", b: "You run the admin of a small life insurer. Each task is a job your Python script does every day, on a fresh, random inbox, so it has to work on any day's data."},
-  {t: "Stages, tasks and bosses", el: "#side", b: "Six stages, each bringing new tools: plain Python, numpy, lookups, pandas, classes and charts, then simulation. Get enough of a stage's tasks working to open its boss task, and beat the boss to open the next stage."},
+  {t: "Stages, tasks and bosses", el: "#side", b: "Seven stages, each bringing new tools: plain Python, numpy, lookups, files and dates and text, pandas, classes and charts, then simulation. Get enough of a stage's tasks working to open its boss task, and beat the boss to open the next stage."},
   {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit."},
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
   {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
   {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. Saves switches between three separate games. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
-  {t: "The goal", b: "Clear all six stages and beat the final boss to win the corner office. You can replay this tour any time from the Tour button at the top."},
+  {t: "The goal", b: "Clear all seven stages and beat the final boss to win the corner office. You can replay this tour any time from the Tour button at the top."},
 ];
 let tourEl = null;
 function tour(i) {
@@ -1570,6 +1628,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
     if (save.won) $("win").hidden = false;
     if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
+    else if (stageNews.length || supersNews) say("Back Office has grown again", `${stageNews.length ? `<p>A new stage, <b>${stageNews.map(s => esc(s.name)).join(" and ")}</b>, now sits before pandas: try and except, CSV and JSON files, dates, regular expressions, f-string reports and comprehensions. You'd already gone past it, so it counts as passed and nothing locks. Its tasks are open whenever you want the practice.</p>` : ""}<p>Every idea now has a few tasks, grouped in the list on the left, and each stage has an optional <b>super boss</b>: one long, tough problem that opens once you've beaten the stage's boss and pays a big bonus the first time it passes.</p>`);
     else if (refunded.length) {
       const list = refunded.map(([id, p]) => `${esc(SHOP.find(s => s.id === id).name.replace(/ I$/, ""))} (${rand(p)})`).join(", ");
       say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);

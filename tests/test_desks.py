@@ -7,9 +7,11 @@ from solutions import LOOP, FAST, WRONG, PLAIN, FIXED
 
 G = json.load(open(os.path.join(os.path.dirname(here), "desks.json")))
 STARTER = {d["id"]: d["starter"] for d in G["desks"]}
-ALL = "numpy,pandas,matplotlib,pytest"
+ALL = "numpy,toolkit,pandas,matplotlib,pytest"
 OOP = ("products", "office", "launch", "portfolio")   # classes: a few dozen ticks even done well
 BOSS = ("reconcile", "debitrun", "bordereau", "portfolio")   # chained bosses: a handful more lines
+SEQ = {d["id"] for d in G["desks"] if d.get("eff_lin")}       # row-at-a-time work: ticks grow with the rows
+SUPER = {d["id"] for d in G["desks"] if d.get("super")}       # super bosses: a few dozen lines even done well
 fails = []
 
 def run(desk, day, n, code, tools=ALL, event=""):
@@ -23,10 +25,11 @@ for d in engine.DESKS:
     for n in (300, 3000, 30000):
         for day in (1, 2, 17, 365):
             r = run(d, day, n, FAST[d])
-            expect(r["correct"] and (r["ticks"] <= 8 or d in BOSS and r["ticks"] <= 12 or d in OOP and r["ticks"] <= 200), f"{d} fast n={n} day={day}: {r['ticks']} {r['error']} {[c['msg'] for c in r['checks'] if not c['ok']]}")
+            expect(r["correct"] and (r["ticks"] <= 8 or d in BOSS and r["ticks"] <= 12 or d in OOP and r["ticks"] <= 200
+                                     or d == "fstring" and r["ticks"] <= 40 or d in SUPER and r["ticks"] <= 80 or d in SEQ and r["ticks"] <= 60 * r["rows"] + 200), f"{d} fast n={n} day={day}: {r['ticks']} {r['error']} {[c['msg'] for c in r['checks'] if not c['ok']]}")
             w = run(d, day, n, WRONG[d])
             expect(not w["correct"], f"{d} wrong passed n={n} day={day}")
-        if d not in ("risk", "catastrophe", "orsa", "codereview") and n <= 3000:
+        if d not in ("risk", "catastrophe", "orsa", "codereview", "fstring") and n <= 3000:
             for day in (1, 9):
                 r = run(d, day, n, LOOP[d])
                 expect(r["correct"] and (r["ticks"] >= r["rows"] or d == "office"), f"{d} loop n={n} day={day}: {r['ticks']} {r['error']}")
@@ -60,8 +63,8 @@ s = json.loads(engine.scratch("wallchart", 1, 300, "fig, ax = plt.subplots()\nax
 r = run("codereview", 1, 300, "def test_a():\n    assert instalment(1000, 12) == 83.34\n"); expect(not r["correct"] and "correct version" in r["checks"][0]["msg"], "test failing on good code")
 r = run("codereview", 1, 300, "def test_a():\n    while True:\n        pass\n"); expect(not r["correct"], "stuck test")
 r = run("codereview", 1, 300, "import pytest\ndef test_b():\n    with pytest.raises(ValueError):\n        instalment(10, 5)\n"); expect(not r["correct"] and "1 of 4" in r["checks"][0]["msg"], "pytest import + partial: " + r["checks"][0]["msg"])
-# stage 5 tools are gated
-r = run("wallchart", 1, 300, "fig, ax = plt.subplots()", "numpy,pandas"); expect(r["error"] and "stage 5" in r["error"], "plt gated")
+# stage 6 tools are gated
+r = run("wallchart", 1, 300, "fig, ax = plt.subplots()", "numpy,pandas"); expect(r["error"] and "stage 6" in r["error"], "plt gated")
 
 # loops can't make it at the big book on the heavy desks
 for d in ("underwriting", "quotes", "experience"):
@@ -73,6 +76,10 @@ r = run("billing", 1, 300, "total = np.sum(premiums)", "")
 expect(r["error"] and "stage 2" in r["error"], "np without numpy should say when numpy opens: " + str(r["error"]))
 r = run("billing", 1, 300, "import numpy\ntotal = numpy.sum(premiums)", "")
 expect(r["error"] and "isn't in your office" in r["error"], "import numpy gated")
+r = run("billing", 1, 300, "import re", "numpy")
+expect(r["error"] and "stage 4" in r["error"], "re gated until the toolkit stage: " + str(r["error"]))
+r = run("billing", 1, 300, "from datetime import date\nx = f'{date(2026, 4, 1):%d %B %Y}'\ntotal = np.sum(premiums)", "numpy,toolkit")
+expect(r["correct"] and not r["error"], "date formatting works with the toolkit: " + str(r["error"]))
 r = run("billing", 1, 300, "import os", ALL)
 expect(r["error"] and "os" in r["error"], "os gated")
 # sum() on a list is charged per item

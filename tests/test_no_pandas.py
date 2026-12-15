@@ -9,11 +9,14 @@ import engine
 from solutions import LOOP, PLAIN, WRONG
 
 G = json.load(open(os.path.join(os.path.dirname(here), "desks.json")))
-early = {d["id"] for d in G["desks"] if d["stage"] <= 2}
+tools_of = [",".join(st["tools"]) for st in G["stages"]]
+early = {d["id"] for d in G["desks"] if "pandas" not in tools_of[d["stage"]]}
+stage_of = {d["id"]: d["stage"] for d in G["desks"]}
 fails = []
 for d in sorted(early):
     for day in (1, 4, 17):
-        for code, tools, want in ((PLAIN.get(d) or LOOP[d], "" if d in PLAIN else "numpy", True), (WRONG[d], "numpy", False)):
+        tk = tools_of[stage_of[d]] or "numpy"
+        for code, tools, want in ((PLAIN.get(d) or LOOP[d], "" if d in PLAIN else tk, True), (WRONG[d], tk, False)):
             if d in PLAIN or "pd." not in code:
                 r = json.loads(engine.run_day(d, day, 300, code, tools, False, ""))
                 if r["correct"] != want or (r["error"] and "pandas" in r["error"]):

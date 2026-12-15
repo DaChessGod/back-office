@@ -1028,3 +1028,780 @@ WRONG.update({
 "lapsefn": LOOP["lapsefn"].replace('"MMM" in history', 'history.count("M") >= 3'),
 "helpers": LOOP["helpers"].replace("if b < 30:", "if b <= 30:"),
 })
+
+
+def _add(id, loop, fast, wrong, plain=None):
+    """One task's answers: a slow loop, a fast one, a wrong one, and (stage 1) a plain-Python one."""
+    LOOP[id], FAST[id], WRONG[id] = loop, fast, wrong
+    if plain is not None:
+        PLAIN[id] = plain
+
+
+# ---- stage 1: comprehensions
+_add("compfilter",
+loop="""big = []
+with_vat = []
+for p in premiums:
+    if p > 5000:
+        big.append(p)
+    with_vat.append(p * 1.15)
+""",
+plain="""big = [p for p in premiums if p > 5000]
+with_vat = [p * 1.15 for p in premiums]
+""",
+fast="""p = np.array(premiums)
+big = p[p > 5000]
+with_vat = p * 1.15
+""",
+wrong="""big = [p for p in premiums if p >= 500]
+with_vat = [p * 1.15 for p in premiums]
+""")
+
+_add("dictcomp",
+loop="""monthly = {}
+annual_big = {}
+for i, p in zip(policy_ids, premiums):
+    monthly[i] = p
+    if p >= 1000:
+        annual_big[i] = 12 * p
+""",
+plain="""monthly = {i: p for i, p in zip(policy_ids, premiums)}
+annual_big = {i: 12 * p for i, p in zip(policy_ids, premiums) if p >= 1000}
+""",
+fast="""monthly = dict(zip(policy_ids, premiums))
+p = np.array(premiums)
+k = p >= 1000
+annual_big = dict(zip(np.array(policy_ids)[k], 12 * p[k]))
+""",
+wrong="""monthly = {i: p for i, p in zip(policy_ids, premiums)}
+annual_big = {i: 12 * p for i, p in zip(policy_ids, premiums)}
+""")
+
+_add("compnest",
+loop="""rates = []
+total = 0
+per_band = {}
+for a, s, c in zip(ages, smoker, covers):
+    if s:
+        r = 6.0
+    elif a >= 50:
+        r = 2.5
+    else:
+        r = 1.2
+    rates.append(r)
+    total = total + r * c / 1000
+    b = a // 10 * 10
+    per_band[b] = per_band.get(b, 0) + 1
+""",
+plain="""rates = [6.0 if s else 2.5 if a >= 50 else 1.2 for a, s in zip(ages, smoker)]
+total = sum([r * c / 1000 for r, c in zip(rates, covers)])
+bands = [a // 10 * 10 for a in ages]
+per_band = {b: bands.count(b) for b in set(bands)}
+""",
+fast="""a = np.array(ages)
+rates = np.where(np.array(smoker), 6.0, np.where(a >= 50, 2.5, 1.2))
+total = (rates * np.array(covers) / 1000).sum()
+u, c = np.unique(a // 10 * 10, return_counts=True)
+per_band = dict(zip(u.tolist(), c.tolist()))
+""",
+wrong="""rates = [2.5 if a >= 50 else 6.0 if s else 1.2 for a, s in zip(ages, smoker)]
+total = sum([r * c / 1000 for r, c in zip(rates, covers)])
+bands = [a // 10 * 10 for a in ages]
+per_band = {b: bands.count(b) for b in set(bands)}
+""")
+
+_SUPERPY = """def parse_amount(text):
+    t = text.strip().upper().replace("R", "").replace(" ", "").replace(",", ".")
+    return float(t)
+
+policies = {}
+n_rejected = 0
+n_reinstated = 0
+for line in ledger:
+    parts = [x.strip() for x in line.split("|")]
+    kind, pid = parts[1].upper(), parts[2].upper()
+    p = policies.get(pid)
+    if kind == "NEW" and p is None:
+        policies[pid] = {"product": parts[3].upper(), "cover": parse_amount(parts[4]),
+                         "premium": parse_amount(parts[5]), "active": True}
+    elif kind == "LAPSE" and p and p["active"]:
+        p["active"] = False
+    elif kind == "REINSTATE" and p and not p["active"]:
+        p["active"] = True
+        n_reinstated += 1
+    elif kind == "COVER" and p and p["active"]:
+        new = parse_amount(parts[3])
+        p["premium"] = round(p["premium"] * new / p["cover"], 2)
+        p["cover"] = new
+    elif kind == "PREM" and p and p["active"]:
+        p["premium"] = parse_amount(parts[3])
+    else:
+        n_rejected += 1
+
+active = [p for p in policies.values() if p["active"]]
+n_active = len(active)
+active_premium = sum([p["premium"] for p in active])
+by_product = {}
+for p in active:
+    by_product[p["product"]] = by_product.get(p["product"], 0) + 1
+"""
+_add("superpy", loop=_SUPERPY, fast=_SUPERPY, plain=_SUPERPY,
+     wrong=_SUPERPY.replace('kind, pid = parts[1].upper(), parts[2].upper()', 'kind, pid = parts[1], parts[2]'))
+
+
+# ---- stage 2: numpy practice, statistics and functions on arrays
+_add("fraudflags",
+loop="""flagged = []
+for i in range(len(claim)):
+    f = claim[i] > 3 * avg_claim[i] or (days_since_start[i] < 60 and not hospital[i])
+    flagged.append(f)
+n_flagged = sum(flagged)
+flagged_value = 0
+for i in range(len(claim)):
+    if flagged[i]:
+        flagged_value = flagged_value + claim[i]
+""",
+fast="""flagged = (claim > 3 * avg_claim) | ((days_since_start < 60) & ~hospital)
+n_flagged = flagged.sum()
+flagged_value = claim[flagged].sum()
+""",
+wrong="""flagged = (claim > 3 * avg_claim) | (days_since_start < 60) & hospital
+n_flagged = flagged.sum()
+flagged_value = claim[flagged].sum()
+""")
+
+_add("unclaimed",
+loop="""n_unclaimed = 0
+unclaimed_total = 0
+oldest = 0
+urgent = 0
+for i in range(len(died)):
+    if died[i] and not paid[i]:
+        n_unclaimed += 1
+        unclaimed_total += benefit[i]
+        oldest = max(oldest, days_since_death[i])
+        urgent += days_since_death[i] > 365
+""",
+fast="""u = died & ~paid
+n_unclaimed = u.sum()
+unclaimed_total = benefit[u].sum()
+oldest = days_since_death[u].max()
+urgent = (u & (days_since_death > 365)).sum()
+""",
+wrong="""u = died
+n_unclaimed = u.sum()
+unclaimed_total = benefit[u].sum()
+oldest = days_since_death[u].max()
+urgent = (u & (days_since_death > 365)).sum()
+""")
+
+_add("discounts",
+loop="""new_premium = []
+total_discount = 0
+for y, p in zip(years, premium):
+    if y >= 10:
+        r = 0.15
+    elif y >= 5:
+        r = 0.10
+    elif y >= 2:
+        r = 0.05
+    else:
+        r = 0.0
+    new_premium.append(p * (1 - r))
+    total_discount = total_discount + p - p * (1 - r)
+""",
+fast="""rate = np.select([years >= 10, years >= 5, years >= 2], [0.15, 0.10, 0.05], 0.0)
+new_premium = premium * (1 - rate)
+total_discount = (premium - new_premium).sum()
+""",
+wrong="""rate = np.select([years >= 2, years >= 5, years >= 10], [0.05, 0.10, 0.15], 0.0)
+new_premium = premium * (1 - rate)
+total_discount = (premium - new_premium).sum()
+""")
+
+_add("describe",
+loop="""s = sorted(claims)
+n = len(s)
+mean = sum(s) / n
+median = (s[n // 2] + s[(n - 1) // 2]) / 2
+var = 0
+for c in s:
+    var = var + (c - mean) ** 2
+std = (var / n) ** 0.5
+def pct(q):
+    k = (n - 1) * q / 100
+    lo = int(k)
+    return s[lo] + (s[min(lo + 1, n - 1)] - s[lo]) * (k - lo)
+p90 = pct(90)
+p99 = pct(99)
+big = 0
+for c in s:
+    big = big + (c > 100000)
+share_big = big / n
+""",
+fast="""mean = claims.mean()
+median = np.median(claims)
+std = claims.std()
+p90, p99 = np.percentile(claims, [90, 99])
+share_big = (claims > 100_000).mean()
+""",
+wrong="""mean = claims.mean()
+median = np.median(claims)
+std = claims.std(ddof=1)
+p90, p99 = np.percentile(claims, [90, 99])
+share_big = (claims > 100_000).mean()
+""")
+
+_add("zscores",
+loop="""n = len(sales)
+mean = 0
+for x in sales:
+    mean = mean + x / n
+var = 0
+for x in sales:
+    var = var + (x - mean) ** 2 / n
+sd = var ** 0.5
+z = []
+stars = 0
+concerns = 0
+for x in sales:
+    v = (x - mean) / sd
+    z.append(v)
+    stars = stars + (v > 2)
+    concerns = concerns + (v < -2)
+""",
+fast="""z = (sales - sales.mean()) / sales.std()
+stars = (z > 2).sum()
+concerns = (z < -2).sum()
+""",
+wrong="""z = (sales - sales.mean()) / sales.std()
+stars = (z > 1).sum()
+concerns = (z < -1).sum()
+""")
+
+_add("vecfn",
+loop="""def net_premium(premium, commission):
+    return premium * (1 - np.minimum(commission, 0.35))
+
+net = []
+for p, c in zip(premiums, commission):
+    net.append(net_premium(p, c))
+net_total = sum(net)
+""",
+fast="""def net_premium(premium, commission):
+    return premium * (1 - np.minimum(commission, 0.35))
+
+net = net_premium(premiums, commission)
+net_total = net.sum()
+""",
+wrong="""def net_premium(premium, commission):
+    return premium * (1 - commission)
+
+net = net_premium(premiums, commission)
+net_total = net.sum()
+""")
+
+_add("clipfn",
+loop="""def capped_benefit(claim, excess, limit):
+    return np.clip(claim - excess, 0, limit)
+
+paid = []
+for c, e in zip(claim, excess):
+    p = c - e
+    if p < 0:
+        p = 0
+    if p > limit:
+        p = limit
+    paid.append(p)
+total = sum(paid)
+""",
+fast="""def capped_benefit(claim, excess, limit):
+    return np.clip(claim - excess, 0, limit)
+
+paid = capped_benefit(claim, excess, limit)
+total = paid.sum()
+""",
+wrong="""def capped_benefit(claim, excess, limit):
+    return np.minimum(claim - excess, limit)
+
+paid = capped_benefit(claim, excess, limit)
+total = paid.sum()
+""")
+
+_add("supernumpy",
+loop="""def payout_for(claim, insured, excess, hours, photos, prior):
+    if hours > 168:
+        return 0.0
+    if claim > 0.6 * insured:
+        return insured - excess
+    if claim <= 15000 and photos >= 2 and prior == 0 and hours <= 72:
+        return max(min(claim, insured) - excess, 0)
+    return max(0.9 * claim - excess, 0)
+
+decision = []
+payout = []
+region_total = [0.0] * 5
+n_assess = 0
+for i in range(len(claim)):
+    if hours[i] > 168:
+        d = 0
+    elif claim[i] > 0.6 * sum_insured[i]:
+        d = 3
+    elif claim[i] <= 15000 and photos[i] >= 2 and prior_claims[i] == 0 and hours[i] <= 72:
+        d = 1
+    else:
+        d = 2
+    p = payout_for(claim[i], sum_insured[i], excess[i], hours[i], photos[i], prior_claims[i])
+    decision.append(d)
+    payout.append(p)
+    region_total[region[i]] += p
+    n_assess += d == 2
+paid = sorted([p for p in payout if p > 0])
+k = (len(paid) - 1) * 0.95
+p95 = paid[int(k)] + (paid[min(int(k) + 1, len(paid) - 1)] - paid[int(k)]) * (k - int(k))
+assessor_days = -(-n_assess // 240)
+""",
+fast="""def payout_for(claim, insured, excess, hours, photos, prior):
+    claim, insured, excess, hours, photos, prior = map(np.asarray, (claim, insured, excess, hours, photos, prior))
+    refuse = hours > 168
+    wo = ~refuse & (claim > 0.6 * insured)
+    auto = ~refuse & ~wo & (claim <= 15000) & (photos >= 2) & (prior == 0) & (hours <= 72)
+    return np.select([refuse, wo, auto], [0.0, insured - excess, np.maximum(np.minimum(claim, insured) - excess, 0)],
+                     np.maximum(0.9 * claim - excess, 0))
+
+refuse = hours > 168
+wo = ~refuse & (claim > 0.6 * sum_insured)
+auto = ~refuse & ~wo & (claim <= 15000) & (photos >= 2) & (prior_claims == 0) & (hours <= 72)
+decision = np.select([refuse, wo, auto], [0, 3, 1], 2)
+payout = payout_for(claim, sum_insured, excess, hours, photos, prior_claims)
+p95 = np.percentile(payout[payout > 0], 95)
+region_total = np.bincount(region, weights=payout, minlength=5)
+assessor_days = np.ceil((decision == 2).sum() / 240)
+""",
+wrong="""def payout_for(claim, insured, excess, hours, photos, prior):
+    claim, insured, excess, hours, photos, prior = map(np.asarray, (claim, insured, excess, hours, photos, prior))
+    refuse = hours > 168
+    wo = ~refuse & (claim > 0.6 * insured)
+    auto = ~refuse & ~wo & (claim <= 15000) & (photos >= 2) & (prior == 0) & (hours <= 72)
+    return np.select([refuse, wo, auto], [0.0, insured - excess, np.maximum(np.minimum(claim, insured) - excess, 0)],
+                     np.maximum(0.9 * claim - excess, 0))
+
+auto = (claim <= 15000) & (photos >= 2) & (prior_claims == 0) & (hours <= 72)
+refuse = hours > 168
+wo = ~refuse & ~auto & (claim > 0.6 * sum_insured)
+decision = np.select([refuse, auto, wo], [0, 1, 3], 2)
+payout = payout_for(claim, sum_insured, excess, hours, photos, prior_claims)
+p95 = np.percentile(payout, 95)
+region_total = np.bincount(region, weights=payout, minlength=5)
+assessor_days = np.ceil((decision == 2).sum() / 240)
+""")
+
+# ---- stage 3: lookups practice and super boss
+_add("annuity",
+loop="""reserve = []
+for i in range(len(age)):
+    reserve.append(pension[i] * ax[age[i]])
+total = sum(reserve)
+over_1m = 0
+for r in reserve:
+    if r > 1_000_000:
+        over_1m += 1
+""",
+fast="""reserve = pension * ax[age]
+total = reserve.sum()
+over_1m = (reserve > 1_000_000).sum()
+""",
+wrong="""reserve = pension * ax[age + 1]
+total = reserve.sum()
+over_1m = (reserve > 1_000_000).sum()
+""")
+
+_add("twoway",
+loop="""premium = []
+for i in range(len(age)):
+    row = (age[i] - 20) // 10
+    col = term[i] // 5 - 1
+    premium.append(rates[row, col] * cover[i] / 1000)
+total = sum(premium)
+""",
+fast="""premium = rates[(age - 20) // 10, term // 5 - 1] * cover / 1000
+total = premium.sum()
+""",
+wrong="""premium = rates[(age - 20) // 10, term // 5 - 1] * cover / 100
+total = premium.sum()
+""")
+
+_add("smokerrates",
+loop="""expected = []
+for i in range(len(age)):
+    row = 1 if smoker[i] else 0
+    expected.append(qx2[row, age[i]] * cover[i])
+total = sum(expected)
+s = 0
+for i in range(len(age)):
+    if smoker[i]:
+        s += expected[i]
+smoker_share = s / total
+""",
+fast="""expected = qx2[smoker.astype(int), age] * cover
+total = expected.sum()
+smoker_share = expected[smoker].sum() / total
+""",
+wrong="""expected = qx2[0, age] * cover
+total = expected.sum()
+smoker_share = expected[smoker].sum() / total
+""")
+
+_add("scenarios",
+loop="""projected = []
+for p in premium:
+    row = []
+    for s in range(4):
+        row.append(p * ((1 + growth[s]) * (1 - lapse[s])) ** 5)
+    projected.append(row)
+totals = [0.0] * 4
+for row in projected:
+    for s in range(4):
+        totals[s] += row[s]
+worst = 0
+for s in range(4):
+    if totals[s] < totals[worst]:
+        worst = s
+""",
+fast="""projected = premium[:, None] * ((1 + growth) * (1 - lapse)) ** 5
+totals = projected.sum(axis=0)
+worst = np.argmin(totals)
+""",
+wrong="""projected = premium[:, None] * ((1 + growth) * (1 - lapse)) ** 5
+totals = projected.sum(axis=1)
+worst = np.argmax(projected.sum(axis=0))
+""")
+
+_add("superlookup",
+loop="""pv_contrib = []
+pv_pension = []
+for i in range(len(age)):
+    alive = 1.0
+    c = 0.0
+    years = 65 - age[i]
+    for t in range(45):
+        if t == years:
+            alive65 = alive
+        if age[i] + t < 65:
+            c += alive * 0.15 * salary[i] * 1.05 ** t * 1.07 ** -t
+        alive = alive * (1 - qx[sex[i], min(age[i] + t, 120)])
+    pension = 0.025 * years * salary[i] * 1.05 ** (years - 1)
+    pv_contrib.append(c)
+    pv_pension.append(pension * annuity[sex[i], 65] * alive65 * 1.07 ** -years)
+funding_gap = sum(pv_pension) - sum(pv_contrib)
+worst_member = 0
+for i in range(len(age)):
+    if pv_pension[i] - pv_contrib[i] > pv_pension[worst_member] - pv_contrib[worst_member]:
+        worst_member = i
+""",
+fast="""t = np.arange(45)
+q = qx[sex[:, None], np.minimum(age[:, None] + t, 120)]
+surv = np.hstack([np.ones((len(age), 1)), np.cumprod(1 - q, axis=1)[:, :-1]])
+v = 1.07 ** -t
+contrib = 0.15 * salary[:, None] * 1.05 ** t * (age[:, None] + t < 65)
+pv_contrib = (surv * contrib * v).sum(axis=1)
+years = 65 - age
+pension = 0.025 * years * salary * 1.05 ** (years - 1)
+pv_pension = pension * annuity[sex, 65] * surv[np.arange(len(age)), years] * 1.07 ** -years
+funding_gap = pv_pension.sum() - pv_contrib.sum()
+worst_member = np.argmax(pv_pension - pv_contrib)
+""",
+wrong="""t = np.arange(45)
+q = qx[sex[:, None], np.minimum(age[:, None] + t, 120)]
+surv = np.cumprod(1 - q, axis=1)
+v = 1.07 ** -t
+contrib = 0.15 * salary[:, None] * 1.05 ** t * (age[:, None] + t < 65)
+pv_contrib = (surv * contrib * v).sum(axis=1)
+years = 65 - age
+pension = 0.025 * years * salary * 1.05 ** (years - 1)
+pv_pension = pension * annuity[sex, 65] * surv[np.arange(len(age)), years] * 1.07 ** -years
+funding_gap = pv_pension.sum() - pv_contrib.sum()
+worst_member = np.argmax(pv_pension - pv_contrib)
+""")
+
+# ---- stage 4: files, dates, text and errors
+_SAFE = """def to_amount(text):
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+vals = [to_amount(a) for a in amounts]
+good = [v for v in vals if v is not None]
+total = sum(good)
+n_bad = len(vals) - len(good)
+"""
+_add("safeparse", loop="""def to_amount(text):
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+total = 0
+n_bad = 0
+for a in amounts:
+    v = to_amount(a)
+    if v is None:
+        n_bad += 1
+    else:
+        total += v
+""", fast=_SAFE, wrong=_SAFE.replace('text.replace(",", "")', "text"))
+
+_RAISE = """def quote(age, cover):
+    if age < 18 or age > 70:
+        raise ValueError("age out of range")
+    if cover <= 0:
+        raise ValueError("no cover")
+    return cover * rate_per_1000[age // 10] / 1000
+
+total = 0
+n_refused = 0
+for a, c in zip(age, cover):
+    try:
+        total += quote(a, c)
+    except ValueError:
+        n_refused += 1
+"""
+_add("raisefn", loop=_RAISE, fast=_RAISE, wrong=_RAISE.replace("age > 70", "age >= 70"))
+
+_FIX = """paid = {}
+for p in payments:
+    paid[p["policy"]] = paid.get(p["policy"], 0) + float(p["amount"])
+n_short = 0
+short_total = 0
+for pol in policies:
+    gap = 3 * due[pol] - paid.get(pol, 0)
+    if gap > 1e-9:
+        n_short += 1
+        short_total += gap
+"""
+_add("fixscript", loop=_FIX, fast=_FIX, wrong=_FIX.replace("for pol in policies:", "for pol in paid:"))
+
+_CSV = """import csv
+collected = 0
+n_failed = 0
+failed_amount = 0
+with open("debits.csv") as f:
+    for row in csv.DictReader(f):
+        a = float(row["amount"])
+        if row["status"] == "paid":
+            collected += a
+        elif row["status"] == "failed":
+            n_failed += 1
+            failed_amount += a
+"""
+_add("csvread", loop=_CSV, fast="""import csv
+with open("debits.csv") as f:
+    rows = list(csv.DictReader(f))
+st = np.array([r["status"] for r in rows])
+amt = np.array([r["amount"] for r in rows], dtype=float)
+collected = amt[st == "paid"].sum()
+n_failed = (st == "failed").sum()
+failed_amount = amt[st == "failed"].sum()
+""", wrong=_CSV.replace('elif row["status"] == "failed"', 'elif row["status"] != "paid"'))
+
+_JSON = """import json
+with open("claims.json") as f:
+    claims = json.load(f)
+n_open = 0
+paid_total = 0
+by_status = {}
+for c in claims:
+    by_status[c["status"]] = by_status.get(c["status"], 0) + 1
+    if c["status"] == "open":
+        n_open += 1
+    paid_total += c["amounts"]["paid"]
+"""
+_add("jsonread", loop=_JSON, fast=_JSON, wrong=_JSON.replace('c["amounts"]["paid"]', 'c["amounts"]["claimed"]'))
+
+_WCSV = """tot = {}
+cnt = {}
+for r, p in zip(region, premium):
+    tot[r] = tot.get(r, 0) + p
+    cnt[r] = cnt.get(r, 0) + 1
+with open("summary.csv", "w") as f:
+    f.write("region,policies,premium\\n")
+    for r in sorted(tot):
+        f.write(f"{r},{cnt[r]},{tot[r]:.2f}\\n")
+"""
+_add("writecsv", loop=_WCSV, fast="""reg = np.array(region)
+prem = np.array(premium)
+names = sorted(set(region))
+with open("summary.csv", "w") as f:
+    f.write("region,policies,premium\\n")
+    for r in names:
+        f.write(f"{r},{(reg == r).sum()},{prem[reg == r].sum():.2f}\\n")
+""", wrong=_WCSV.replace(":.2f", ":.1f"))
+
+_DATES = """from datetime import date
+t = date.fromisoformat(today)
+days_open = [(t - date.fromisoformat(d)).days for d in notified]
+n_over_30 = len([d for d in days_open if d > 30])
+oldest = max(days_open)
+"""
+_add("datesdue", loop="""from datetime import date
+t = date.fromisoformat(today)
+days_open = []
+n_over_30 = 0
+for d in notified:
+    k = (t - date.fromisoformat(d)).days
+    days_open.append(k)
+    if k > 30:
+        n_over_30 += 1
+oldest = max(days_open)
+""", fast="""days_open = (np.datetime64(today) - np.array(notified, dtype="datetime64[D]")).astype(int)
+n_over_30 = (days_open > 30).sum()
+oldest = days_open.max()
+""", wrong=_DATES.replace("(t - date.fromisoformat(d)).days", "(date.fromisoformat(d) - t).days"))
+
+_AGES = """from datetime import date
+v = date.fromisoformat(valuation_date)
+ages = []
+for s in dob:
+    b = date.fromisoformat(s)
+    ages.append(v.year - b.year - ((v.month, v.day) < (b.month, b.day)))
+mean_age = sum(ages) / len(ages)
+n_65_plus = len([a for a in ages if a >= 65])
+"""
+_add("agecalc", loop=_AGES, fast=_AGES, wrong=_AGES.replace(" - ((v.month, v.day) < (b.month, b.day))", ""))
+
+_GRACE = """from datetime import date, timedelta
+t = date.fromisoformat(today)
+n_lapsed = 0
+n_in_grace = 0
+for d, p in zip(due, paid_on):
+    d = date.fromisoformat(d)
+    limit = d + timedelta(days=30)
+    if p == "":
+        if t > limit:
+            n_lapsed += 1
+    else:
+        p = date.fromisoformat(p)
+        if p > limit:
+            n_lapsed += 1
+        elif p > d:
+            n_in_grace += 1
+"""
+_add("graceperiod", loop=_GRACE, fast=_GRACE, wrong=_GRACE.replace("timedelta(days=30)", "timedelta(days=31)"))
+
+_RE = """import re
+
+def find_policy(text):
+    m = re.search(r"POL[- ]?(\\d{6})", text, re.I)
+    if m:
+        return "POL-" + m.group(1)
+    return ""
+
+pols = [find_policy(t) for t in narrative]
+n_matched = len([p for p in pols if p])
+matched_total = sum([a for p, a in zip(pols, amount) if p])
+"""
+_add("regexids", loop=_RE, fast=_RE, wrong=_RE.replace(", re.I)", ")"))
+
+_PHONE = """import re
+
+def clean_phone(text):
+    t = re.sub(r"[\\s\\-()]", "", text)
+    if t.startswith("+27"):
+        t = "0" + t[3:]
+    elif t.startswith("27") and len(t) == 11:
+        t = "0" + t[2:]
+    if re.fullmatch(r"0[6-8]\\d{8}", t):
+        return t
+    return ""
+
+n_valid = len([p for p in phones if clean_phone(p)])
+"""
+_add("regexphone", loop=_PHONE, fast=_PHONE, wrong=_PHONE.replace("0[6-8]", "0\\\\d"))
+
+_FS = """lines = []
+for name, p in zip(branches, premium):
+    lines.append(f"{name:<12}{p:>14,.2f}")
+lines.append(f"{'Total':<12}{sum(premium):>14,.2f}")
+report = "\\n".join(lines)
+"""
+_add("fstring", loop=_FS, fast=_FS, wrong=_FS.replace(">14,.2f}\")\nlines.append", ">14.2f}\")\nlines.append"))
+
+_ST = """from datetime import date
+
+def statement_line(name, amount, due):
+    d = date.fromisoformat(due)
+    return f"{name}: R{amount:,.2f} due {d:%d %B %Y}"
+
+letters = "\\n".join([statement_line(n, a, d) for n, a, d in zip(names, amounts, due_dates)])
+"""
+_add("statement", loop=_ST, fast=_ST, wrong=_ST.replace("%d %B %Y", "%d %b %Y"))
+
+_CLOSE = """import csv, re
+
+def to_amount(text):
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+by_policy = {}
+unmatched = 0
+bad_rows = 0
+k = 0
+with open("bank.csv") as f:
+    for row in csv.DictReader(f):
+        if not row["date"].startswith(month):
+            continue
+        a = to_amount(row["amount"])
+        if a is None:
+            bad_rows += 1
+            continue
+        k += 1
+        m = re.search(r"POL[- ]?(\\d{6})", row["narrative"], re.I)
+        if m:
+            p = "POL-" + m.group(1)
+            by_policy[p] = by_policy.get(p, 0) + a
+        else:
+            unmatched += a
+summary = f"{month}: {k} payments, R{sum(by_policy.values()):,.2f} matched, R{unmatched:,.2f} unmatched, {bad_rows} unreadable"
+"""
+_add("monthclose", loop=_CLOSE, fast=_CLOSE, wrong=_CLOSE.replace("bad_rows += 1\n            continue", "bad_rows += 1\n            a = 0"))
+
+_AUDIT = """import json
+from datetime import datetime
+
+seen = set()
+events = []
+bad_lines = 0
+with open("events.jsonl") as f:
+    for line in f:
+        line = line.rstrip("\\n")
+        if line == "" or line in seen:
+            continue
+        seen.add(line)
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            bad_lines += 1
+first = {}
+last = {}
+paid_total = 0
+for e in events:
+    at = datetime.strptime(e["at"], "%Y-%m-%d %H:%M")
+    c = e["claim"]
+    if e["type"] == "notified":
+        first[c] = min(first.get(c, at), at)
+    elif e["type"] == "paid":
+        last[c] = max(last.get(c, at), at)
+        paid_total += float(e["amount"].replace("R", "").replace(",", ""))
+days = {c: (last[c] - first[c]).days for c in last if c in first}
+mean_days = sum(days.values()) / len(days)
+br = sorted([(c, d) for c, d in days.items() if d > 30], key=lambda x: (-x[1], x[0]))
+n_breaches = len(br)
+with open("breaches.csv", "w") as f:
+    f.write("claim,days\\n")
+    for c, d in br:
+        f.write(f"{c},{d}\\n")
+"""
+_add("supertoolkit", loop=_AUDIT, fast=_AUDIT, wrong=_AUDIT.replace('        if line == "" or line in seen:\n            continue\n        seen.add(line)\n', '        if line == "":\n            continue\n'))
