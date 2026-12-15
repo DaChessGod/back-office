@@ -443,6 +443,180 @@ WRONG["launch"] = FAST["launch"].replace('ax.set_title("Income by product")\n', 
 
 PLAIN["monthend"] = LOOP["monthend"]
 
+
+# ---- harder optional tasks and the new bosses
+LOOP.update({
+"brokers": """by_broker = {}
+for b, p in zip(broker, premiums):
+    if b in by_broker:
+        by_broker[b] = by_broker[b] + p
+    else:
+        by_broker[b] = p
+top_broker = None
+for b in by_broker:
+    if top_broker is None or by_broker[b] > by_broker[top_broker]:
+        top_broker = b
+""",
+"doublepay": """seen = set()
+paid_twice = set()
+refund = 0
+for r, a in zip(refs, amounts):
+    if r in seen:
+        refund = refund + a
+        paid_twice.add(r)
+    seen.add(r)
+n_double = len(paid_twice)
+""",
+"streaks": """n_clean = 0
+n_lapsed = 0
+longest = 0
+for h in history:
+    if "M" not in h:
+        n_clean = n_clean + 1
+    if "MMM" in h:
+        n_lapsed = n_lapsed + 1
+    longest = max(longest, max(map(len, h.replace("P", " ").split()), default=0))
+""",
+"reconcile": """received = {}
+unknown_total = 0
+for line in statement:
+    parts = line.strip().upper().replace(",", " ").replace("R", "").split()
+    if not parts:
+        continue
+    ref = parts[0]
+    amount = float(parts[1])
+    if ref in billed:
+        received[ref] = received.get(ref, 0) + amount
+    else:
+        unknown_total = unknown_total + amount
+n_unpaid = 0
+outstanding = 0
+for ref in billed:
+    got = received.get(ref, 0)
+    if got == 0:
+        n_unpaid = n_unpaid + 1
+    if got < billed[ref]:
+        outstanding = outstanding + billed[ref] - got
+""",
+"outliers": """real = [a for a in amount if a > 0]
+mean = sum(real) / len(real)
+var = 0
+for a in real:
+    var = var + (a - mean) ** 2
+cutoff = mean + 3 * (var / len(real)) ** 0.5
+n_flagged = 0
+flagged_total = 0
+for a in amount:
+    if a > cutoff:
+        n_flagged = n_flagged + 1
+        flagged_total = flagged_total + a
+""",
+"debitrun": """n_debited = 0
+n_manual = 0
+collected = 0
+first_week = 0
+for i in range(len(premium)):
+    if np.isnan(premium[i]):
+        continue
+    if bounced[i] >= 2:
+        n_manual = n_manual + 1
+        continue
+    amt = min(premium[i] + arrears[i], 2 * premium[i])
+    n_debited = n_debited + 1
+    collected = collected + amt
+    if debit_day[i] <= 7:
+        first_week = first_week + amt
+""",
+"groupcover": """premium = []
+by_cap = [0, 0, 0, 0]
+for i in range(len(age)):
+    band = min(age[i] // 10 - 1, 5)
+    r = rate[band, int(smoker[i])]
+    cover = salary[i] * multiple[grade[i]]
+    premium.append(r * cover / 1000)
+    for j in range(len(caps)):
+        by_cap[j] = by_cap[j] + r * min(cover, caps[j]) / 1000
+total = sum(premium)
+""",
+"bordereau": """claims = claims.drop_duplicates()
+prod = dict(zip(policies["policy_id"], policies["product"]))
+recovery_by_product = {p: 0.0 for p in sorted(set(policies["product"]))}
+total_recovery = 0
+for pid, amt in zip(claims["policy_id"], claims["amount"]):
+    a = float(amt.replace("R", "").replace(" ", ""))
+    r = 0.6 * max(a - 50000, 0)
+    recovery_by_product[prod[pid.strip().upper()]] += r
+    total_recovery = total_recovery + r
+""",
+})
+FAST.update({
+"brokers": "by_broker = pd.Series(premiums).groupby(broker).sum()\ntop_broker = by_broker.idxmax()\n",
+"doublepay": "df = pd.DataFrame({'ref': refs, 'amount': amounts})\nagain = df.duplicated('ref')\nn_double = df.loc[again, 'ref'].nunique()\nrefund = df.loc[again, 'amount'].sum()\n",
+"streaks": "s = pd.Series(history)\nn_clean = (~s.str.contains('M')).sum()\nn_lapsed = s.str.contains('MMM').sum()\nlongest = s.str.findall('M+').explode().str.len().fillna(0).max()\n",
+"reconcile": """parts = pd.Series(statement).str.upper().str.replace(',', ' ').str.replace('R', '').str.split().dropna()
+parts = parts[parts.str.len() == 2]
+got = parts.str[1].astype(float).groupby(parts.str[0]).sum()
+due = pd.Series(billed)
+paid = got.reindex(due.index, fill_value=0)
+n_unpaid = (paid == 0).sum()
+outstanding = (due - paid).clip(lower=0).sum()
+unknown_total = got[~got.index.isin(due.index)].sum()
+""",
+"outliers": "real = amount[amount > 0]\ncutoff = real.mean() + 3 * real.std()\nflag = amount > cutoff\nn_flagged = flag.sum()\nflagged_total = amount[flag].sum()\n",
+"debitrun": """ok = ~np.isnan(premium)
+manual = ok & (bounced >= 2)
+go = ok & ~manual
+amt = np.minimum(premium + arrears, 2 * premium)
+n_debited = go.sum()
+n_manual = manual.sum()
+collected = amt[go].sum()
+first_week = amt[go & (debit_day <= 7)].sum()
+""",
+"groupcover": """band = np.minimum(age // 10 - 1, 5)
+r = rate[band, smoker.astype(int)]
+cover = salary * multiple[grade]
+premium = r * cover / 1000
+total = premium.sum()
+by_cap = (r[:, None] * np.minimum(cover[:, None], caps) / 1000).sum(axis=0)
+""",
+"bordereau": """cl = claims.drop_duplicates()
+cl = cl.assign(policy_id=cl["policy_id"].str.strip().str.upper(), amount=cl["amount"].str.replace("R", "").str.replace(" ", "").astype(float))
+df = cl.merge(policies, on="policy_id")
+df["recovery"] = 0.6 * (df["amount"] - 50_000).clip(lower=0)
+recovery_by_product = df.groupby("product")["recovery"].sum().reindex(policies["product"].unique(), fill_value=0)
+total_recovery = df["recovery"].sum()
+""",
+})
+WRONG.update({
+"brokers": "by_broker = {}\nfor b, p in zip(broker, premiums):\n    by_broker[b] = p\ntop_broker = broker[0]\n",
+"doublepay": "n_double = len(refs) - len(set(refs))\nrefund = 0\n",
+"streaks": "n_clean = 0\nn_lapsed = len([h for h in history if h.count('M') >= 3])\nlongest = max(h.count('M') for h in history)\n",
+"reconcile": "n_unpaid = 0\noutstanding = 0\nunknown_total = 0\n",
+"outliers": "cutoff = amount.mean() + 3 * amount.std()\nflag = amount > cutoff\nn_flagged = flag.sum()\nflagged_total = amount[flag].sum()\n",
+"debitrun": "n_debited = len(premium)\nn_manual = 0\ncollected = np.nansum(premium)\nfirst_week = 0\n",
+"groupcover": "premium = rate[age // 10 - 1, 0] * salary / 1000\ntotal = premium.sum()\nby_cap = np.zeros(4)\n",
+"bordereau": "recovery_by_product = {}\ntotal_recovery = 0\n",
+})
+PLAIN.update({
+"brokers": """by_broker = {}
+for b, p in zip(broker, premiums):
+    by_broker[b] = by_broker.get(b, 0) + p
+top_broker = max(by_broker, key=by_broker.get)
+""",
+"doublepay": """seen = set()
+paid_twice = set()
+refund = 0
+for r, a in zip(refs, amounts):
+    if r in seen:
+        refund = refund + a
+        paid_twice.add(r)
+    seen.add(r)
+n_double = len(paid_twice)
+""",
+"streaks": LOOP["streaks"],
+"reconcile": LOOP["reconcile"],
+})
+
 # Event-proof versions: what a patched script looks like during each office crisis.
 FIXED = {
 "glitch": {

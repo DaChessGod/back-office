@@ -29,7 +29,7 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
     # play each stage: its needed tasks, then its boss
     plan = []
     for k, st in enumerate(STAGES):
-        plan += [(k, t, False) for t in st["tasks"][:st["need"]]] + [(k, st["boss"], True)]
+        plan += [(k, t, False) for t in (st["tasks"] if os.environ.get("ALLTASKS") else st["tasks"][:st["need"]])] + [(k, st["boss"], True)]
     money, book, minute, day = E["start_money"], E["start_book"], 0.0, 0
     staffed, fast = [], {}
     log, crises, due, last_crisis_end = [], [], 0, -1e9

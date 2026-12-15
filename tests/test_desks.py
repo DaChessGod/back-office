@@ -9,6 +9,7 @@ G = json.load(open(os.path.join(os.path.dirname(here), "desks.json")))
 STARTER = {d["id"]: d["starter"] for d in G["desks"]}
 ALL = "numpy,pandas,matplotlib,pytest"
 OOP = ("products", "office", "launch")   # classes: a few dozen ticks even done well
+BOSS = ("reconcile", "debitrun", "bordereau")   # chained bosses: a handful more lines
 fails = []
 
 def run(desk, day, n, code, tools=ALL, event=""):
@@ -22,7 +23,7 @@ for d in engine.DESKS:
     for n in (300, 3000, 30000):
         for day in (1, 2, 17, 365):
             r = run(d, day, n, FAST[d])
-            expect(r["correct"] and (r["ticks"] <= 8 or d in OOP and r["ticks"] <= 200), f"{d} fast n={n} day={day}: {r['ticks']} {r['error']} {[c['msg'] for c in r['checks'] if not c['ok']]}")
+            expect(r["correct"] and (r["ticks"] <= 8 or d in BOSS and r["ticks"] <= 12 or d in OOP and r["ticks"] <= 200), f"{d} fast n={n} day={day}: {r['ticks']} {r['error']} {[c['msg'] for c in r['checks'] if not c['ok']]}")
             w = run(d, day, n, WRONG[d])
             expect(not w["correct"], f"{d} wrong passed n={n} day={day}")
         if d not in ("risk", "catastrophe", "orsa", "codereview") and n <= 3000:

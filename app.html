@@ -121,6 +121,7 @@ header{background:var(--band);color:var(--band-ink)}
 .task i{width:9px;height:9px;border-radius:50%;background:var(--tile);flex:none;border:1.5px solid var(--soft)}
 .task i.on{background:var(--good);border-color:var(--good)}.task i.jam{background:var(--brick);border-color:var(--brick)}
 .task small{margin-left:auto;font-size:11.5px;color:var(--accent);font-weight:700}
+.task small.hard{color:var(--soft);font-weight:600}
 @media(max-width:899px){
  .side{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
  .stage.locked{display:none}.stage.locked.next{display:block}
@@ -415,6 +416,10 @@ if (!save.stars) {
     if ((save.medal || {})[id] === 3) t.e = "full";
   }
 }
+// The first bosses became harder optional tasks when each stage got a boss of its own.
+// A save that beat an old boss keeps that stage done, so nothing locks again.
+let regrown = false;
+for (const [sid, ob] of Object.entries(G.old_bosses || {})) if (save.staffed[ob] && !save.grand[sid]) { save.grand[sid] = true; regrown = true; }
 // A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
 if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
@@ -590,7 +595,8 @@ function renderSide() {
     html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (s.need + 1) * 100}%"></i></div><div class="tasks">`;
     for (const id of s.tasks) {
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
-      const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>` : "";
+      const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>`
+        : DESKS[id].harder && !save.staffed[id] ? `<small class="hard" title="Optional: trickier, and pays more">harder</small>` : "";
       html += `<button class="task ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
     }
     const b = s.boss, bo = bossOpen(k), bst = taskState(b);
@@ -1054,7 +1060,7 @@ function report(res, d, code) {
       save.won = true; $("win").hidden = false;
       html += `<div class="news"><p><b>That was the final boss.</b> The whole back office runs itself now, and the corner office is yours.</p></div>`;
     } else if (!bossBefore && bossOpen(k) && !save.staffed[s.boss]) {
-      html += `<div class="news"><p><b>The stage ${k + 1} boss is open: ${esc(DESKS[s.boss].name.replace(/^Boss: /, ""))}.</b> It mixes everything from this stage. Beat it to open ${k + 1 < STAGES.length ? `stage ${k + 2}, ${esc(STAGES[k + 1].name)}` : "the corner office"}.</p><p><button class="go slim" id="goboss">Take on the boss</button></p></div>`;
+      html += `<div class="news"><p><b>The stage ${k + 1} boss is open: ${esc(DESKS[s.boss].name.replace(/^Boss: /, ""))}.</b> It takes this stage's ideas to a new, harder problem. Beat it to open ${k + 1 < STAGES.length ? `stage ${k + 2}, ${esc(STAGES[k + 1].name)}` : "the corner office"}.</p><p><button class="go slim" id="goboss">Take on the boss</button></p></div>`;
     } else if (first && !d.boss && !bossOpen(k)) {
       const left = s.need - passedIn(k);
       html += `<p><b>${left} more stage ${k + 1} task${left > 1 ? "s" : ""}</b> to open this stage's boss. Pick any from the list on the left.</p>`;
@@ -1417,7 +1423,8 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
     if (save.won) $("win").hidden = false;
     if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
-    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
+    else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
+    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get any three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Tasks marked harder are optional. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   if (!save.toured) tour(0);

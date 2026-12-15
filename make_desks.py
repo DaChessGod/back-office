@@ -173,40 +173,40 @@ desk("catastrophe", "Claims count", 8.0, "Simulating counts: rng.poisson",
  "rng = np.random.default_rng(seed)\ncounts = ...\np_over = ...\n",
  "<p>One call makes all the years: <code>rng.poisson(expected_claims, sims)</code>. Then it's a mask and <code>.mean()</code>.</p>")
 
-# ---- boss tasks: one at the end of each stage, mixing everything so far
-desk("monthend", "Boss: Month-end close", 2.0, "Boss task: lists, loops, if and zip together",
- "<p><b>Boss task.</b> It's month end, and the finance director wants three numbers before anyone goes home. Two lists arrive, one entry per policy and in the same order: what each policy was billed, and how many days late its payment is.</p>"
+# ---- mixed practice: these were the first bosses; now they're harder optional tasks
+desk("monthend", "Month-end close", 2.0, "Mixed practice: lists, loops, if and zip together",
+ "<p>It's month end, and the finance director wants three numbers before anyone goes home. Two lists arrive, one entry per policy and in the same order: what each policy was billed, and how many days late its payment is.</p>"
  "<ul><li><code>total_billed</code>: everything billed this month.</li><li><code>n_overdue</code>: how many policies are more than 30 days late.</li><li><code>overdue_premium</code>: the total billed on those overdue policies.</li></ul>"
- "<p><code>zip(premiums, days_late)</code> walks both lists side by side. Pass this to open stage 2.</p>",
+ "<p><code>zip(premiums, days_late)</code> walks both lists side by side.</p>",
  [["premiums", "a list: what each policy was billed"], ["days_late", "a list: days late, same order"]],
  [["total_billed", "the sum of all premiums"], ["n_overdue", "policies more than 30 days late"], ["overdue_premium", "premiums on those overdue policies"]],
  "total_billed = 0\nn_overdue = 0\noverdue_premium = 0\nfor p, d in zip(premiums, days_late):\n    # add p to the total, and handle the overdue ones\n    ...\n",
  "<p>Inside the loop: always add <code>p</code> to <code>total_billed</code>. Then <code>if d &gt; 30:</code> add 1 to <code>n_overdue</code> and <code>p</code> to <code>overdue_premium</code>.</p>"
  "<p>With numpy later, turn both lists into arrays and use the mask <code>d &gt; 30</code> to pick out the premiums.</p>")
 
-desk("renewals", "Boss: Renewal run", 4.0, "Boss task: masks, np.where and filtering together",
- "<p><b>Boss task.</b> The yearly renewal run. For every policy:</p>"
+desk("renewals", "Renewal run", 4.0, "Mixed practice: masks, np.where and filtering together",
+ "<p>The yearly renewal run. For every policy:</p>"
  "<ul><li>Drop it if it has 3 or more months unpaid: it has lapsed and won't renew.</li><li>Otherwise its new premium is 6% higher if the holder is under 60, or 3% higher if 60 or older.</li><li>Smokers pay a further 10% on top of that.</li></ul>"
- "<p>Report how many policies renew and the total of their new premiums. Pass this to open stage 3.</p>",
+ "<p>Report how many policies renew and the total of their new premiums.</p>",
  [["age", "numpy array of ages"], ["smoker", "numpy array of True/False"], ["premium", "numpy array of this year's premiums"], ["months_unpaid", "numpy array of months unpaid"]],
  [["n_renewed", "how many policies renew"], ["renewal_premium", "the total of their new premiums"]],
  "keep = ...        # mask: True for policies that renew\nnew = ...         # every policy's new premium\nn_renewed = ...\nrenewal_premium = ...\n",
  "<p>Build the increase with <code>np.where(age &lt; 60, 1.06, 1.03)</code> and the smoker loading with <code>np.where(smoker, 1.10, 1.0)</code>; multiply them into <code>premium</code>.</p>"
  "<p>Then filter: <code>new[keep].sum()</code>, and <code>keep.sum()</code> counts the renewals.</p>")
 
-desk("fullval", "Boss: Five-year valuation", 4.0, "Boss task: lookups, broadcasting and cumprod together",
- "<p><b>Boss task.</b> The actuaries want expected death claims for each of the next five years, not just one. A life can only die in year 2 if it survived year 1, so each year's expected claim is:</p>"
+desk("fullval", "Five-year valuation", 4.0, "Mixed practice: lookups, broadcasting and cumprod together",
+ "<p>The actuaries want expected death claims for each of the next five years, not just one. A life can only die in year 2 if it survived year 1, so each year's expected claim is:</p>"
  "<p>chance of being alive at the start of year t &times; <code>qx</code> at age + t &times; sum assured</p>"
- "<p>Year 0 starts with everyone alive. Add up over policies to get <code>by_year</code>, five numbers, and their <code>total</code>. Pass this to open stage 4.</p>",
+ "<p>Year 0 starts with everyone alive. Add up over policies to get <code>by_year</code>, five numbers, and their <code>total</code>.</p>",
  [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "the mortality table, indexed by age"]],
  [["by_year", "5 numbers: expected claims in years 0 to 4"], ["total", "their sum"]],
  "q = ...        # one row per policy, one column per year: qx at age + t\nalive = ...    # chance each life is alive at the start of each year\nby_year = ...\ntotal = ...\n",
  "<p><code>q = qx[age[:, None] + np.arange(5)]</code> is the table of rates. Survival to the end of each year is <code>np.cumprod(1 - q, axis=1)</code>; to get survival to the <i>start</i> of each year, divide that by <code>(1 - q)</code>.</p>"
  "<p>Then <code>(alive * q * sum_assured[:, None]).sum(axis=0)</code> adds down the policies, leaving one number per year.</p>")
 
-desk("boardpack", "Boss: Board pack", 4.0, "Boss task: merge, groupby and ratios together",
- "<p><b>Boss task.</b> The board wants a loss ratio for each region: claims paid divided by premium collected. Premiums live in <code>policies</code>, claims in <code>claims</code>, and the only link between them is <code>policy_id</code>.</p>"
- "<p>Report <code>loss_ratio</code> as a Series by region, and the region with the worst (highest) one. Pass this to open stage 5.</p>",
+desk("boardpack", "Board pack", 4.0, "Mixed practice: merge, groupby and ratios together",
+ "<p>The board wants a loss ratio for each region: claims paid divided by premium collected. Premiums live in <code>policies</code>, claims in <code>claims</code>, and the only link between them is <code>policy_id</code>.</p>"
+ "<p>Report <code>loss_ratio</code> as a Series by region, and the region with the worst (highest) one.</p>",
  [["policies", "DataFrame: policy_id, region, premium"], ["claims", "DataFrame: claim_id, policy_id, amount"]],
  [["loss_ratio", "Series: claims / premium, one per region"], ["worst_region", "the region with the highest loss ratio"]],
  "df = ...        # claims with each policy's region attached\npaid = ...      # claims by region\nprem = ...      # premium by region\nloss_ratio = ...\nworst_region = ...\n",
@@ -272,19 +272,111 @@ desk("orsa", "Boss: Capital model", 12.0, "Boss task: seeded simulation, catastr
  "<p>It's the Risk task plus one line: <code>cats = rng.poisson(cat_rate, sims)</code>, drawn <i>after</i> the deaths. Add <code>cats * cat_size</code> to each year's death claims.</p>"
  "<p><code>np.quantile(losses, 0.995)</code> gives the 1-in-200 year.</p>")
 
+# ---- harder optional tasks: a stage doesn't need them, but they stretch you and pay more
+desk("brokers", "Broker league", 1.0, "Dictionaries: a running total per name",
+ "<p>Sales want a league table: how much premium each broker brought in today, and who's on top. Two lists arrive side by side: who sold each policy, and its premium.</p>"
+ "<p>You don't know the broker names in advance, so you can't set up one variable each. A <b>dictionary</b> keeps a total per name as you go.</p>",
+ [["broker", "a list of broker names, one per sale"], ["premiums", "a list of premiums, same order"]],
+ [["by_broker", "dict: broker name to their total premium"], ["top_broker", "the name of the broker with the most premium"]],
+ "by_broker = {}\nfor b, p in zip(broker, premiums):\n    # add p to this broker's total (it may be their first sale)\n    ...\ntop_broker = ...\n",
+ "<p><code>by_broker.get(b, 0)</code> gives the total so far, or 0 for a new name. Add <code>p</code> to it and store it back under <code>b</code>.</p>"
+ "<p>For the top broker, <code>max(by_broker, key=by_broker.get)</code> picks the name whose total is biggest.</p>")
+
+desk("doublepay", "Double payments", 1.2, "Sets: remembering what you've already seen",
+ "<p>The bank's batch file has some policies paying twice, and a few three times. Every payment after the first gets refunded.</p>"
+ "<ul><li><code>n_double</code>: how many different policies paid more than once.</li><li><code>refund</code>: the total of all the extra payments (everything except each policy's first).</li></ul>",
+ [["refs", "a list of policy references, one per payment, in the order they arrived"], ["amounts", "a list of amounts, same order"]],
+ [["n_double", "how many policies paid more than once"], ["refund", "the total of every repeat payment"]],
+ "seen = set()\nn_double = ...\nrefund = 0\nfor r, a in zip(refs, amounts):\n    # have we seen r before?\n    ...\n",
+ "<p>A <b>set</b> holds each value once, and <code>r in seen</code> is a fast question however big it gets. Check before you add: if <code>r</code> is already there, this payment is a repeat.</p>"
+ "<p>Careful with <code>n_double</code>: a policy that pays three times still counts once. A second set of the repeat offenders does it.</p>")
+
+desk("streaks", "Missed payments", 1.5, "Working with text: in, count, replace and split",
+ "<p>Each policy's last 12 months arrive as one string, oldest month first: <code>P</code> for paid and <code>M</code> for missed, like <code>PPPMMPPPPMMM</code>.</p>"
+ "<ul><li><code>n_clean</code>: policies that never missed a month.</li><li><code>n_lapsed</code>: policies that missed 3 or more months <i>in a row</i> at some point.</li><li><code>longest</code>: the longest run of missed months on any policy.</li></ul>"
+ "<p>Missing 3 months in total isn't enough to lapse: <code>PMPMPMPPPPPP</code> stays on the books.</p>",
+ [["history", "a list of 12-letter strings, one per policy"]],
+ [["n_clean", "policies with no M at all"], ["n_lapsed", "policies with 3 or more Ms in a row"], ["longest", "the longest run of Ms anywhere"]],
+ "n_clean = 0\nn_lapsed = 0\nlongest = 0\nfor h in history:\n    ...\n",
+ "<p>Strings answer questions too: <code>\"MMM\" in h</code> is True when three misses sit side by side.</p>"
+ "<p>For the longest run, turn every P into a space and split: <code>h.replace(\"P\", \" \").split()</code> leaves just the runs of Ms, and <code>len</code> measures each.</p>")
+
+desk("outliers", "Suspicious claims", 6.0, "Statistics on arrays: mean, std and a cut-off",
+ "<p>The fraud team flags any claim far bigger than usual. Today's rule:</p>"
+ "<ul><li>Reversals (negative amounts, money coming back) aren't claims: leave them out of the statistics.</li>"
+ "<li>Work out the mean and standard deviation of the real claims, using numpy's <code>.std()</code>.</li>"
+ "<li><code>cutoff</code> is the mean plus 3 standard deviations. Flag every claim above it.</li></ul>",
+ [["amount", "numpy array of claim amounts; negatives are reversals"]],
+ [["cutoff", "mean + 3 x std of the positive amounts"], ["n_flagged", "how many claims are above the cut-off"], ["flagged_total", "the total of the flagged claims"]],
+ "real = ...      # just the positive amounts\ncutoff = ...\nn_flagged = ...\nflagged_total = ...\n",
+ "<p>A mask filters first: <code>amount[amount &gt; 0]</code>. Then arrays have <code>.mean()</code> and <code>.std()</code>.</p>"
+ "<p>Compare the whole <code>amount</code> array to the cut-off for the flags. The reversals are negative, so they never get flagged.</p>")
+
+# ---- the bosses: each uses its stage's ideas on a new, harder problem
+desk("reconcile", "Boss: Bank reconciliation", 3.0, "Boss: text, dictionaries, loops and if on a messy statement",
+ "<p><b>Boss task.</b> The bank statement has come in, and it's a mess. Match it against what was billed.</p>"
+ "<p>Each statement line is a policy reference and an amount, but typed every which way: <code>P00042 812.40</code>, <code>p00042,812.40</code>, <code>  P00042   R812.40 </code>, <code>P00042,R812.40</code>. Some lines are blank. Some policies paid twice, some paid short, some didn't pay. Some lines are for policies that aren't on our books at all.</p>"
+ "<ul><li><code>n_unpaid</code>: billed policies with no payment at all.</li>"
+ "<li><code>outstanding</code>: for every billed policy, what's still owed (billed minus received, never below 0), added up. Unpaid policies owe the lot.</li>"
+ "<li><code>unknown_total</code>: the money on lines for policies we didn't bill. It goes to a suspense account.</li></ul>"
+ "<p>Beat this to open stage 2.</p>",
+ [["billed", "dict: policy reference to the premium billed"], ["statement", "list of text lines from the bank"]],
+ [["n_unpaid", "billed policies that paid nothing"], ["outstanding", "total still owed on billed policies"], ["unknown_total", "money paid against unknown policies"]],
+ "received = {}         # policy -> total paid\nunknown_total = 0\nfor line in statement:\n    # tidy the line, split it into a reference and an amount\n    ...\n\nn_unpaid = ...\noutstanding = ...\n",
+ "<p>Make every line look the same before you split it: <code>.strip()</code>, <code>.upper()</code>, swap commas for spaces and drop the R. Then <code>.split()</code> gives <code>[ref, amount]</code>, or an empty list for a blank line, which you skip with <code>continue</code>.</p>"
+ "<p>Add each amount onto <code>received</code> the way Broker league did, or onto <code>unknown_total</code> if <code>ref not in billed</code>. Then loop over <code>billed</code> once to count the unpaid and add up what's owed.</p>")
+
+desk("debitrun", "Boss: Debit order run", 4.0, "Boss: masks, NaN, np.minimum and filters chained together",
+ "<p><b>Boss task.</b> Tomorrow's debit orders go to the bank tonight. For every policy:</p>"
+ "<ul><li>Some have no debit order on file yet: their premium is <code>nan</code> (not a number). Skip them.</li>"
+ "<li>Policies whose debit orders bounced 2 or more times go to manual collection instead. Count them, don't debit them.</li>"
+ "<li>Everyone else is debited their premium plus any arrears, but never more than twice their premium.</li></ul>"
+ "<ul><li><code>n_debited</code>, <code>n_manual</code>: the two counts.</li><li><code>collected</code>: the total debited.</li><li><code>first_week</code>: the part of that from debit days 1 to 7.</li></ul>"
+ "<p>Beat this to open stage 3.</p>",
+ [["premium", "numpy array; nan where there's no debit order"], ["arrears", "numpy array of what each policy owes from before"], ["bounced", "numpy array: earlier bounced debits"], ["debit_day", "numpy array: day of the month each debit runs, 1 to 28"]],
+ [["n_debited", "how many policies get debited"], ["n_manual", "how many go to manual collection"], ["collected", "the total debited"], ["first_week", "the total debited on days 1 to 7"]],
+ "ok = ...        # has a debit order (premium isn't nan)\nmanual = ...\ngo = ...\namount = ...\nn_debited = ...\nn_manual = ...\ncollected = ...\nfirst_week = ...\n",
+ "<p><code>nan</code> never equals anything, even itself, so test for it with <code>np.isnan(premium)</code>, and flip it with <code>~</code>.</p>"
+ "<p>Build the masks one at a time: <code>ok</code>, then <code>manual = ok &amp; (bounced &gt;= 2)</code>, then the ones to debit. <code>np.minimum</code> applies the cap to every policy at once, and a mask picks out what to add up.</p>")
+
+desk("groupcover", "Boss: Group scheme quote", 4.0, "Boss: lookups by two indexes, and broadcasting against cover limits",
+ "<p><b>Boss task.</b> A company wants death cover for all its staff, and wants to know what it would cost with different limits on cover.</p>"
+ "<ul><li>Cover is salary times a multiple that depends on job grade: <code>multiple[grade]</code>.</li>"
+ "<li>The rate per R1 000 of cover comes from a two-way table: <code>rate[band, s]</code>, where <code>s</code> is 0 for non-smokers and 1 for smokers, and <code>band</code> is the decade of age: 0 for teens, 1 for twenties, up to 5 for 60s. Staff over 69 use band 5 too.</li>"
+ "<li>Premium is rate times cover over 1 000.</li></ul>"
+ "<ul><li><code>premium</code>: each employee's premium; <code>total</code>: all of them.</li>"
+ "<li><code>by_cap</code>: the total premium if each person's cover were capped at each of the limits in <code>caps</code> (4 numbers).</li></ul>"
+ "<p>Beat this to open stage 4.</p>",
+ [["age", "numpy array"], ["grade", "numpy array, 0 to 3"], ["salary", "numpy array, rand a year"], ["smoker", "numpy array of True/False"], ["multiple", "numpy array: cover multiple per grade"], ["rate", "numpy array, 6 bands by 2 smoker columns"], ["caps", "numpy array of 4 cover limits"]],
+ [["premium", "each employee's premium"], ["total", "all premiums added up"], ["by_cap", "4 totals, one per cover limit"]],
+ "band = ...\nr = ...          # each employee's rate\ncover = ...\npremium = ...\ntotal = ...\nby_cap = ...\n",
+ "<p>Indexing with two arrays at once, <code>rate[band, smoker.astype(int)]</code>, picks one cell per employee. <code>np.minimum(age // 10 - 1, 5)</code> keeps the over-69s on the last band.</p>"
+ "<p>For <code>by_cap</code>, make a grid: <code>np.minimum(cover[:, None], caps)</code> has one row per employee and one column per limit. Times the rates as a column, divide by 1 000, and add down each column with <code>.sum(axis=0)</code>.</p>")
+
+desk("bordereau", "Boss: Reinsurance recoveries", 4.0, "Boss: cleaning, merge, new columns and groupby, chained",
+ "<p><b>Boss task.</b> Big claims are shared with a reinsurer: for every claim, they pay back 60% of whatever is above R50 000. The claims file came from a partner system and needs tidying first:</p>"
+ "<ul><li>some claims appear twice;</li><li>policy ids come in lower case or with spaces around them;</li><li>amounts come as <code>R47 500</code> or <code>47500.00</code>.</li></ul>"
+ "<ul><li><code>recovery_by_product</code>: what the reinsurer owes, by product (every product, even if it's 0).</li><li><code>total_recovery</code>: the lot.</li></ul>"
+ "<p>Beat this to open stage 5.</p>",
+ [["policies", "DataFrame: policy_id, product"], ["claims", "DataFrame of text: claim_id, policy_id, amount"]],
+ [["recovery_by_product", "Series: recovery per product"], ["total_recovery", "all recoveries added up"]],
+ "cl = claims.drop_duplicates()\n# tidy policy_id and amount, merge on the product, work out each recovery\nrecovery_by_product = ...\ntotal_recovery = ...\n",
+ "<p>Tidy before you merge, or the ids won't match: <code>.str.strip().str.upper()</code>. Amounts: <code>.str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float)</code>.</p>"
+ "<p>After the merge, <code>.clip(lower=0)</code> keeps the part above R50 000 from going negative. Group by product, then <code>.reindex(...)</code> with <code>fill_value=0</code> puts in any product with no big claims.</p>")
+
 # The game is six stages. Get `need` tasks of a stage working, then pass its boss task, to open the next.
 STAGES = [
- {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "monthend",
-  "tasks": ["billing", "overdue", "biggest", "commission"],
+ {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "reconcile",
+  "tasks": ["billing", "overdue", "biggest", "commission", "brokers", "doublepay", "streaks", "monthend"],
   "blurb": "Lists, loops and if. Every line costs a tick, so loops are slow, but they work."},
- {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "renewals",
-  "tasks": ["underwriting", "claims", "indexation", "lapses"],
+ {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "debitrun",
+  "tasks": ["underwriting", "claims", "indexation", "lapses", "outliers", "renewals"],
   "blurb": "numpy opens: whole arrays at once, masks and np.where. Go back and speed up stage 1 too."},
- {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "fullval",
-  "tasks": ["valuation", "rating", "quotes"],
+ {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "groupcover",
+  "tasks": ["valuation", "rating", "quotes", "fullval"],
   "blurb": "Index one array with another, and stretch columns and rows into tables."},
- {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "pandas"], "boss": "boardpack",
-  "tasks": ["reports", "agents", "experience", "cleanup"],
+ {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "pandas"], "boss": "bordereau",
+  "tasks": ["reports", "agents", "experience", "cleanup", "boardpack"],
   "blurb": "pandas opens: DataFrames, groupby, merge and cleaning messy text."},
  {"id": "oop", "name": "Classes, charts and tests", "need": 3, "tools": ["numpy", "pandas", "matplotlib", "pytest"], "boss": "launch",
   "tasks": ["products", "office", "wallchart", "codereview"],
@@ -310,6 +402,11 @@ EVENTS = [
   "blurb": "Five times the usual rows land on most tasks, and they pay five times the fee.",
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
+# Optional tasks that stretch further than the basics, marked "harder" in the list. They pay more.
+HARDER = {"brokers", "doublepay", "streaks", "monthend", "outliers", "renewals", "fullval", "boardpack"}
+# These were the bosses before the bosses got their own problems. A save that beat one keeps its stage open.
+OLD_BOSSES = {"python": "monthend", "numpy": "renewals", "lookups": "fullval", "pandas": "boardpack"}
+
 for ev in EVENTS:
     ev["desks"] = list(engine.EVENT_DESKS[ev["id"]])
 
@@ -366,6 +463,10 @@ PLAIN_HINTS = {
  "overdue": ["One pass to count and one call to find the largest is about as lean as plain Python gets here.", "len([d for d in days_late if d > 30]) counts them, and max(days_late) finds the worst."],
  "biggest": ["max() finds the biggest premium in one call, and a list's .index() finds where it sits.", "top_premium = max(premiums), then top_index = premiums.index(top_premium)."],
  "commission": ["One loop that adds each policy's commission straight onto a running total is as lean as plain Python gets here.", "Use min(p, 5000) and max(p - 5000, 0) inside the loop instead of an if and else, so each policy costs one line."],
+ "brokers": ["One loop that adds each premium onto its broker's total is as lean as it gets; then one max() call.", "by_broker[b] = by_broker.get(b, 0) + p in the loop, then max(by_broker, key=by_broker.get)."],
+ "doublepay": ["One loop with a set of what you've seen is as lean as plain Python gets here.", "Inside the loop: if r in seen, add a to refund and add r to a second set. Always add r to seen."],
+ "streaks": ["Let the string methods do the inner work, so each policy costs only a few lines.", "Use \"M\" not in h, \"MMM\" in h, and max(map(len, h.replace(\"P\", \" \").split()), default=0) for each policy's longest run."],
+ "reconcile": ["Tidy and split each line in a single expression, so each line of the statement costs only a few ticks.", "parts = line.strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split(), then received.get(ref, 0) + amount. One loop over the statement, one over billed."],
  "monthend": ["Do everything in a single loop over zip(premiums, days_late), not one loop per answer.", "Inside that one loop, add to the total, then use an if to count and add up the overdue ones."],
 }
 
@@ -376,6 +477,14 @@ GOLD_HINTS = {
  "biggest": ["You need the position of the biggest premium, and numpy can find it without a loop.", "Look at .argmax() on an array. It gives the index, and the index gives the premium."],
  "commission": ["Split each premium into the part up to R5 000 and the part above it, for every policy at once.", "np.minimum(a, 5000) is the first part and np.maximum(a - 5000, 0) is the second. Weight them and add the lot."],
  "monthend": ["Each answer is one numpy call on a whole array. The overdue premium uses a True/False mask.", "Make the mask d > 30 once, then use it to pick premiums with p[mask] before you add them up."],
+ "brokers": ["pandas can group one list by another in one call.", "pd.Series(premiums).groupby(broker).sum(), then .idxmax()."],
+ "doublepay": ["Put both lists in a DataFrame and let pandas spot the repeats.", "df.duplicated('ref') is True for every payment after a policy's first. Use it to pick rows, then .nunique() and .sum()."],
+ "streaks": ["pandas' .str methods ask every string a question at once.", "s.str.contains('MMM') for lapses, and s.str.findall('M+') finds every run; .explode().str.len().max() measures the longest."],
+ "reconcile": ["Tidy the whole statement as a pandas Series with .str methods, then group the amounts by reference.", "After .str.split(), .str[0] is the reference and .str[1] the amount. Reindex the totals on the billed references with fill_value=0."],
+ "outliers": ["Every step is one numpy call: filter, mean, std, compare.", "real = amount[amount > 0], then the cut-off, then one mask for the flags."],
+ "debitrun": ["Three masks and one np.minimum do the whole run.", "ok = ~np.isnan(premium); manual = ok & (bounced >= 2); go = ok & ~manual. Then pick amounts with each mask."],
+ "groupcover": ["Two lookups, one grid, no loops.", "rate[band, smoker.astype(int)] picks every rate at once, and np.minimum(cover[:, None], caps) makes the grid for by_cap."],
+ "bordereau": ["Tidy two columns with .str, merge once, and let groupby add up.", "Use .assign(...) to replace policy_id and amount in one go, merge on policy_id, then groupby product and reindex."],
  "underwriting": ["Every rule is a comparison on a whole column. Build each one as a mask, then combine the masks.", "Use & for and, | for or and ~ for not. Brackets matter: (a > 1) & (b < 2)."],
  "claims": ["Build one True/False mask for 'this claim gets paid', then use it once.", "The mask is two conditions joined with &. Then claim_amount[mask].sum()."],
  "indexation": ["Pick the increase for every policy at once instead of an if inside a loop.", "np.where(condition, value_if_true, value_if_false) works on whole arrays."],
@@ -434,5 +543,7 @@ for d in D:
     d["stage"] = next(i for i, st in enumerate(STAGES) if d["id"] in st["tasks"] + [st["boss"]])
     if any(st["boss"] == d["id"] for st in STAGES):
         d["boss"] = True
-json.dump({"desks": D, "stages": STAGES, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+    if d["id"] in HARDER:
+        d["harder"] = True
+json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")

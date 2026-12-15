@@ -39,7 +39,12 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "reports", "experience", "cleanup", "risk",
          "overdue", "biggest", "commission", "indexation", "lapses", "rating", "agents", "catastrophe",
          "monthend", "renewals", "fullval", "boardpack", "products", "office", "wallchart",
-         "codereview", "launch", "orsa"]
+         "codereview", "launch", "orsa",
+         "brokers", "doublepay", "streaks", "reconcile", "outliers", "debitrun", "groupcover", "bordereau"]
+BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
+GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
+GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
+COVER_CAPS = np.array([500_000.0, 1_000_000.0, 2_000_000.0, 5_000_000.0])
 # Office crises. The page picks one now and then; each changes some desks' inbox for a few days.
 EVENT_DESKS = {
     "glitch": ("billing", "biggest", "commission", "overdue", "monthend"),
@@ -51,7 +56,7 @@ EVENT_DESKS = {
 }
 SHOCKED = EVENT_DESKS["pandemic"]   # these desks always get `shock` (1.0 on a normal day)
 PANDEMIC_SHOCK = 1.5
-ROWS_FIFTH = ("claims", "quotes", "cleanup", "wallchart")
+ROWS_FIFTH = ("claims", "quotes", "cleanup", "wallchart", "outliers")
 ROWS_CAP = ("risk", "catastrophe", "orsa")
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -394,6 +399,140 @@ def _make_new(desk, day, n, event, rng, erng, m, q, qs):
                  "cat_rate": cat_rate, "cat_size": cat_size},
                 {"losses": losses, "mean_loss": float(losses.mean()), "var995": v,
                  "capital": v - float(losses.mean())})
+    return _make_more(desk, day, n, event, rng, erng, m, q, qs)
+
+
+def _make_more(desk, day, n, event, rng, erng, m, q, qs):
+    """The harder optional tasks and the new bosses."""
+    if desk == "brokers":
+        who = [str(b) for b in rng.choice(BROKERS, m, p=[0.2, 0.17, 0.15, 0.13, 0.11, 0.1, 0.08, 0.06])]
+        prem = [float(p) for p in np.round(rng.lognormal(np.log(3500), 0.6, m), 2)]
+        import pandas as pd
+        g = pd.Series(prem).groupby(who).sum()
+        return {"broker": who, "premiums": prem}, {"by_broker": g, "top_broker": str(g.idxmax())}
+    if desk == "doublepay":
+        k = max(5, m // 12)
+        base = [f"P{i:05d}" for i in rng.choice(np.arange(1, 4 * m + 1), m, replace=False)]
+        amt0 = np.round(rng.lognormal(np.log(900), 0.5, m), 2)
+        extra = rng.choice(m, k)          # some policies paid again (a few three times)
+        idx = np.concatenate([np.arange(m), extra])
+        idx = idx[rng.permutation(len(idx))]
+        refs = [base[i] for i in idx]
+        amounts = [float(amt0[i]) for i in idx]
+        seen, refund, twice = set(), 0.0, set()
+        for r, a in zip(refs, amounts):
+            if r in seen:
+                refund += a
+                twice.add(r)
+            seen.add(r)
+        return {"refs": refs, "amounts": amounts}, {"n_double": len(twice), "refund": refund}
+    if desk == "streaks":
+        p_miss = rng.choice([0.03, 0.15, 0.45], m, p=[0.6, 0.3, 0.1])
+        grid = rng.random((m, 12)) < p_miss[:, None]
+        hist = ["".join("M" if x else "P" for x in row) for row in grid]
+        runs = [max(len(s) for s in h.split("P")) for h in hist]
+        return ({"history": hist},
+                {"n_lapsed": sum(1 for r in runs if r >= 3), "longest": max(runs),
+                 "n_clean": sum(1 for h in hist if "M" not in h)})
+    if desk == "reconcile":
+        refs = _ids(m)
+        due = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 / 12 + 60, 2)
+        billed = {r: float(d) for r, d in zip(refs, due)}
+        kind = rng.choice(4, m, p=[0.72, 0.12, 0.1, 0.06])   # 0 paid, 1 unpaid, 2 short, 3 paid twice
+        lines, amts = [], []
+        for r, d, k in zip(refs, due, kind):
+            if k == 1:
+                continue
+            a = float(d) if k != 2 else float(np.round(d * rng.uniform(0.3, 0.95), 2))
+            lines.append((r, a))
+            if k == 3:
+                lines.append((r, float(d)))
+        u = max(3, m // 40)
+        for j in rng.choice(np.arange(90_000, 99_999), u, replace=False):
+            lines.append((f"P{j:05d}", float(np.round(rng.uniform(100, 2000), 2))))
+        lines = [lines[i] for i in rng.permutation(len(lines))]
+        style = rng.integers(0, 4, len(lines))
+        out = []
+        for (r, a), s in zip(lines, style):
+            if s == 0:
+                out.append(f"{r} {a:.2f}")
+            elif s == 1:
+                out.append(f"{r.lower()},{a:.2f}")
+            elif s == 2:
+                out.append(f"  {r}   R{a:.2f} ")
+            else:
+                out.append(f"{r},R{a:.2f}")
+        for j in rng.choice(len(out) + 1, max(2, m // 50)):
+            out.insert(int(j), "")
+        got = {}
+        unknown = 0.0
+        for r, a in lines:
+            if r in billed:
+                got[r] = got.get(r, 0.0) + a
+            else:
+                unknown += a
+        return ({"billed": billed, "statement": out},
+                {"n_unpaid": sum(1 for r in billed if r not in got),
+                 "outstanding": float(sum(max(d - got.get(r, 0.0), 0.0) for r, d in billed.items())),
+                 "unknown_total": unknown})
+    if desk == "outliers":
+        k = m
+        amt = np.round(rng.lognormal(np.log(18_000), 0.45, k), 2)
+        rev = rng.random(k) < 0.05
+        amt[rev] = -np.round(rng.uniform(500, 20_000, int(rev.sum())), 2)   # reversals: money coming back
+        big = rng.choice(np.flatnonzero(~rev), max(2, k // 60), replace=False)
+        amt[big] = np.round(amt[big] * rng.uniform(4, 9, len(big)), 2)
+        real = amt[amt > 0]
+        cut = real.mean() + 3 * real.std()
+        flag = amt > cut
+        return ({"amount": amt},
+                {"cutoff": float(cut), "flag": flag, "n_flagged": int(flag.sum()),
+                 "flagged_total": float(amt[flag].sum())})
+    if desk == "debitrun":
+        prem = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 / 12 + 60, 2)
+        prem[rng.random(m) < 0.04] = np.nan                # no debit order on file yet
+        bounced = rng.choice(4, m, p=[0.75, 0.13, 0.08, 0.04])
+        arrears = np.where(rng.random(m) < 0.25, np.round(rng.uniform(0, 3, m) * np.nan_to_num(prem), 2), 0.0)
+        day = rng.integers(1, 29, m)
+        ok = ~np.isnan(prem)
+        manual = ok & (bounced >= 2)
+        go = ok & ~manual
+        amt = np.minimum(prem + arrears, 2 * prem)
+        return ({"premium": prem, "arrears": arrears, "bounced": bounced, "debit_day": day},
+                {"n_debited": int(go.sum()), "n_manual": int(manual.sum()),
+                 "collected": float(amt[go].sum()), "first_week": float(amt[go & (day <= 7)].sum())})
+    if desk == "groupcover":
+        age = rng.integers(18, 76, m)
+        grade = rng.choice(4, m, p=[0.4, 0.3, 0.2, 0.1])
+        salary = np.round(rng.lognormal(np.log(380_000), 0.5, m), -3)
+        smoker = rng.random(m) < 0.2
+        band = np.minimum(age // 10 - 1, 5)
+        cover = salary * GRADE_MULTIPLE[grade]
+        rate = GROUP_RATE[band, smoker.astype(int)]
+        prem = rate * cover / 1000
+        by_cap = (rate[:, None] * np.minimum(cover[:, None], COVER_CAPS) / 1000).sum(axis=0)
+        return ({"age": age, "grade": grade, "salary": salary, "smoker": smoker,
+                 "multiple": GRADE_MULTIPLE.copy(), "rate": GROUP_RATE.copy(), "caps": COVER_CAPS.copy()},
+                {"premium": prem, "total": float(prem.sum()), "by_cap": by_cap})
+    if desk == "bordereau":
+        import pandas as pd
+        ids = _ids(m)
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        pol = pd.DataFrame({"policy_id": ids, "product": prod})
+        k = max(60, m // 6)
+        who = rng.choice(m, k)
+        amt = np.round(rng.lognormal(np.log(60_000), 0.9, k), -2)
+        raw_id = [ids[i] for i in who]
+        raw_id = [s.lower() if u < 0.3 else (f" {s} " if u < 0.5 else s) for s, u in zip(raw_id, rng.random(k))]
+        amt_txt = ["R" + f"{int(a):,}".replace(",", " ") if u < 0.5 else f"{a:.2f}" for a, u in zip(amt, rng.random(k))]
+        cl = pd.DataFrame({"claim_id": [f"C{i:05d}" for i in range(1, k + 1)], "policy_id": raw_id, "amount": amt_txt})
+        d = max(2, k // 20)
+        cl = pd.concat([cl, cl.iloc[rng.choice(k, d, replace=False)]]).iloc[rng.permutation(k + d)].reset_index(drop=True)
+        rec = 0.6 * np.maximum(amt - 50_000, 0)
+        by = pd.Series(rec).groupby(np.asarray(prod)[who]).sum()
+        by = by.reindex(PRODUCTS).fillna(0.0)
+        return ({"policies": pol, "claims": cl},
+                {"recovery_by_product": by, "total_recovery": float(rec.sum())})
     raise KeyError(desk)
 
 
@@ -553,6 +692,14 @@ SPEC = {
     "codereview": [("tests", "tests")],
     "launch": [("Product", "product"), ("products", "products"), ("income_by_product", "series"), ("fig", "fig")],
     "orsa": [("losses", "arr"), ("mean_loss", "num"), ("var995", "num"), ("capital", "num")],
+    "brokers": [("by_broker", "series"), ("top_broker", "str")],
+    "doublepay": [("n_double", "int"), ("refund", "num")],
+    "streaks": [("n_clean", "int"), ("n_lapsed", "int"), ("longest", "int")],
+    "reconcile": [("n_unpaid", "int"), ("outstanding", "num"), ("unknown_total", "num")],
+    "outliers": [("cutoff", "num"), ("n_flagged", "int"), ("flagged_total", "num")],
+    "debitrun": [("n_debited", "int"), ("n_manual", "int"), ("collected", "num"), ("first_week", "num")],
+    "groupcover": [("premium", "arr"), ("total", "num"), ("by_cap", "arr")],
+    "bordereau": [("recovery_by_product", "series"), ("total_recovery", "num")],
 }
 
 

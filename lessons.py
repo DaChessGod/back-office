@@ -339,6 +339,43 @@ LESSONS.update({
 ],
 })
 
+LESSONS.update({
+"brokers": [
+ step("Dictionaries",
+  "<p>A <b>dictionary</b> maps keys to values: <code>{\"Botha\": 1200.0, \"Naidoo\": 800.0}</code>. Read one with <code>d[key]</code>, and set or replace one with <code>d[key] = value</code>.</p>"
+  "<p><code>d.get(key, 0)</code> is like <code>d[key]</code>, but gives 0 instead of an error when the key isn't there yet. That's what makes running totals easy.</p>",
+  "d = {}\nfor b in broker[:6]:\n    d[b] = d.get(b, 0) + 1\nprint(broker[:6])\nd\n",
+  "<p>Count how many sales each broker made today, into a dictionary called <code>sales</code>.</p>",
+  "sales == {b: broker.count(b) for b in set(broker)}",
+  "sales = {}\nfor b in broker:\n    sales[b] = sales.get(b, 0) + 1"),
+ step("Biggest value, by key",
+  "<p><code>max(d)</code> on its own compares the <i>keys</i> (alphabetically, for names). To compare the values, tell it how to score each key: <code>max(d, key=d.get)</code>.</p>",
+  "d = {\"Botha\": 3, \"Naidoo\": 7, \"Smith\": 5}\nmax(d), max(d, key=d.get)\n"),
+],
+"doublepay": [
+ step("Sets",
+  "<p>A <b>set</b> is a bag of values with no repeats and no order. <code>s.add(x)</code> puts a value in, and <code>x in s</code> asks if it's there, fast however big the set gets.</p>",
+  "s = set()\nfor r in refs[:5]:\n    s.add(r)\ns.add(refs[0])\nprint(len(s))\nrefs[0] in s, \"P99999\" in s\n",
+  "<p>How many <i>different</i> policies paid today? Put the answer in <code>n_policies</code>.</p>",
+  "n_policies == len(set(refs))",
+  "n_policies = len(set(refs))"),
+ step("Seen it before?",
+  "<p>The trick for repeats: check first, then add. If the reference is already in <code>seen</code> when it arrives, this payment is a repeat.</p>",
+  "seen = set()\nrepeats = 0\nfor r in refs:\n    if r in seen:\n        repeats = repeats + 1\n    seen.add(r)\nrepeats\n"),
+],
+"streaks": [
+ step("Strings are sequences",
+  "<p>A string is a sequence of characters: <code>h[0]</code> is its first letter and <code>len(h)</code> its length. You can ask <code>\"M\" in h</code>, and <code>h.count(\"M\")</code> counts them.</p>",
+  "h = history[0]\nprint(h)\nh[0], len(h), \"M\" in h, h.count(\"M\")\n",
+  "<p>How many policies missed exactly one month in the whole year? Put it in <code>n_once</code>.</p>",
+  "n_once == len([h for h in history if h.count(\"M\") == 1])",
+  "n_once = 0\nfor h in history:\n    if h.count(\"M\") == 1:\n        n_once = n_once + 1"),
+ step("Splitting text into pieces",
+  "<p><code>.split()</code> cuts a string at spaces and drops the empty bits. <code>.replace(a, b)</code> swaps every <code>a</code> for <code>b</code>. Together they can pull the runs of one letter out of a string.</p>",
+  "h = \"PPMMPPPMMMPM\"\nruns = h.replace(\"P\", \" \").split()\nruns, [len(r) for r in runs]\n"),
+],
+})
+
 INTROS = {
 "python": {"desk": "billing", "steps": [
  step("Lists",
@@ -365,7 +402,7 @@ INTROS = {
   "big_total = 0\nfor p in premiums:\n    if p > 10_000:\n        big_total = big_total + p"),
  step("How the office works",
   "<p>Pick a task on the left. Write a script that sets what the task asks for, and press <b>Test</b>. A correct script goes onto the floor and earns its fee every day of the shift, minus a wage for every tick it takes.</p>"
-  "<p>Get <b>3 of the 4</b> stage 1 tasks working and stage 2 opens, with numpy. Billing is the easiest start: its script already works.</p>",
+  "<p>Get <b>any 3</b> stage 1 tasks working and the stage boss opens; beat it to open stage 2, with numpy. Billing is the easiest start: its script already works. Tasks marked <b>harder</b> are optional: they stretch you further and pay more.</p>",
   "running = 0\nfor p in premiums:\n    running = running + p\nrunning\n"),
 ]},
 "numpy": {"desk": "indexation", "steps": [
