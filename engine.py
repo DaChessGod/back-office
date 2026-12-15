@@ -720,7 +720,8 @@ def check_tests(ns, name, exp):
     caught = len(MUTANTS) - len(slipped)
     if slipped:
         who = "Your test passes" if len(tests) == 1 else f"Your {len(tests)} tests pass"
-        return False, (f"{who} on the correct version and catch {caught} of {len(MUTANTS)} broken ones. "
+        verb = "catches" if len(tests) == 1 else "catch"
+        return False, (f"{who} on the correct version and {verb} {caught} of {len(MUTANTS)} broken ones. "
                        f"One that slipped through {slipped[0]}.")
     return True, f"Your {len(tests)} tests pass on the correct version and catch all {len(MUTANTS)} broken ones."
 
