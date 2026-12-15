@@ -6,3 +6,5 @@ earns fees, wrong work earns fines, and every tick your clerks spend costs wages
 
 Python runs in the browser via [Pyodide](https://pyodide.org), so there's nothing to install.
 The policyholders, premiums and mortality table are made up.
+
+Play it at https://dachessgod.github.io/back-office/
