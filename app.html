@@ -113,7 +113,7 @@ header{background:var(--band);color:var(--band-ink)}
 .task.cur{background:var(--code);font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
 .task i{width:9px;height:9px;border-radius:50%;background:var(--tile);flex:none;border:1.5px solid var(--soft)}
 .task i.on{background:var(--good);border-color:var(--good)}.task i.jam{background:var(--brick);border-color:var(--brick)}
-.task small{margin-left:auto;font-size:11.5px;color:var(--brick);font-weight:700}
+.task small{margin-left:auto;font-size:11.5px;color:var(--accent);font-weight:700}
 @media(max-width:899px){
  .side{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
  .stage.locked{display:none}.stage.locked.next{display:block}
@@ -375,6 +375,8 @@ try {
   }
   if (s && s.v === 4) save = Object.assign(fresh(), s);
 } catch (e) {}
+// A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
+if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
 const persist = () => { if (newGame) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
