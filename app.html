@@ -58,9 +58,9 @@ header{background:var(--band);color:var(--band-ink)}
 .hintbox{border-left:4px solid var(--gold, #b8902a);padding:6px 10px;margin:8px 0;font-size:14.5px}.hintbox p{margin:0 0 4px}
 .evnote{border-left:4px solid var(--brick);background:light-dark(#f6ddd6,#4a2420);border-radius:0 8px 8px 0;padding:8px 12px;margin:0 0 10px;font-size:14.5px}
 .evnote p{margin:0 0 4px}.evnote p:last-child{margin:0}
-.stars{display:inline-flex;gap:1px;font-size:12px;line-height:1;flex:none;margin-left:auto;letter-spacing:0}
+.stars{display:inline-flex;align-items:center;gap:1px;font-size:15px;line-height:1;flex:none;margin-left:auto;letter-spacing:0}
 .task small+.stars{margin-left:6px}
-.stars i{font-style:normal;color:var(--line)}.stars i.on{color:#e0a92a}
+.stars i{font-style:normal;color:var(--line);cursor:help}.stars b.up{font-size:10.5px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:999px;padding:0 5px;margin-left:4px;line-height:15px;white-space:nowrap}.stars i.on{color:#e0a92a}
 .stars b{color:var(--accent);font-size:12px;margin-left:2px}
 .starrow{display:grid;gap:6px;margin:10px 0 0;font-size:13.5px}
 .starrow div{display:grid;grid-template-columns:1.4em minmax(0,1fr);gap:6px;align-items:start}
@@ -115,10 +115,10 @@ header{background:var(--band);color:var(--band-ink)}
 
 /* three columns on wide screens: task list | lesson and task | editor and result */
 .app{display:grid;gap:14px;padding:14px 18px 30px;max-width:1500px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.app{grid-template-columns:220px minmax(0,1fr)}.right{grid-column:2}}
+@media(min-width:900px){.app{grid-template-columns:252px minmax(0,1fr)}.right{grid-column:2}}
 @media(min-width:1260px){
- body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
- .app{flex:1;min-height:0;width:100%;grid-template-columns:230px minmax(0,1fr) minmax(0,1.08fr);padding-bottom:14px}
+ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;overflow:clip}
+ .app{flex:1;min-height:0;width:100%;grid-template-columns:266px minmax(0,1fr) minmax(0,1.08fr);padding-bottom:14px}
  .right{grid-column:auto}
  .side,.pane{overflow:auto;min-height:0}
  .pane{display:flex;flex-direction:column}
@@ -143,13 +143,17 @@ header{background:var(--band);color:var(--band-ink)}
 .meter{height:5px;border-radius:3px;background:var(--tile);margin:7px 0 6px}
 .meter i{display:block;height:100%;border-radius:3px;background:var(--good);transition:width .4s}
 .tasks{display:grid;gap:2px}
-.grp{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);padding:8px 6px 3px}
+.grp{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--ink);padding:9px 6px 4px;border-radius:6px}
 .grp:hover{color:var(--ink)}.grp:focus-visible{outline:2px solid var(--accent);border-radius:4px}
-.grp .gar{width:10px;font-size:10px}.grp .gc{margin-left:auto;font-weight:600;letter-spacing:0}
+.grp .gar{width:12px;font-size:12px;color:var(--soft);flex:none}.grp:hover{background:var(--tile)}.grp .gc{margin-left:auto;font-weight:600;letter-spacing:0}
 .sec{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:700;color:var(--ink);padding:10px 6px 4px;margin-top:4px;border-top:1px solid var(--line)}
 .sec:first-child{border-top:0;margin-top:0;padding-top:4px}
 .sec .gc{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
 .sec.opt{color:var(--soft)}
+.sec .gc{margin-left:auto;font-weight:600;color:var(--soft)}
+.sec.req{flex-wrap:wrap}.sec.req .rm{flex-basis:100%;height:4px;border-radius:2px;background:var(--tile);overflow:hidden;margin-top:4px}.sec.req .rm i{display:block;height:100%;background:var(--good)}
+button.sec{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:7px;width:100%;cursor:pointer;font-size:12px;font-weight:700;color:var(--soft);padding:10px 6px 4px;margin-top:4px;border-top:1px solid var(--line)}
+button.sec:hover{color:var(--ink)}button.sec:focus-visible{outline:2px solid var(--accent);border-radius:4px}button.sec .gar{width:12px;font-size:12px}
 .sec.opt~.grp{padding-left:10px}
 .task{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:none;min-height:36px;padding:0 8px;font-weight:500;font-size:14.5px}
 .task:hover{background:var(--code)}
@@ -777,7 +781,8 @@ const starsHtml = id => {
   if (!save.staffed[id]) return "";
   const t = (save.stars || {})[id] || {}, n = starCount(id), up = canImprove(id);
   const lab = `${n} of 3 stars${n ? ": " + STARS.filter(k => t[k]).map(k => STAR[k]).join(", ") : ""}${up ? ". Can improve with numpy" : ""}`;
-  return `<span class="stars" role="img" aria-label="${lab}" title="${lab}">${STARS.map(k => `<i class="${t[k] ? "on" : ""}">&#9733;</i>`).join("")}${up ? `<b aria-hidden="true">&#8593;</b>` : ""}</span>`;
+  const tip = {u: "Unaided: passed without Show one way", e: "Efficient: inside the tick limit", s: "Sturdy: also passes three unseen days"};
+  return `<span class="stars" role="img" aria-label="${lab}">${STARS.map(k => `<i class="${t[k] ? "on" : ""}" title="${tip[k]}${t[k] ? " (earned)" : " (not yet)"}">&#9733;</i>`).join("")}${up ? `<b class="up" aria-hidden="true" title="Efficient was earned in plain Python. Earn it again with numpy for another star bonus.">&#8593; numpy</b>` : ""}</span>`;
 };
 // Shop perks: each owned perk changes one number in the office's economy.
 const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
@@ -1143,15 +1148,16 @@ function renderSide() {
       // Required to progress: one task per idea, then the boss. Extra practice: the rest, grouped by idea, then the super boss.
       const groups = s.groups || [["", s.tasks]];
       const ideaOf = id => (groups.find(g => g[1].includes(id)) || [""])[0];
-      html += `<div class="sec req">Required to progress</div>`;
+      const rq = s.core.filter(t => save.staffed[t]).length;
+      html += `<div class="sec req"><span>Required to progress</span><span class="gc" title="Required tasks working">${rq}/${s.core.length}${bossDone ? " + boss" : ""}</span><span class="rm" aria-hidden="true"><i style="width:${(rq + (bossDone ? 1 : 0)) / (s.core.length + 1) * 100}%"></i></span></div>`;
       for (const id of s.core) html += taskBtn(id, "", ideaOf(id));
       html += bossHtml;
       const extras = groups.map(([g, ts]) => [g, ts.filter(t => !s.core.includes(t))]).filter(g => g[1].length);
       const ex = extras.flatMap(g => g[1]), exW = ex.filter(t => save.staffed[t]).length;
       if (ex.length || superHtml) {
-        html += `<div class="sec opt"><span>Extra practice</span><span class="gc" title="Optional extras working. They still earn, and harder ones pay more">${exW}/${ex.length}</span></div>`;
-        groupList(extras, "");
-        html += superHtml;
+        const exOpen = (save.exOpen || {})[s.id] ?? (ex.includes(save.cur) || save.cur === s.super);
+        html += `<button class="sec opt" data-ex="${s.id}" aria-expanded="${exOpen}"><span class="gar" aria-hidden="true">${exOpen ? "&#9662;" : "&#9656;"}</span><span>Extra practice</span><span class="gc" title="Optional extras working. They still earn, and harder ones pay more">${exW}/${ex.length}</span></button>`;
+        if (exOpen) { groupList(extras, ""); html += superHtml; }
       }
     } else {
       groupList(s.groups || [["", s.tasks]], "");
@@ -2517,6 +2523,8 @@ $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; p
 $("side").addEventListener("click", e => {
   const sh = e.target.closest("button[data-stage]");
   if (sh) { const k = +sh.dataset.stage; uiStage[k] = sh.getAttribute("aria-expanded") !== "true"; renderSide(); return; }
+  const x = e.target.closest("button[data-ex]");
+  if (x) { save.exOpen = save.exOpen || {}; save.exOpen[x.dataset.ex] = x.getAttribute("aria-expanded") !== "true"; persist(); renderSide(); return; }
   const g = e.target.closest("button[data-g]");
   if (g) {
     save.shut = save.shut || {}; const k = g.dataset.g;
