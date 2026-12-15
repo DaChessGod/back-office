@@ -306,14 +306,103 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
 footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;margin:0 auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 [hidden]{display:none!important}
+
+/* ===== look and life pass ===== */
+:root{--grid:light-dark(rgba(31,95,184,.055),rgba(120,160,220,.045));--shadow:0 1px 2px rgba(15,42,74,.06),0 6px 20px rgba(15,42,74,.06);--stagehue:var(--accent)}
+body{background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:26px 26px}
+header{background:linear-gradient(100deg,light-dark(#0d2544,#08121f) 0%,light-dark(#16407a,#10284a) 100%);position:relative;box-shadow:0 2px 0 var(--stagehue),0 6px 24px rgba(8,18,31,.25);z-index:5}
+.brand{flex-direction:row;align-items:center;gap:10px}
+.brand .logo{width:36px;height:36px;flex:none;display:block}
+.brand .bt{display:flex;flex-direction:column;gap:3px}
+.dot.on{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(111,207,127,.55)}50%{box-shadow:0 0 0 5px rgba(111,207,127,0)}}
+.stats{gap:4px 10px}
+.stats>div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px 10px}
+.stats>div.bank{background:rgba(255,255,255,.1);position:relative;padding:4px 14px}
+.stats .money{transition:color .3s}
+.stats .money.up{color:#a6f0b4}.stats .money.down{color:#ffb3a3}
+.flt{position:absolute;right:8px;top:-2px;font-weight:800;font-size:15px;pointer-events:none;animation:floatup 1.4s ease-out forwards;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.flt.pos{color:#a6f0b4}.flt.neg{color:#ffb3a3}
+@keyframes floatup{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+.dayprog{position:absolute;left:0;right:0;bottom:-2px;height:2px;overflow:hidden;pointer-events:none}
+.dayprog i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#6fcf7f,#9fe0ff);transform-origin:left;transform:scaleX(0)}
+.dayprog i.run{animation:dayfill var(--dur,2s) linear forwards}
+@keyframes dayfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#shift::before{content:"\25B6";font-size:.8em;margin-right:8px}
+body.shifting #shift::before{content:"\275A\275A";letter-spacing:-2px}
+body.shifting #shift{background:#2f8a49;border-color:#2f8a49;color:#fff}
+button.go{box-shadow:0 2px 0 rgba(0,0,0,.15);transition:transform .12s,box-shadow .12s,filter .12s}
+button.go:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.07);box-shadow:0 4px 10px rgba(31,95,184,.3)}
+button.go:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+.right .row button.slim{border-color:var(--line);background:transparent}
+.right .row button.slim:hover{border-color:var(--ink)}
+.pane,.stage{box-shadow:var(--shadow);border-color:light-dark(#d4dcea,#25344a)}
+.pane.left{border-top:3px solid var(--stagehue)}
+.kicker#dteach{display:flex;align-items:center;gap:7px;font-weight:600}
+.kicker#dteach::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--stagehue);flex:none}
+.ed{transition:border-color .2s,box-shadow .2s}
+.ed:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px light-dark(rgba(31,95,184,.15),rgba(90,156,240,.2))}
+
+/* task list: one stage open at a time */
+.stage{--hue:var(--accent);transition:box-shadow .2s}
+.stage.here{box-shadow:inset 3px 0 0 var(--hue),var(--shadow)}
+button.sh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;font-weight:700;font-size:14.5px;line-height:1.25;border-radius:8px;padding:2px 0}
+button.sh:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.sh:hover .nm{text-decoration:underline;text-decoration-color:var(--line)}
+.sh .n{background:var(--hue)!important;color:#fff!important}
+.stage.locked .sh .n{background:var(--tile)!important;color:var(--soft)!important}
+.stage.done .sh .n{background:var(--good)!important}
+.sh .chev{font-size:11px;color:var(--soft);width:10px;flex:none;transition:transform .2s}
+.sh[aria-expanded=false] .chev{transform:rotate(-90deg)}
+.meter i{background:var(--hue)}
+.stage.done .meter i{background:var(--good)}
+.stage .jams{font-size:12px;color:var(--brick);font-weight:700;margin:0 0 0 30px}
+.stage.shut{padding-bottom:6px}.stage.shut .meter{margin-bottom:2px}
+.task{transition:background .15s}
+.task.cur{box-shadow:inset 3px 0 0 var(--hue)}
+body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
+@keyframes work{0%,100%{box-shadow:0 0 0 0 rgba(47,107,58,.5)}50%{box-shadow:0 0 0 4px rgba(47,107,58,0)}}
+.task.shake,.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.task.flash{animation:flashok 1.2s}
+@keyframes flashok{0%{background:light-dark(#cfeccf,#1f4a28)}100%{background:transparent}}
+
+/* the task card */
+.deskstate{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.deskstate.jam{border-color:var(--brick)}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.facts span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--soft)}
+.facts b{color:var(--ink);font-variant-numeric:tabular-nums}
+.starrow{border-top:1px dashed var(--line);padding-top:10px}
+
+/* results: the verdict lands with a stamp */
+#p-result{position:relative}
+.verdict.pop{animation:popin .35s ease-out}
+@keyframes popin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.stamp{position:absolute;top:-4px;right:4px;font:800 15px/1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border:3px solid currentColor;border-radius:6px;transform:rotate(-9deg);opacity:.85;pointer-events:none;mix-blend-mode:multiply}
+@media(prefers-color-scheme:dark){.stamp{mix-blend-mode:normal}}
+:root[data-theme=dark] .stamp{mix-blend-mode:normal}
+.stamp.ok{color:var(--good)}.stamp.no{color:var(--brick)}
+.stamp.land{animation:stampin .38s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stampin{0%{opacity:0;transform:rotate(-20deg) scale(2.2)}70%{opacity:.95;transform:rotate(-8deg) scale(.94)}100%{opacity:.85;transform:rotate(-9deg) scale(1)}}
+.stars.earned i{display:inline-block;animation:starpop .5s cubic-bezier(.2,1.8,.4,1) both}
+.stars.earned i:nth-child(2){animation-delay:.12s}.stars.earned i:nth-child(3){animation-delay:.24s}
+@keyframes starpop{from{transform:scale(0) rotate(-60deg);opacity:0}to{transform:none;opacity:1}}
+.news{animation:glow 1.8s ease-out}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(47,107,58,.45)}100%{box-shadow:0 0 0 14px rgba(47,107,58,0)}}
+.ledger li.new{animation:slidein .4s ease-out}
+@keyframes slidein{from{opacity:0;transform:translateX(-10px);background:light-dark(#e6f2e6,#1c3322)}to{opacity:1;transform:none}}
+.costs em{transform-origin:left;animation:grow .6s ease-out}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
  <div class="top">
-  <div class="brand"><b>Back Office</b><span class="status"><span class="dot" id="dot"></span><span id="status">Opening the office: loading Python</span></span></div>
+  <div class="brand"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="22" height="26" rx="3" fill="#2a5fa8"/><rect x="7" y="4" width="22" height="26" rx="3" fill="#3f7fd6"/><rect x="11" y="1" width="22" height="26" rx="3" fill="#e8f0fa"/><path d="M15 8h14M15 12h14M15 16h9" stroke="#3f7fd6" stroke-width="2" stroke-linecap="round"/><circle cx="27" cy="21" r="4.5" fill="none" stroke="#6fcf7f" stroke-width="2"/><path d="M25 21l1.5 1.5 3-3" stroke="#6fcf7f" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><div class="bt"><b>Back Office</b><span class="status"><span class="dot" id="dot"></span><span id="status">Opening the office: loading Python</span></span></div></div>
   <div class="stats">
-   <div><span class="lab">Bank</span><span class="money" id="money">R0</span></div>
+   <div class="bank" id="bankbox"><span class="lab">Bank</span><span class="money" id="money">R0</span></div>
    <div><span class="lab">Stage</span><span class="val" id="hstage">1 of 6</span></div>
    <div><span class="lab">Day</span><span class="val" id="hday">0</span></div>
    <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
@@ -321,6 +410,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
   </div>
   <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop<span class="bd" id="cbadge"></span></button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
  </div>
+ <div class="dayprog" aria-hidden="true"><i id="dayprog"></i></div>
 </header>
 <div class="crisis" id="crisis" role="status" hidden><div><b id="cname"></b><span id="cblurb"></span><span class="cx"><button class="slim" id="cmore">See events</button><button class="slim" id="cdismiss">Dismiss</button></span></div></div>
 
@@ -389,7 +479,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
   </div>
   <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
    <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital boss. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
-   <p class="verdict" id="verdict">Ready when you are</p>
+   <span class="stamp" id="stamp" aria-hidden="true" hidden></span><p class="verdict" id="verdict">Ready when you are</p>
    <div id="rbody" class="small">Press Test to try this task's script on today's inbox.</div>
   </div>
   <div role="tabpanel" id="p-floor" aria-labelledby="t-floor" hidden>
@@ -910,6 +1000,7 @@ function showRight(tab) {
 }
 
 function say(verdict, html, bad) {
+  stamp("");
   $("verdict").className = "verdict" + (bad ? " no" : "");
   $("verdict").textContent = verdict;
   $("rbody").className = "small";
@@ -923,8 +1014,39 @@ addEventListener("unhandledrejection", e => { const m = e.reason && (e.reason.me
 function setStatus(text, state) { $("status").textContent = text; $("dot").className = "dot" + (state ? " " + state : ""); }
 
 /* ------------------------------------------------------------ rendering */
+// The bank figure rolls to its new value, and a small +R or −R floats off it.
+let shownMoney = null, moneyAnim = 0;
+function showMoney() {
+  const el = $("money"), to = save.money, from = shownMoney;
+  shownMoney = to;
+  if (from == null || reduce || Math.abs(to - from) < 0.5) { el.textContent = rand(to); return; }
+  const d = to - from, box = $("bankbox"), f = document.createElement("span");
+  f.className = "flt " + (d < 0 ? "neg" : "pos"); f.textContent = (d < 0 ? "−" : "+") + rand(Math.abs(d));
+  box.appendChild(f); f.addEventListener("animationend", () => f.remove());
+  el.classList.remove("up", "down"); el.classList.add(d < 0 ? "down" : "up");
+  cancelAnimationFrame(moneyAnim);
+  const t0 = performance.now(), T = 650;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / T), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = rand(from + d * e);
+    if (k < 1) moneyAnim = requestAnimationFrame(step); else { el.textContent = rand(to); setTimeout(() => el.classList.remove("up", "down"), 500); }
+  };
+  moneyAnim = requestAnimationFrame(step);
+}
+const HUES = ["#2563c4", "#0e8a8a", "#6a4bc4", "#b7791f", "#2f855a", "#c2410c", "#b83280"];
+function stamp(word, ok) {
+  const el = $("stamp");
+  if (!word) { el.hidden = true; return; }
+  el.textContent = word; el.className = "stamp " + (ok ? "ok" : "no"); el.hidden = false;
+  if (!reduce) { void el.offsetWidth; el.classList.add("land"); }
+  const v = $("verdict"); v.classList.remove("pop"); void v.offsetWidth; v.classList.add("pop");
+}
+function pulseTask(id, cls) {
+  if (reduce) return;
+  for (const b of document.querySelectorAll(`#side .task[data-d="${id}"]`)) { b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls); b.addEventListener("animationend", () => b.classList.remove(cls), {once: true}); }
+}
 function renderHud(last) {
-  $("money").textContent = rand(save.money);
+  showMoney();
   $("hday").textContent = num(save.day);
   $("hbook").textContent = num(save.book) + " policies";
   $("hstage").textContent = save.won ? "All done" : `${openCount()} of ${STAGES.length}`;
@@ -932,6 +1054,9 @@ function renderHud(last) {
 }
 
 const taskState = id => save.jam[id] ? "jam" : (save.staffed[id] && save.live[id] != null) ? "on" : "";
+// Which stages are expanded in the task list. Kept in memory only, so saves don't change:
+// by default only the stage of the task you have open is expanded.
+const uiStage = {};
 function renderSide() {
   let html = "", nextShown = false;
   STAGES.forEach((s, k) => {
@@ -943,8 +1068,12 @@ function renderSide() {
       return;
     }
     const bossDone = !!save.staffed[s.boss] || !!save.grand[s.id];
-    html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg" title="${s.core ? "Required tasks working" : "Tasks working"}">${got}/${need}${bossDone ? " + boss" : ""}</span></div>`;
-    html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (need + 1) * 100}%"></i></div><div class="tasks">`;
+    const here = DESKS[save.cur] && DESKS[save.cur].stage === k, exp = uiStage[k] ?? here;
+    const jams = s.tasks.concat([s.boss, s.super].filter(Boolean)).filter(t => save.jam[t]).length;
+    html += `<div class="stage ${done ? "done" : ""} ${here ? "here" : ""} ${exp ? "" : "shut"}" style="--hue:${HUES[k % HUES.length]}" title="${esc(s.blurb)}"><button class="sh" data-stage="${k}" aria-expanded="${exp}"><span class="chev" aria-hidden="true">&#9662;</span><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg" title="${s.core ? "Required tasks working" : "Tasks working"}">${got}/${need}${bossDone ? " + boss" : ""}</span></button>`;
+    html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (need + 1) * 100}%"></i></div>`;
+    if (!exp) { if (jams) html += `<p class="jams">${jams} jammed</p>`; html += `</div>`; return; }
+    html += `<div class="tasks">`;
     const taskBtn = (id, gname, idea) => {
       if (locked(id)) {
         const left = needsLeft(id).map(t => DESKS[t].name);
@@ -1005,7 +1134,7 @@ function renderSide() {
 function renderDeskState() {
   const d = D(), el = $("dstate"), st = taskState(d.id);
   const rows = rowsFor(d.id, save.book);
-  const base = `This task gets <b>${num(rows)}</b> rows a day and earns <b>${rand(fee(d.id, rows))}</b> a day while it works, minus wages of ${rand2(wage())} a tick.`;
+  const base = `<div class="facts"><span><b>${num(rows)}</b> rows a day</span><span>earns <b>${rand(fee(d.id, rows))}</b> a day</span><span>wages <b>${rand2(wage())}</b> a tick</span></div>`;
   $("dpill").className = "pill " + st;
   $("dpill").textContent = st === "jam" ? "Jammed" : st === "on" ? "Working" : "Not working yet";
   if (st === "jam") { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
@@ -1137,6 +1266,7 @@ function renderWall() {
 function renderDesk() {
   const d = D(), s = STAGES[d.stage];
   $("dteach").textContent = `Stage ${d.stage + 1}: ${s.name}`;
+  document.documentElement.style.setProperty("--stagehue", HUES[d.stage % HUES.length]);
   $("dname").textContent = d.name;
   renderBrief();
   $("inbox").innerHTML = d.inbox.map(([v, t]) => `<p><code>${esc(v)}</code> ${esc(t)}</p>`).join("");
@@ -1717,6 +1847,7 @@ function report(res, d, code) {
   if (res.error) {
     V.className = "verdict no";
     V.textContent = res.capped ? "Closing time" : "Your clerk got stuck";
+    stamp(res.capped ? "Overtime" : "Queried", false);
     html += `<pre class="out">${esc(res.error)}</pre>`;
     if (res.capped) html += `<p>A clerk's day is ${num(res.closing)} ticks. That usually means a loop over every row, or a loop that never ends. ${owns("numpy") ? "Hand the whole column to numpy or pandas in one line." : ""}</p>`;
     html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."}</p>`;
@@ -1741,10 +1872,11 @@ function report(res, d, code) {
     save.money += bonus + mbonus;
     V.className = "verdict ok";
     V.textContent = d.super && first ? "Super boss beaten" : d.boss && first ? "Boss beaten" : first ? "Correct, and it's working" : "Correct, and back on the floor";
+    stamp((d.boss || d.super) && first ? "Signed off" : "Approved", true);
     if (bonus) html += `<p><b>${d.super ? "Super boss bonus" : "First pass bonus"}: +${rand(bonus)}.</b> From now on it earns every shift day.</p>`;
     if (d.boss && !d.super && first && s.super) html += `<p><b>This stage's super boss is open too: ${esc(DESKS[s.super].name.replace(/^Super boss: /, ""))}.</b> It's optional and much harder, and the first time it works it pays at least ${minsTxt(FPM.super || 10)} of the whole office's income. It's at the bottom of this stage's list.</p>`;
     else html += `<p>Each shift day, this script runs on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${ticksTxt(prev)}.` : ""}</p>`;
-    if (got.length) html += `<p><span class="stars" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
+    if (got.length) html += `<p><span class="stars earned" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
     else html += `<p class="small">${starCount(d.id)} of 3 stars on this task.</p>`;
     html += starHelp(d, res, sturdy);
     if (first && (d.boss || d.super)) (save.beat = save.beat || {})[d.id] = save.day + 1;
@@ -1775,6 +1907,7 @@ function report(res, d, code) {
   } else {
     V.className = "verdict no";
     V.textContent = "The books don't balance";
+    stamp("Rejected", false);
     if (res.chart) html += `<img class="res-chart" src="${res.chart}" alt="Your chart so far">`;
     html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."} The checks never show the right answer, so try your ideas in the scratchpad.</p>`;
   }
@@ -1802,6 +1935,7 @@ function report(res, d, code) {
   const wireHint = () => { const b = $("goldhint"); if (b) b.onclick = () => { const k = b.dataset.key; save.hintLv[k] = (save.hintLv[k] || 0) + 1; persist(); $("goldhelp").outerHTML = starHelp(d, res, sturdy); wireHint(); }; };
   wireHint();
   renderHud(); renderSide(); renderDeskState(); renderPeek();
+  if (res.correct) pulseTask(d.id, "flash"); else if (res.error) pulseTask(d.id, "shake");
 }
 
 /* ------------------------------------------------------------ the shift */
@@ -1855,6 +1989,7 @@ async function shiftLoop() {
     const dayMs = Math.min(E.max_day_ms, dayBase() + totalTicks * msTick());
     $("dayinfo").textContent = `Day ${num(day)} on the floor`;
     $("daylen").textContent = `${(dayMs / 1000).toFixed(1)} s a day`;
+    { const bar = $("dayprog"); bar.classList.remove("run"); bar.style.setProperty("--dur", dayMs + "ms"); void bar.offsetWidth; bar.classList.add("run"); }
     const t0 = performance.now();
     skip.now = false;
     const work = Math.max(400, dayMs - dayBase() * 0.5);
@@ -1879,7 +2014,7 @@ async function shiftLoop() {
     $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
     addLedger(day, net, lines);
     const jammed = lines.filter(l => save.jam[l.id] && l.amt < 0);
-    if (jammed.length) say("A task jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true);
+    if (jammed.length) { say("A task jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true); stamp("Jammed", false); for (const l of jammed) pulseTask(l.id, "shake"); }
   }
 }
 function addLedgerNote(text) {
@@ -1889,6 +2024,7 @@ function addLedgerNote(text) {
 }
 function addLedger(day, net, lines) {
   const li = document.createElement("li");
+  if (!reduce) li.className = "new";
   li.innerHTML = `<span>Day ${num(day)}: ${esc(lines.map(l => l.text).join(", "))}</span><span class="${net < 0 ? "neg" : "pos"}">${net >= 0 ? "+" : ""}${rand(net)}</span>`;
   const L = $("ledger"); L.prepend(li);
   while (L.children.length > 30) L.lastChild.remove();
@@ -1897,12 +2033,12 @@ function startShift() {
   if (shiftOn || busy) return;
   if (!py) { say("Python's still on its way", `<p>The office is ${esc(stage)}. Try again in a moment.</p>`); showRight("result"); return; }
   if (!staffedList().length) { say("Nothing's on the floor yet", "<p>Pass a test on a task first. A correct script goes onto the floor and works every day of the shift.</p>"); showRight("result"); return; }
-  shiftOn = true; $("shift").textContent = "Pause the shift"; $("test").disabled = true;
+  shiftOn = true; $("shift").textContent = "Pause the shift"; $("test").disabled = true; document.body.classList.add("shifting");
   showRight("floor");
   shiftLoop().catch(e => stopShift("The shift stopped: " + (e.message || e)));
 }
 function stopShift(msg) {
-  shiftOn = false; $("shift").textContent = "Start the shift"; $("test").disabled = false;
+  shiftOn = false; $("shift").textContent = "Start the shift"; $("test").disabled = false; document.body.classList.remove("shifting"); $("dayprog").classList.remove("run");
   $("dayinfo").textContent = msg || `Paused after day ${num(save.day)}.`;
   $("daylen").textContent = "";
 }
@@ -2276,6 +2412,8 @@ function showSlots(onLoad) {
 $("newgame").onclick = () => { if (!busy) showSlots(false); };
 $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
 $("side").addEventListener("click", e => {
+  const sh = e.target.closest("button[data-stage]");
+  if (sh) { const k = +sh.dataset.stage; uiStage[k] = sh.getAttribute("aria-expanded") !== "true"; renderSide(); return; }
   const g = e.target.closest("button[data-g]");
   if (g) { save.shut = save.shut || {}; const k = g.dataset.g; if (save.shut[k]) delete save.shut[k]; else save.shut[k] = true; persist(); renderSide(); return; }
   const b = e.target.closest("button[data-d]"); if (!b) return;
