@@ -223,6 +223,21 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
 .shop li.owned{opacity:.6}
 .shop li.later{opacity:.5}
 .shop .side2{grid-row:1/3;grid-column:2;text-align:right}
+.shop li.cat{display:block;border-top:0;padding:16px 0 2px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.shop li.cat:first-child{padding-top:0}
+.shop li.cat + li{border-top:0}
+.shop li.soon{display:block;font-size:13px;color:var(--soft)}
+/* the office drawer: shop and events belong to the whole office, not to one task */
+.office{position:fixed;top:0;right:0;bottom:0;width:min(540px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 40px rgba(0,0,0,.28);z-index:30;display:flex;flex-direction:column}
+.office .ohead{display:flex;align-items:center;gap:10px;padding:12px 18px;background:var(--band);color:var(--band-ink)}
+.office .ohead h2{font-size:19px;margin:0;flex:1}
+.office .ohead .money{font-variant-numeric:tabular-nums;font-weight:700}
+.office .seg{margin:6px 18px 0}
+.office .obody{overflow:auto;padding:12px 18px 24px;flex:1}
+.acts .bd{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--brick);color:#fff;font-size:11px;padding:0 5px;margin-left:5px;vertical-align:1px}
+.acts .bd:empty{display:none}
+.acts button[aria-expanded=true]{outline:2px solid var(--accent);outline-offset:1px}
+.decor{font-size:14px;color:var(--soft);margin:6px 0 0}
 footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;margin:0 auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 [hidden]{display:none!important}
@@ -239,7 +254,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
    <div><span class="lab">Last day</span><span class="val" id="hlast">none yet</span></div>
   </div>
-  <div class="acts"><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim">New game</button><button class="go" id="shift">Start the shift</button></div>
+  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop</button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim">New game</button><button class="go" id="shift">Start the shift</button></div>
  </div>
 </header>
 <div class="crisis" id="crisis" role="status" hidden><div><b id="cname"></b><span id="cblurb"></span><span class="cx"><button class="slim" id="cmore">See events</button><button class="slim" id="cdismiss">Dismiss</button></span></div></div>
@@ -253,8 +268,6 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <button role="tab" id="t-lesson" aria-controls="p-lesson" data-tab="lesson">Lesson<span class="bd" id="lbadge"></span></button>
    <button role="tab" id="t-task" aria-controls="p-task" data-tab="task">The task</button>
    <button role="tab" id="t-scratch" aria-controls="p-scratch" data-tab="scratch">Scratchpad</button>
-   <button role="tab" id="t-shop" aria-controls="p-shop" data-tab="shop">Shop</button>
-   <button role="tab" id="t-events" aria-controls="p-events" data-tab="events">Events<span class="bd" id="ebadge"></span></button>
   </div>
 
   <div role="tabpanel" id="p-lesson" aria-labelledby="t-lesson">
@@ -289,17 +302,6 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div class="row"><button id="scrrun" class="slim">Run</button><button id="scrclear" class="slim">Start fresh</button></div>
   </div>
 
-  <div role="tabpanel" id="p-events" aria-labelledby="t-events" hidden>
-   <h3>Happening now</h3>
-   <div id="evnow"></div>
-   <h3>History</h3>
-   <div id="evhist"></div>
-  </div>
-
-  <div role="tabpanel" id="p-shop" aria-labelledby="t-shop" hidden>
-   <p class="small" style="margin:0 0 6px" id="wagenote"></p>
-   <ul class="shop" id="shop"></ul>
-  </div>
  </section>
 
  <section class="pane right" aria-label="Your script">
@@ -326,9 +328,30 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div class="floor"><canvas id="floor" aria-label="The office floor, one strip per working task"></canvas></div>
    <div class="dayline"><span id="dayinfo">Get a task working, then start the shift.</span><span id="daylen"></span></div>
    <ul class="ledger" id="ledger" aria-live="polite"></ul>
+   <p class="decor" id="decor" hidden></p>
   </div>
  </section>
 </main>
+<aside class="office" id="office" aria-labelledby="otitle" hidden>
+ <div class="ohead"><h2 id="otitle">The office</h2><span class="money" id="omoney"></span><button class="slim" id="oclose">Close</button></div>
+ <div class="seg" role="tablist" aria-label="The office">
+  <button role="tab" id="t-shop" aria-controls="p-shop" data-otab="shop">Shop</button>
+  <button role="tab" id="t-events" aria-controls="p-events" data-otab="events">Events</button>
+ </div>
+ <div class="obody">
+  <div role="tabpanel" id="p-events" aria-labelledby="t-events" hidden>
+   <h3>Happening now</h3>
+   <div id="evnow"></div>
+   <h3>History</h3>
+   <div id="evhist"></div>
+  </div>
+
+  <div role="tabpanel" id="p-shop" aria-labelledby="t-shop" hidden>
+   <p class="small" style="margin:0 0 6px" id="wagenote"></p>
+   <ul class="shop" id="shop"></ul>
+  </div>
+ </div>
+</aside>
 <div id="tourroot"></div>
 <footer>The policyholders, premiums and mortality table are made up for the game. Your progress and code stay in this browser.</footer>
 
@@ -339,7 +362,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
 const G = JSON.parse(document.getElementById("game").textContent);
 const DESKS = Object.fromEntries(G.desks.map(d => [d.id, d]));
 const ORDER = G.desks.map(d => d.id);
-const STAGES = G.stages, SHOP = G.shop, E = G.econ, LESSONS = G.lessons || {}, INTROS = G.intros || {};
+const STAGES = G.stages, SHOP = G.shop, SHOP_CATS = G.shop_cats || [["books", "Bigger books"]], E = G.econ, LESSONS = G.lessons || {}, INTROS = G.intros || {};
 const INTRO_OF = Object.fromEntries(Object.entries(INTROS).map(([sid, x]) => [x.desk, x.steps]));
 const INTRO_DESK = Object.fromEntries(Object.entries(INTROS).map(([sid, x]) => [sid, x.desk]));
 const $ = id => document.getElementById(id);
@@ -428,22 +451,28 @@ function maybeEvent(day) {
   let pool = (G.events || []).filter(e => e.desks.some(d => on.includes(d)));
   if (pool.some(e => !recent.includes(e.id))) pool = pool.filter(e => !recent.includes(e.id));
   if (!pool.length) return null;
-  const e = pool[Math.floor(Math.random() * pool.length)];
-  save.event = {id: e.id, start: day, until: day + e.days - 1}; save.lastEvent = day;
+  const e = pool[Math.floor(Math.random() * pool.length)], len = Math.max(1, Math.ceil(e.days * perk("crisis_days", 1)));
+  save.event = {id: e.id, start: day, until: day + len - 1}; save.lastEvent = day;
   save.crisisDue = 0; save.dueDay = 0;
-  (save.eventLog = save.eventLog || []).push({id: e.id, start: day, until: day + e.days - 1, ended: null, seen: false});
+  (save.eventLog = save.eventLog || []).push({id: e.id, start: day, until: day + len - 1, ended: null, seen: false});
   return e;
 }
 /* medals: bronze for passing, silver for one pass over the data, gold for about as few ticks as a whole-array answer */
 const MEDAL = ["", "Bronze", "Silver", "Gold"];
 const medalOf = (d, res) => res.ticks <= d.gold ? 3 : res.ticks <= res.rows + d.gold ? 2 : 1;
 const medalHtml = m => m ? `<span class="medal m${m}" role="img" aria-label="${MEDAL[m]} medal" title="${MEDAL[m]} medal">${MEDAL[m][0]}</span>` : "";
-const fee = (d, rows) => DESKS[d].rate * rows;
+// Shop perks: each owned perk changes one number in the office's economy.
+const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
+  .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
+const wage = () => wage() * perk("wage", 1);
+const dayBase = () => Math.round(E.day_ms * perk("day", 1));
+const closing = () => perk("closing", 100000);
+const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (save.medal[d] === 3 ? perk("gold_fee", 1) : 1));
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
 const unlocked = it => { const k = stageNeed(it); return k == null || stageOpen(k); };
 const needsText = it => { const k = stageNeed(it); return k == null ? "" : `stage ${k + 1} (${STAGES[k].name}) opens`; };
-const peekPrice = d => Math.max(E.peek_min, Math.round(E.peek_days * dayFee(d) / 100) * 100);
+const peekPrice = d => { const m = perk("peek", 1); return Math.max(Math.round(E.peek_min * m), Math.round(E.peek_days * dayFee(d) * m / 100) * 100); };
 const BONUS_DAYS = E.bonus_days || 5;
 
 /* ------------------------------------------------------------ editor state */
@@ -455,6 +484,7 @@ const D = () => DESKS[save.cur];
 
 /* ------------------------------------------------------------ tabs */
 function showLeft(tab) {
+  if (tab === "shop" || tab === "events") { openOffice(tab); tab = "task"; }
   if (tab === "lesson" && !lsteps(save.cur).length) tab = "task";
   save.tab = tab; persist();
   for (const b of document.querySelectorAll("[data-tab]")) {
@@ -462,8 +492,25 @@ function showLeft(tab) {
     b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
     $("p-" + b.dataset.tab).hidden = !on;
   }
-  if (tab === "shop") renderShop();
 }
+/* the office drawer */
+let otab = null;
+function openOffice(tab) {
+  otab = tab; $("office").hidden = false;
+  for (const b of document.querySelectorAll("[data-otab]")) {
+    const on = b.dataset.otab === tab;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    $("p-" + b.dataset.otab).hidden = !on;
+  }
+  $("shopb").setAttribute("aria-expanded", tab === "shop"); $("eventsb").setAttribute("aria-expanded", tab === "events");
+  $("omoney").textContent = rand(save.money);
+  if (tab === "shop") renderShop(); else renderEvents();
+}
+function closeOffice() {
+  otab = null; $("office").hidden = true;
+  $("shopb").setAttribute("aria-expanded", false); $("eventsb").setAttribute("aria-expanded", false);
+}
+const toggleOffice = tab => otab === tab ? closeOffice() : openOffice(tab);
 let rtab = "result";
 function showRight(tab) {
   rtab = tab;
@@ -529,7 +576,7 @@ function renderSide() {
 function renderDeskState() {
   const d = D(), el = $("dstate"), st = taskState(d.id);
   const rows = rowsFor(d.id, save.book);
-  const base = `This task gets <b>${num(rows)}</b> rows a day and earns <b>${rand(fee(d.id, rows))}</b> a day while it works, minus wages of ${rand2(E.wage)} a tick.`;
+  const base = `This task gets <b>${num(rows)}</b> rows a day and earns <b>${rand(fee(d.id, rows))}</b> a day while it works, minus wages of ${rand2(wage())} a tick.`;
   $("dpill").className = "pill " + st;
   $("dpill").textContent = st === "jam" ? "Jammed" : st === "on" ? "Working" : "Not working yet";
   if (st === "jam") { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
@@ -635,33 +682,51 @@ const TRIES = {
 };
 function renderTries() { $("tries").innerHTML = (TRIES[save.cur] || []).map((t, i) => `<button data-i="${i}" title="Run this in the scratchpad">${esc(t.split("\n").pop())}</button>`).join(""); }
 
+const hasItem = it => !!save.owned[it.id] || (it.kind === "book" && save.book >= it.book);
 function renderShop() {
-  const rows = [];
-  for (const it of SHOP) {
-    const owned = owns(it.id) || (it.kind === "book" && save.book >= it.book), open = unlocked(it);
-    const short = it.price - save.money;
-    let side;
-    if (owned) side = `<span class="pr">done</span>`;
-    else if (open) side = `<button class="slim ${short <= 0 ? "go" : ""}" data-buy="${it.id}" ${short > 0 ? "disabled" : ""}>Buy for ${rand(it.price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}`;
-    else side = `<span class="pr">${rand(it.price)}</span>`;
-    const needs = !owned && !open ? ` Opens when ${esc(needsText(it))}.` : "";
-    rows.push(`<li class="${owned ? "owned" : open ? "" : "later"}"><span class="nm">${esc(it.name)}</span><div class="side2">${side}</div><span class="bl">${esc(it.blurb)}${needs}</span></li>`);
+  // One shop for the whole office, grouped by kind. It shows what's on sale now, a peek at what the
+  // next stage brings, and a count of the rest, so it never turns into a wall of greyed-out items.
+  const next = openCount(), rows = [];
+  let later = 0;
+  for (const [cat, title] of SHOP_CATS) {
+    const items = SHOP.filter(it => (it.cat || "books") === cat), shown = [];
+    for (const it of items) {
+      const owned = hasItem(it), open = unlocked(it), soon = !open && stageNeed(it) === next;
+      if (!owned && !open && !soon) { later++; continue; }
+      const short = it.price - save.money;
+      let side;
+      if (owned) side = `<span class="pr">${it.kind === "office" ? "yours" : "done"}</span>`;
+      else if (open) side = `<button class="slim ${short <= 0 ? "go" : ""}" data-buy="${it.id}" ${short > 0 ? "disabled" : ""}>Buy for ${rand(it.price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}`;
+      else side = `<span class="pr">${rand(it.price)}</span>`;
+      const needs = soon ? ` Opens when ${esc(needsText(it))}.` : "";
+      shown.push(`<li class="${owned ? "owned" : open ? "" : "later"}"><span class="nm">${it.icon ? it.icon + " " : ""}${esc(it.name)}</span><div class="side2">${side}</div><span class="bl">${esc(it.blurb)}${needs}</span></li>`);
+    }
+    if (cat === "bonus") shown.push(`<li><span class="nm">Show one way</span><div class="side2"><span class="pr">from ${rand(Math.round(E.peek_min * perk("peek", 1)))}</span></div><span class="bl">Each task's "Show one way" button reveals a worked answer. It costs about ${E.peek_days * perk("peek", 1)} days of that task's fees, and stays free after that.</span></li>`);
+    if (shown.length) rows.push(`<li class="cat">${esc(title)}</li>`, ...shown);
   }
-  rows.push(`<li><span class="nm">Show one way</span><div class="side2"><span class="pr">from ${rand(E.peek_min)}</span></div><span class="bl">Each task's "Show one way" button reveals a worked answer. It costs about ${E.peek_days} days of that task's fees, and stays free after that.</span></li>`);
+  if (later) rows.push(`<li class="soon">${later} more upgrade${later > 1 ? "s" : ""} open at later stages.</li>`);
   $("shop").innerHTML = rows.join("");
-  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(E.wage)} a tick in wages. A shift day takes about ${(E.day_ms / 1000).toFixed(0)} seconds, plus the time your scripts spend.`;
+  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages. A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.`;
+  $("omoney").textContent = rand(save.money);
   renderPeek();
+}
+function renderDecor() {
+  const mine = SHOP.filter(it => it.kind === "office" && save.owned[it.id]);
+  $("decor").hidden = !mine.length;
+  $("decor").textContent = mine.length ? "Around the office: " + mine.map(it => `${it.icon} ${it.name.toLowerCase()}`).join(", ") + "." : "";
 }
 
 function buy(id) {
   const it = SHOP.find(s => s.id === id);
-  if (!it || owns(id) || (it.kind === "book" && save.book >= it.book) || save.money < it.price || !unlocked(it)) return;
+  if (!it || hasItem(it) || save.money < it.price || !unlocked(it)) return;
   save.money -= it.price; save.owned[id] = true;
   if (it.kind === "book") save.book = Math.max(save.book, it.book);
-  persist(); renderHud(); renderShop(); renderDeskState(); renderPeek();
+  persist(); renderHud(); renderShop(); renderDeskState(); renderPeek(); renderDecor();
   if (!shiftOn) floor.layout();
-  say(`The book is now ${num(it.book)} policies`, `<p>From the next day every task's inbox grows to match ${num(it.book)} policies, and its fees grow with it. So does the time any loop takes, and its wages. A script that can't finish before closing time (${num(100000)} ticks) jams its task.</p>`);
-  showRight("result");
+  if (it.kind === "book") say(`The book is now ${num(it.book)} policies`, `<p>From the next day every task's inbox grows to match ${num(it.book)} policies, and its fees grow with it. So does the time any loop takes, and its wages. A script that can't finish before closing time (${num(closing())} ticks) jams its task.</p>`);
+  else if (it.kind === "office") say(`${it.icon} ${it.name}, delivered`, `<p>It's on the office floor now. It changes nothing but the view.</p>`);
+  else say(`Bought: ${it.name}`, `<p>${esc(it.blurb)}</p><p>It works from the next shift day.</p>`);
+  showRight(it.kind === "office" ? "floor" : "result");
 }
 
 function switchDesk(id, tab) {
@@ -838,7 +903,7 @@ async function ready() {
   if (ok) setStatus("Office open", "on");
   return ok;
 }
-const pyRun = (desk, day, code, events) => JSON.parse(py.globals.get("run_day")(desk, day, save.book, code, tools(), events, evFor(desk, day)));
+const pyRun = (desk, day, code, events) => (py.globals.set("CLOSING", closing()), JSON.parse(py.globals.get("run_day")(desk, day, save.book, code, tools(), events, evFor(desk, day))));
 
 /* ------------------------------------------------------------ testing a task */
 async function test() {
@@ -914,7 +979,7 @@ function report(res, d, code) {
     if (res.capped) html += `<p>A clerk's day is ${num(res.closing)} ticks. That usually means a loop over every row, or a loop that never ends. ${owns("numpy") ? "Hand the whole column to numpy or pandas in one line." : ""}</p>`;
     html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."}</p>`;
   } else if (res.correct) {
-    const f = fee(d.id, res.rows), w = res.ticks * E.wage, prev = save.best[d.id], first = !save.staffed[d.id];
+    const f = fee(d.id, res.rows), w = res.ticks * wage(), prev = save.best[d.id], first = !save.staffed[d.id];
     const k = d.stage, s = STAGES[k], opensBefore = openCount(), bossBefore = bossOpen(k);
     save.live[d.id] = code; save.staffed[d.id] = true; delete save.jam[d.id];
     if (first && openCount() >= E.crisis_start_stage && (d.stage >= E.crisis_start_stage - 1 || d.boss)) {
@@ -990,7 +1055,7 @@ async function shiftLoop() {
       addLedgerNote(`Crisis from day ${num(day)}: ${started.name.toLowerCase()}.`);
       persist(); renderCrisis(); renderBrief();
       stopShift(`Paused: a crisis starts on day ${num(day)}.`);
-      say(`Crisis: ${started.name}`, `<p>${esc(started.blurb)} It lasts ${started.days} shift days, days ${num(day)} to ${num(save.event.until)}.</p><p>Working tasks it hits: ${esc(hit.join(", ") || "none")}. Scripts that can't cope will jam and be fined.</p><p><b>To patch:</b> ${esc(started.fix)}</p><p>I've paused the shift so you can read this and patch first. Start the shift again when you're ready. The Events tab keeps the details.</p>`, true);
+      say(`Crisis: ${started.name}`, `<p>${esc(started.blurb)} It lasts ${save.event.until - day + 1} shift days, days ${num(day)} to ${num(save.event.until)}.</p><p>Working tasks it hits: ${esc(hit.join(", ") || "none")}. Scripts that can't cope will jam and be fined.</p><p><b>To patch:</b> ${esc(started.fix)}</p><p>I've paused the shift so you can read this and patch first. Start the shift again when you're ready. The Events button at the top keeps the details.</p>`, true);
       showRight("result");
       break;
     }
@@ -1007,12 +1072,12 @@ async function shiftLoop() {
     let net = 0, totalTicks = 0;
     const lines = [];
     for (const {id, res} of runs) {
-      const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * E.wage;
+      const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * wage();
       totalTicks += res.ticks;
       if (res.error || !res.correct) {
         const ev = EVMAP[evFor(id, day)];
         const why = (res.error ? (res.capped ? "Closing time: the script didn't finish." : res.error) : "Wrong answer on that day's inbox. " + (res.checks.find(c => !c.ok) || {msg: ""}).msg) + (ev ? ` (Crisis: ${ev.name.toLowerCase()}. ${ev.fix})` : "");
-        const fine = Math.max(50, f);
+        const fine = Math.round(Math.max(50, f) * perk("fine", 1));
         net -= fine + w;
         save.jam[id] = `Day ${num(day)}: ${why}`;
         lines.push({id, amt: -(fine + w), text: `${d.name} jammed, fined ${rand(fine)}`});
@@ -1022,12 +1087,12 @@ async function shiftLoop() {
         lines.push({id, amt: f - w, text: `${d.name} ${ticksTxt(res.ticks)}`});
       }
     }
-    const dayMs = Math.min(E.max_day_ms, E.day_ms + totalTicks * E.ms_per_tick);
+    const dayMs = Math.min(E.max_day_ms, dayBase() + totalTicks * E.ms_per_tick);
     $("dayinfo").textContent = `Day ${num(day)} on the floor`;
     $("daylen").textContent = `${(dayMs / 1000).toFixed(1)} s a day`;
     const t0 = performance.now();
     skip.now = false;
-    const work = Math.max(400, dayMs - E.day_ms * 0.5);
+    const work = Math.max(400, dayMs - dayBase() * 0.5);
     for (const {id, res} of runs) {
       const b = floor.band(id), share = totalTicks ? res.ticks / totalTicks : 1 / runs.length;
       const ln = lines.find(l => l.id === id);
@@ -1040,7 +1105,8 @@ async function shiftLoop() {
     if (save.event && save.day >= save.event.until) { endEvent(save.day); addLedgerNote("The crisis is over."); }
     persist();
     renderHud(net); renderSide(); renderDeskState(); renderPeek(); renderCrisis(); renderBrief();
-    if (!$("p-shop").hidden) renderShop();
+    if (otab === "shop") renderShop();
+    if (otab) $("omoney").textContent = rand(save.money);
     addLedger(day, net, lines);
     const jammed = lines.filter(l => save.jam[l.id] && l.amt < 0);
     if (jammed.length) say("A task jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true);
@@ -1075,7 +1141,7 @@ function stopShift(msg) {
 // slot "pad" is the scratchpad (today's inbox); slot "lesson" uses a fixed sample inbox (day 0) so its variables survive the shift.
 function pyScratch(code, slot, fresh) {
   const day = slot === "lesson" ? 0 : save.day + 1;
-  try { return JSON.parse(py.globals.get("scratch")(save.cur, day, save.book, code, tools(), !!fresh, slot, slot === "lesson" ? "" : evFor(save.cur, day))); }
+  try { py.globals.set("CLOSING", closing()); return JSON.parse(py.globals.get("scratch")(save.cur, day, save.book, code, tools(), !!fresh, slot, slot === "lesson" ? "" : evFor(save.cur, day))); }
   catch (e) { return {out: "", value: null, error: String(e.message || e)}; }
 }
 const notReady = () => loadError ? "Python didn't load, so this can't run." : "Python is still loading. Try again in a moment.";
@@ -1174,7 +1240,8 @@ const TOUR = [
   {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit."},
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
   {t: "Ticks, wages and medals", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Passing earns bronze, one pass over the data earns silver, and a whole-array answer in a few ticks earns gold. Each new medal pays extra."},
-  {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it, and the Events tab lists what's happening and what's been."},
+  {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
+  {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
   {t: "The goal", b: "Clear all six stages and beat the capital model to win the corner office. You can replay this tour any time from the Tour button at the top."},
 ];
 let tourEl = null;
@@ -1206,7 +1273,7 @@ function placeCard(card, r) {
   card.style.left = Math.max(12, Math.min(left, W - cw - 12)) + "px";
   card.style.top = Math.max(12, Math.min(top, H - ch - 12)) + "px";
 }
-addEventListener("keydown", e => { if (e.key === "Escape" && $("tourroot").firstChild) tour(-1); });
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("tourroot").firstChild) tour(-1); else if (otab) closeOffice(); });
 
 /* ------------------------------------------------------------ editor */
 async function bootEditor() {
@@ -1264,7 +1331,11 @@ $("newgame").onclick = () => {
 $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
 $("side").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d); });
 $("cdismiss").onclick = () => { const l = (save.eventLog || []).slice(-1)[0]; if (l) { l.seen = true; persist(); } renderCrisis(); };
-$("cmore").onclick = () => showLeft("events");
+$("cmore").onclick = () => openOffice("events");
+$("shopb").onclick = () => toggleOffice("shop");
+$("eventsb").onclick = () => toggleOffice("events");
+$("oclose").onclick = closeOffice;
+for (const b of document.querySelectorAll("[data-otab]")) b.onclick = () => openOffice(b.dataset.otab);
 $("shop").addEventListener("click", e => { const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy); });
 $("tries").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { $("scr").value = TRIES[save.cur][+b.dataset.i]; scratch(); } });
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showLeft(b.dataset.tab);
@@ -1298,7 +1369,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
   bootPython();
   try { await bootEditor(); } catch (e) {}
   try {
-    renderHud(); renderDesk(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
+    renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
     if (save.won) $("win").hidden = false;
     if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Lean scripts earn bronze, silver and gold medals, and office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");

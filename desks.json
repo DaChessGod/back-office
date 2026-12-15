@@ -1195,6 +1195,7 @@
   {
    "id": "book1000",
    "kind": "book",
+   "cat": "books",
    "name": "Grow the book to 1 000 policies",
    "price": 8000,
    "needs": "stage:1",
@@ -1204,6 +1205,7 @@
   {
    "id": "book3000",
    "kind": "book",
+   "cat": "books",
    "name": "Grow the book to 3 000 policies",
    "price": 750000,
    "needs": "stage:2",
@@ -1213,6 +1215,7 @@
   {
    "id": "book10000",
    "kind": "book",
+   "cat": "books",
    "name": "Grow the book to 10 000 policies",
    "price": 12000000,
    "needs": "stage:3",
@@ -1222,12 +1225,153 @@
   {
    "id": "book30000",
    "kind": "book",
+   "cat": "books",
    "name": "Grow the book to 30 000 policies",
    "price": 180000000,
    "needs": "stage:5",
    "book": 30000,
    "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."
+  },
+  {
+   "id": "juniors",
+   "kind": "perk",
+   "cat": "staff",
+   "name": "Hire junior clerks",
+   "price": 15000,
+   "needs": "stage:1",
+   "effect": {
+    "wage": 0.7
+   },
+   "blurb": "Wages drop from R0.10 to R0.07 a tick. Helps most while your scripts still loop."
+  },
+  {
+   "id": "overtime",
+   "kind": "perk",
+   "cat": "staff",
+   "name": "Overtime budget",
+   "price": 4000000,
+   "needs": "stage:3",
+   "effect": {
+    "closing": 250000
+   },
+   "blurb": "Closing time moves from 100 000 to 250 000 ticks, so a slow script gets longer before it jams. A loop still pays a tick of wages per row."
+  },
+  {
+   "id": "express",
+   "kind": "perk",
+   "cat": "speed",
+   "name": "Express post room",
+   "price": 60000000,
+   "needs": "stage:4",
+   "effect": {
+    "day": 0.67
+   },
+   "blurb": "Inboxes arrive faster, so a shift day takes about 2 seconds instead of 3. That's about half as much income again every minute."
+  },
+  {
+   "id": "legal",
+   "kind": "perk",
+   "cat": "crisis",
+   "name": "In-house legal team",
+   "price": 250000,
+   "needs": "stage:2",
+   "effect": {
+    "fine": 0.5
+   },
+   "blurb": "Fines for a jammed task are halved, crisis or not."
+  },
+  {
+   "id": "drplan",
+   "kind": "perk",
+   "cat": "crisis",
+   "name": "Disaster recovery plan",
+   "price": 400000,
+   "needs": "stage:2",
+   "effect": {
+    "crisis_days": 0.5
+   },
+   "blurb": "Crises last half as many shift days. They still come as often."
+  },
+  {
+   "id": "training",
+   "kind": "perk",
+   "cat": "bonus",
+   "name": "Training budget",
+   "price": 3000,
+   "needs": "stage:1",
+   "effect": {
+    "peek": 0.5
+   },
+   "blurb": "Every \"Show one way\" answer costs half."
+  },
+  {
+   "id": "goldclients",
+   "kind": "perk",
+   "cat": "bonus",
+   "name": "Gold client programme",
+   "price": 8000000,
+   "needs": "stage:3",
+   "effect": {
+    "gold_fee": 1.25
+   },
+   "blurb": "Tasks with a gold medal earn 25% more in fees every day. A good reason to go back and polish old scripts."
+  },
+  {
+   "id": "espresso",
+   "kind": "office",
+   "cat": "office",
+   "name": "Espresso machine",
+   "price": 25000000,
+   "needs": "stage:4",
+   "icon": "☕",
+   "blurb": "For the office. Changes nothing but morale. Shows on the office floor."
+  },
+  {
+   "id": "garden",
+   "kind": "office",
+   "cat": "office",
+   "name": "Rooftop garden",
+   "price": 400000000,
+   "needs": "stage:6",
+   "icon": "🌿",
+   "blurb": "For the office. Shows on the office floor."
+  },
+  {
+   "id": "jet",
+   "kind": "office",
+   "cat": "office",
+   "name": "Company jet",
+   "price": 1500000000,
+   "needs": "stage:6",
+   "icon": "✈",
+   "blurb": "For the office, and the long game after the corner office. Shows on the office floor."
   }
+ ],
+ "shop_cats": [
+  [
+   "books",
+   "Bigger books"
+  ],
+  [
+   "staff",
+   "Staff"
+  ],
+  [
+   "speed",
+   "Speed"
+  ],
+  [
+   "crisis",
+   "Crisis protection"
+  ],
+  [
+   "bonus",
+   "Bonuses"
+  ],
+  [
+   "office",
+   "The office"
+  ]
  ],
  "econ": {
   "wage": 0.1,

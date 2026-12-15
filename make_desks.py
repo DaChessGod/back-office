@@ -316,15 +316,42 @@ for ev in EVENTS:
 # Money buys bigger books (more income, and loops get slower) and "Show one way" peeks.
 # "needs": "stage:N" means stage N (counting from 1) must be open.
 SHOP = [
- {"id": "book1000", "kind": "book", "name": "Grow the book to 1 000 policies", "price": 8000, "needs": "stage:1", "book": 1000,
+ # Bigger books: more rows on every task, so more fees, and slower loops.
+ {"id": "book1000", "kind": "book", "cat": "books", "name": "Grow the book to 1 000 policies", "price": 8000, "needs": "stage:1", "book": 1000,
   "blurb": "Every task gets more than three times the rows and earns more than three times the fees. A loop also takes three times as long, and its wages grow with it."},
- {"id": "book3000", "kind": "book", "name": "Grow the book to 3 000 policies", "price": 750000, "needs": "stage:2", "book": 3000,
+ {"id": "book3000", "kind": "book", "cat": "books", "name": "Grow the book to 3 000 policies", "price": 750000, "needs": "stage:2", "book": 3000,
   "blurb": "Three times the rows again. Worth it once your scripts hand whole arrays to numpy, because then a bigger book costs no extra wages."},
- {"id": "book10000", "kind": "book", "name": "Grow the book to 10 000 policies", "price": 12000000, "needs": "stage:3", "book": 10000,
+ {"id": "book10000", "kind": "book", "cat": "books", "name": "Grow the book to 10 000 policies", "price": 12000000, "needs": "stage:3", "book": 10000,
   "blurb": "More than three times the income again. Loops over 10 000 rows start running into closing time."},
- {"id": "book30000", "kind": "book", "name": "Grow the book to 30 000 policies", "price": 180000000, "needs": "stage:5", "book": 30000,
+ {"id": "book30000", "kind": "book", "cat": "books", "name": "Grow the book to 30 000 policies", "price": 180000000, "needs": "stage:5", "book": 30000,
   "blurb": "Three times the income again. Loops over 30 000 rows mostly won't finish before closing time."},
+ # Staff: cheaper ticks and longer days.
+ {"id": "juniors", "kind": "perk", "cat": "staff", "name": "Hire junior clerks", "price": 15000, "needs": "stage:1", "effect": {"wage": 0.7},
+  "blurb": "Wages drop from R0.10 to R0.07 a tick. Helps most while your scripts still loop."},
+ {"id": "overtime", "kind": "perk", "cat": "staff", "name": "Overtime budget", "price": 4000000, "needs": "stage:3", "effect": {"closing": 250000},
+  "blurb": "Closing time moves from 100 000 to 250 000 ticks, so a slow script gets longer before it jams. A loop still pays a tick of wages per row."},
+ # Speed: more shift days a minute.
+ {"id": "express", "kind": "perk", "cat": "speed", "name": "Express post room", "price": 60000000, "needs": "stage:4", "effect": {"day": 0.67},
+  "blurb": "Inboxes arrive faster, so a shift day takes about 2 seconds instead of 3. That's about half as much income again every minute."},
+ # Crisis protection.
+ {"id": "legal", "kind": "perk", "cat": "crisis", "name": "In-house legal team", "price": 250000, "needs": "stage:2", "effect": {"fine": 0.5},
+  "blurb": "Fines for a jammed task are halved, crisis or not."},
+ {"id": "drplan", "kind": "perk", "cat": "crisis", "name": "Disaster recovery plan", "price": 400000, "needs": "stage:2", "effect": {"crisis_days": 0.5},
+  "blurb": "Crises last half as many shift days. They still come as often."},
+ # Bonuses.
+ {"id": "training", "kind": "perk", "cat": "bonus", "name": "Training budget", "price": 3000, "needs": "stage:1", "effect": {"peek": 0.5},
+  "blurb": "Every \"Show one way\" answer costs half."},
+ {"id": "goldclients", "kind": "perk", "cat": "bonus", "name": "Gold client programme", "price": 8000000, "needs": "stage:3", "effect": {"gold_fee": 1.25},
+  "blurb": "Tasks with a gold medal earn 25% more in fees every day. A good reason to go back and polish old scripts."},
+ # The office itself: nothing changes but the view. Something to save up for late on.
+ {"id": "espresso", "kind": "office", "cat": "office", "name": "Espresso machine", "price": 25000000, "needs": "stage:4", "icon": "☕",
+  "blurb": "For the office. Changes nothing but morale. Shows on the office floor."},
+ {"id": "garden", "kind": "office", "cat": "office", "name": "Rooftop garden", "price": 400000000, "needs": "stage:6", "icon": "🌿",
+  "blurb": "For the office. Shows on the office floor."},
+ {"id": "jet", "kind": "office", "cat": "office", "name": "Company jet", "price": 1500000000, "needs": "stage:6", "icon": "✈",
+  "blurb": "For the office, and the long game after the corner office. Shows on the office floor."},
 ]
+SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
@@ -390,5 +417,5 @@ for d in D:
     d["stage"] = next(i for i, st in enumerate(STAGES) if d["id"] in st["tasks"] + [st["boss"]])
     if any(st["boss"] == d["id"] for st in STAGES):
         d["boss"] = True
-json.dump({"desks": D, "stages": STAGES, "shop": SHOP, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+json.dump({"desks": D, "stages": STAGES, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")
