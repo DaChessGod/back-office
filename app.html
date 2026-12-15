@@ -81,6 +81,12 @@ header{background:var(--band);color:var(--band-ink)}
 .tourback{position:fixed;inset:0;background:rgba(6,14,28,.55);z-index:900}
 .tourlit{position:relative;z-index:950!important;box-shadow:0 0 0 4px var(--accent),0 0 0 9999px rgba(10,8,6,.0);border-radius:12px}
 .tourcard{position:fixed;z-index:1000;background:var(--panel);color:var(--ink);border-radius:14px;padding:16px 18px;width:min(380px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.35);border:1.5px solid var(--ink)}
+.slots{position:fixed;z-index:1000;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);color:var(--ink);border-radius:14px;padding:16px 18px;width:min(460px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.35);border:1.5px solid var(--ink)}
+.slots h3{margin:0 0 4px;font-size:19px}.slots>p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.slots ul{list-style:none;margin:0;padding:0}.slots li{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.slots .who{flex:1;min-width:180px}.slots .who b{font-size:15px}.slots .who span{display:block;font-size:13px;color:var(--soft)}
+.slots .now{font-size:12px;font-weight:600;color:var(--accent,#1f5fbf);margin-left:6px}
+.slots .row{justify-content:flex-end;margin-top:8px;display:flex}
 .tourcard h3{margin:0 0 6px;font-size:19px}.tourcard p{margin:0 0 8px;font-size:15px}
 .tourcard .row{justify-content:flex-end;margin-top:10px}
 .tourcard .step{font-size:12.5px;color:var(--soft);margin-right:auto}
@@ -262,7 +268,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
    <div><span class="lab">Last day</span><span class="val" id="hlast">none yet</span></div>
   </div>
-  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop</button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim">New game</button><button class="go" id="shift">Start the shift</button></div>
+  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop</button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
  </div>
 </header>
 <div class="crisis" id="crisis" role="status" hidden><div><b id="cname"></b><span id="cblurb"></span><span class="cx"><button class="slim" id="cmore">See events</button><button class="slim" id="cdismiss">Dismiss</button></span></div></div>
@@ -374,7 +380,13 @@ const STAGES = G.stages, SHOP = G.shop, SHOP_CATS = G.shop_cats || [["books", "B
 const INTRO_OF = Object.fromEntries(Object.entries(INTROS).map(([sid, x]) => [x.desk, x.steps]));
 const INTRO_DESK = Object.fromEntries(Object.entries(INTROS).map(([sid, x]) => [sid, x.desk]));
 const $ = id => document.getElementById(id);
-const KEY = "backoffice.v2";
+// Three save slots. Slot 1 keeps the original key, so saves from before slots carry straight over.
+const SLOT_KEY = "backoffice.slot", SLOTS = [1, 2, 3];
+const slotKey = n => n === 1 ? "backoffice.v2" : `backoffice.v2.s${n}`;
+let SLOT = 1;
+try { SLOT = +(localStorage.getItem(SLOT_KEY) || 1); } catch (e) {}
+if (!SLOTS.includes(SLOT)) SLOT = 1;
+const KEY = slotKey(SLOT);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const num = n => Math.round(n).toLocaleString("en-ZA").replace(/[ ,  ]/g, " ");
 const rand = n => (n < 0 ? "-R" : "R") + num(Math.abs(n));
@@ -430,7 +442,7 @@ if (!save.perks2) {
 // A crisis running in a save from before the Events tab goes into the log, so the tab and banner know about it.
 if (save.event && !(save.eventLog || []).some(x => x.ended == null)) (save.eventLog = save.eventLog || []).push({id: save.event.id, start: save.event.start, until: save.event.until, ended: null, seen: false});
 let newGame = false;
-const persist = () => { if (newGame) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const persist = () => { if (newGame) return; save.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 /* ------------------------------------------------------------ stages */
 // Get enough of a stage's tasks working and its boss opens; beat the boss and the next stage opens.
@@ -1304,7 +1316,7 @@ const TOUR = [
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
   {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
-  {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
+  {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. Saves switches between three separate games. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
   {t: "The goal", b: "Clear all six stages and beat the final boss to win the corner office. You can replay this tour any time from the Tour button at the top."},
 ];
 let tourEl = null;
@@ -1383,14 +1395,73 @@ $("peek").onclick = () => {
   $("sol").hidden = false; $("sol").scrollIntoView({block: "nearest"});
   renderPeek();
 };
-$("newgame").onclick = () => {
-  if (busy) return;
-  if (!confirm("Start a new game? This wipes your money, stages, lesson progress and saved code in this browser. It can't be undone.")) return;
+// ---- save slots: a picker over the three slots. Switching or starting over reloads the page into that slot.
+const readSlot = n => { try { return JSON.parse(localStorage.getItem(slotKey(n)) || "null"); } catch (e) { return null; } };
+const usedSlots = () => SLOTS.filter(n => n === SLOT || readSlot(n));
+function ago(t) {
+  if (!t) return "";
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "played just now";
+  if (m < 60) return `played ${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `played ${h} hour${h > 1 ? "s" : ""} ago`;
+  const d = Math.round(h / 24);
+  return `played ${d} day${d > 1 ? "s" : ""} ago`;
+}
+function slotSummary(n) {
+  const s = n === SLOT ? save : readSlot(n);
+  if (!s) return null;
+  // Work out the stage with the other slot's save swapped in for a moment, using the same rules as the game.
+  const mine = save;
+  let stage;
+  try { save = Object.assign(fresh(), s); stage = save.won ? "All done" : `Stage ${openCount()} of ${STAGES.length}`; }
+  catch (e) { stage = "Older save"; }
+  finally { save = mine; }
+  return [stage, rand(s.money || 0), `day ${num(s.day || 0)}`, ago(s.at)].filter(Boolean).join(" · ");
+}
+function leaveFor(n, wipe) {
   if (shiftOn) stopShift();
-  try { localStorage.removeItem(KEY); } catch (e) {}
-  save = fresh(); newGame = true;
+  if (!wipe) persist();
+  try {
+    if (wipe) localStorage.removeItem(slotKey(n));
+    localStorage.setItem(SLOT_KEY, String(n));
+  } catch (e) {}
+  if (wipe && n === SLOT) save = fresh();
+  newGame = true;
   location.reload();
-};
+}
+function showSlots(onLoad) {
+  const root = $("tourroot");
+  const rows = SLOTS.map(n => {
+    const sum = slotSummary(n), cur = n === SLOT;
+    let btns = "";
+    if (!cur && sum) btns += `<button class="go slim" data-play="${n}">Play</button>`;
+    if (!sum) btns += `<button class="slim" data-play="${n}">Start a game here</button>`;
+    if (sum) btns += `<button class="slim" data-wipe="${n}">New game</button>`;
+    if (sum && !cur) btns += `<button class="slim" data-del="${n}">Delete</button>`;
+    return `<li><div class="who"><b>Slot ${n}</b>${cur ? `<span class="now" style="display:inline">playing now</span>` : ""}<span>${sum ? esc(sum) : "Empty"}</span></div>${btns}</li>`;
+  }).join("");
+  root.innerHTML = `<div class="tourback" data-close="1"></div><div class="slots" role="dialog" aria-modal="true" aria-labelledby="slotsh"><h3 id="slotsh">${onLoad ? "Which save?" : "Save slots"}</h3>` +
+    `<p>Three separate games, each with its own money, stages and code. They're kept in this browser.</p><ul>${rows}</ul>` +
+    `<div class="row"><button class="slim" id="slotsclose">Keep playing slot ${SLOT}</button></div></div>`;
+  const close = () => { root.innerHTML = ""; };
+  $("slotsclose").onclick = close;
+  root.querySelector(".tourback").onclick = close;
+  root.querySelectorAll("[data-play]").forEach(b => b.onclick = () => { const n = +b.dataset.play; if (n === SLOT) return close(); leaveFor(n, false); });
+  root.querySelectorAll("[data-wipe]").forEach(b => b.onclick = () => {
+    const n = +b.dataset.wipe;
+    if (!confirm(`Start a new game in slot ${n}? This wipes that slot's money, stages, lesson progress and saved code. It can't be undone.`)) return;
+    leaveFor(n, true);
+  });
+  root.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const n = +b.dataset.del;
+    if (!confirm(`Delete the game in slot ${n}? It can't be undone.`)) return;
+    try { localStorage.removeItem(slotKey(n)); } catch (e) {}
+    showSlots(onLoad);
+  });
+  $("slotsclose").focus();
+}
+$("newgame").onclick = () => { if (!busy) showSlots(false); };
 $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
 $("side").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d); });
 $("cdismiss").onclick = () => { const l = (save.eventLog || []).slice(-1)[0]; if (l) { l.seen = true; persist(); } renderCrisis(); };
@@ -1432,6 +1503,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
   bootPython();
   try { await bootEditor(); } catch (e) {}
   try {
+    $("newgame").textContent = `Saves (slot ${SLOT})`;
     renderHud(); renderDesk(); renderDecor(); showLeft(save.tab || "lesson"); showRight("result"); floor.layout(); renderCrisis(); renderWall();
     if (save.won) $("win").hidden = false;
     if (migrated || migrated3) say("Back Office has grown", "<p>Every stage now ends with a boss task that mixes its skills, and beating it opens the next stage. A new stage 5, Classes, charts and tests, sits before Simulation. Office crises can hit during the shift.</p><p>Stages you'd already opened stay open, and your working scripts and money came across.</p>");
@@ -1443,7 +1515,10 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Get any three stage 1 tasks working to open its boss, then beat the boss to open stage 2. Tasks marked harder are optional. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
+  // A new game in another slot skips the tour if any slot has already seen it.
+  if (!save.toured && !save.at && SLOTS.some(n => n !== SLOT && (readSlot(n) || {}).toured)) { save.toured = true; persist(); }
   if (!save.toured) tour(0);
+  else if (usedSlots().length > 1) showSlots(true);
 })();
 }
 </script>

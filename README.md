@@ -19,7 +19,8 @@ OLD_BOSSES lets saves that beat an old boss keep that stage done.
   and last 2 to 3 days; scripts that don't handle them fail on the floor.
 - Stage 5: Product dataclass, Office class with step(), matplotlib chart (shown on the office wall),
   pytest desk where the player's tests must catch four mutant versions of instalment().
-- Tour: 7 steps, shown on the first visit, after New game and after an old save is upgraded; Tour button replays it.
+- Tour: 7 steps, shown on the first visit and after an old save is upgraded; Tour button replays it. A new game in another slot skips it if any slot has seen it.
+- Save slots: the Saves button opens three slots, each showing stage, money, day and when it was last played, with Play, New game and Delete. Slot 1 keeps the original storage key (backoffice.v2), so older saves land there unchanged. The picker also opens on load once two or more slots are in use.
 - Saves: localStorage "backoffice.v2", now v4. v2 and v3 saves migrate; stages already open stay open.
 
 Files:
