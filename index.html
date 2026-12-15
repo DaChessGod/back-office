@@ -691,7 +691,7 @@ def _make_new(desk, day, n, event, rng, erng, m, q, qs):
                 {"final_cash": float(start + (inc - cl).sum()), "start_cash": start,
                  "days": days, "lowest": float((start + np.cumsum(inc - cl)).min())})
     if desk == "wallchart":
-        month = rng.integers(1, 13, m)
+        month = rng.integers(1, 13, m).astype(np.intp)  # native ints: np.bincount refuses int64 on 32-bit (browser) numpy
         amt = np.round(rng.lognormal(np.log(15_000), 0.8, m), 2)
         monthly = np.bincount(month, weights=amt, minlength=13)[1:]
         return {"claim_month": month, "claim_amount": amt}, {"monthly": monthly}
