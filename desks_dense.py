@@ -549,3 +549,123 @@ desk("testparam", "Commission tests", 2.0, "Practice: one test for many cases wi
  "<p>A rounding test needs a premium whose commission has more than 2 decimals before rounding.</p>")
 DENSE_NEEDS["testparam"] = ["testfix"]
 DENSE_GOLD["testparam"] = ["One parametrized test for the year edges, plus one each for rounding and the error.", "@pytest.mark.parametrize(\"year, rate\", [(1, 0.5), (5, 0.1), (6, 0.0)]); commission(333.33, 2) == 33.33; pytest.raises(ValueError)."]
+
+# ---- stage 7: simulation and statistics
+desk("simmix", "Claim mix", 6.0, "Practice: rng.choice with probabilities, and rng.exponential",
+ "<p>The household book has five kinds of claim, each with its own chance (<code>probs</code>) and its own average size (<code>mean_size</code>). Planning wants a simulated batch of the next <code>n_claims</code> claims.</p>"
+ "<p>To match planning, use one generator and draw in this order: first every claim's kind with <code>rng.choice(5, n_claims, p=probs)</code> (a position in <code>types</code>), then every size with <code>rng.exponential(1.0, n_claims)</code> times its kind's <code>mean_size</code>.</p>"
+ "<p>Report how many claims of each kind, the total cost of each kind, and the name of the kind that costs the most.</p>",
+ [["types", "the five kinds, as text"], ["probs", "numpy array: each kind's chance"], ["mean_size", "numpy array: each kind's average size"], ["seed", "today's seed"], ["n_claims", "claims to simulate"]],
+ [["n_by_type", "claims of each kind (5 numbers, in the order of types)"], ["cost_by_type", "total cost of each kind"], ["top_type", "the kind that costs the most"]],
+ "rng = np.random.default_rng(seed)\nkind = rng.choice(5, n_claims, p=probs)\nsize = ...\nn_by_type = ...\ncost_by_type = ...\ntop_type = ...\n",
+ "<p><code>p=</code> gives <code>rng.choice</code> a chance for each option; they must add up to 1. <code>rng.exponential(1.0, n)</code> draws sizes that average 1, so multiplying by <code>mean_size[kind]</code> scales each claim to its kind.</p>"
+ "<p><code>np.bincount</code> counts, and with <code>weights=</code> it adds up.</p>")
+DENSE_GOLD["simmix"] = ["Two draws, two bincounts, one argmax.", "size = rng.exponential(1.0, n_claims) * mean_size[kind]; np.bincount(kind, weights=size, minlength=5); types[cost.argmax()]."]
+DENSE_NEEDS["simmix"] = ["seedpractice"]
+
+desk("nbcounts", "Storm season", 8.0, "Practice: the negative binomial, for counts that bunch up",
+ "<p>Storm claims bunch up: a bad season is much worse than a Poisson says, because one storm brings many claims. Actuaries use the <b>negative binomial</b> instead. With parameters <code>r</code> and <code>p</code> it has the same mean as a Poisson with mean <code>lam</code>, but a bigger variance.</p>"
+ "<p>Use one generator: first <code>rng.negative_binomial(r, p, sims)</code>, then <code>rng.poisson(lam, sims)</code>. Report the negative binomial's mean and variance (<code>ddof=1</code>), and each model's chance of more than <code>threshold</code> claims.</p>",
+ [["r", "negative binomial r"], ["p", "negative binomial p"], ["lam", "the Poisson mean (the same mean)"], ["threshold", "a bad season's claim count"], ["seed", "today's seed"], ["sims", "seasons to simulate"]],
+ [["mean_nb", "mean of the negative binomial seasons"], ["var_nb", "their variance (ddof=1)"], ["p_over_nb", "negative binomial: share over the threshold"], ["p_over_po", "Poisson: share over the threshold"]],
+ "rng = np.random.default_rng(seed)\nnb = rng.negative_binomial(r, p, sims)\npo = ...\nmean_nb = ...\nvar_nb = ...\np_over_nb = ...\np_over_po = ...\n",
+ "<p>A Poisson's variance equals its mean. Compare <code>var_nb</code> with <code>mean_nb</code>: the gap is the bunching, and it shows up in the tail.</p>"
+ "<p>The order of the two draws matters, because they share one generator.</p>")
+DENSE_GOLD["nbcounts"] = ["Two draws and four one-line summaries.", "nb.mean(), nb.var(ddof=1), (nb > threshold).mean() and (po > threshold).mean()."]
+DENSE_NEEDS["nbcounts"] = ["aggregate"]
+
+desk("propci", "Lapse rate range", 6.0, "Practice: a confidence interval for a proportion, and NormalDist().inv_cdf",
+ "<p>The board will see this year's lapse rate, and it wants a range, not one number. <code>lapsed</code> has a 1 for every policy that lapsed and a 0 for the rest.</p>"
+ "<ul><li>The lapse rate p&#770; is the share of 1s; its standard error is &radic;(p&#770;(1 &minus; p&#770;) / n).</li>"
+ "<li>For 95%, go z standard errors either side, where z is the normal's 97.5th percentile: <code>NormalDist().inv_cdf(0.975)</code> (about 1.96).</li>"
+ "<li>To get the half-width down to <code>margin</code> you'd need z&sup2; p&#770;(1 &minus; p&#770;) / margin&sup2; policies, rounded up.</li></ul>",
+ [["lapsed", "numpy array: 1 if the policy lapsed, else 0"], ["margin", "the half-width the board would like"]],
+ [["p_hat", "the lapse rate"], ["se", "its standard error"], ["ci_low", "bottom of the 95% interval"], ["ci_high", "top of the 95% interval"], ["n_needed", "policies needed for the margin (a whole number)"]],
+ "from statistics import NormalDist\n\nz = NormalDist().inv_cdf(0.975)\np_hat = ...\nse = ...\nci_low = ...\nci_high = ...\nn_needed = ...\n",
+ "<p><code>statistics.NormalDist()</code> is the standard normal distribution. Its <code>inv_cdf(prob)</code> gives the z that has that much probability below it, and <code>cdf(z)</code> goes the other way.</p>"
+ "<p>The mean of 0s and 1s is the share of 1s.</p>")
+DENSE_GOLD["propci"] = ["Five one-line formulas.", "p_hat = lapsed.mean(); se = np.sqrt(p_hat * (1 - p_hat) / len(lapsed)); int(np.ceil(z**2 * p_hat * (1 - p_hat) / margin**2))."]
+DENSE_NEEDS["propci"] = ["mcci"]
+
+desk("mlefit", "Pick the claim model", 8.0, "Practice: maximum likelihood, log-likelihood and AIC",
+ "<p>Two candidate models for claim sizes, fitted by <b>maximum likelihood</b> (the parameters that make the data most likely):</p>"
+ "<ul><li><b>Lognormal:</b> &mu; is the mean of ln(x) and &sigma; is the standard deviation of ln(x), numpy's usual <code>.std()</code>. Its log-likelihood adds up &minus;ln x &minus; ln &sigma; &minus; &frac12; ln(2&pi;) &minus; (ln x &minus; &mu;)&sup2; / (2&sigma;&sup2;) over the claims.</li>"
+ "<li><b>Exponential:</b> the rate is 1 / mean. Its log-likelihood is n ln(rate) &minus; rate &times; (sum of the claims).</li></ul>"
+ "<p>Compare them with <b>AIC</b> = 2k &minus; 2 &times; log-likelihood, where k is the number of parameters (2 for the lognormal, 1 for the exponential). The smaller AIC wins: <code>best</code> is <code>\"lognormal\"</code> or <code>\"exponential\"</code>.</p>",
+ [["claims", "numpy array: claim sizes"]],
+ [["mu", "lognormal mu"], ["sigma", "lognormal sigma"], ["rate", "exponential rate"], ["aic_lognormal", "the lognormal's AIC"], ["aic_exponential", "the exponential's AIC"], ["best", "the model with the smaller AIC"]],
+ "lx = np.log(claims)\nmu = ...\nsigma = ...\nrate = ...\nll_lognormal = ...\nll_exponential = ...\naic_lognormal = ...\naic_exponential = ...\nbest = ...\n",
+ "<p>Each log-likelihood is one array expression and a <code>.sum()</code>. <code>np.pi</code> is &pi;.</p>"
+ "<p>AIC charges 2 for every extra parameter, so a model only wins if it fits enough better to pay for it.</p>")
+DENSE_GOLD["mlefit"] = ["Two fits, two summed log-likelihoods, two AICs.", "mu, sigma = lx.mean(), lx.std(); ll = (-lx - np.log(sigma) - 0.5*np.log(2*np.pi) - (lx - mu)**2 / (2*sigma**2)).sum(); aic = 2k - 2*ll."]
+DENSE_NEEDS["mlefit"] = ["fitmom"]
+
+desk("permtest", "Did the new process help?", 8.0, "Testing: a permutation test",
+ "<p>Claims now go through a new process, and the claims team says it settles them faster. <code>old</code> and <code>new</code> hold days to settle for the same number of claims each way. Is the difference real, or luck?</p>"
+ "<p>A <b>permutation test</b> asks: if the process made no difference, the labels \"old\" and \"new\" would be arbitrary. So shuffle them and see how big a difference luck makes.</p>"
+ "<ul><li><code>diff</code> = mean of <code>new</code> minus mean of <code>old</code>.</li>"
+ "<li>Put the two together: <code>pooled = np.concatenate([old, new])</code>. For each of <code>sims</code> shuffles, put <code>pooled</code> in a random order, call the first <code>len(old)</code> \"old\" and the rest \"new\", and take the same difference.</li>"
+ "<li>To match the reviewers, shuffle with sort keys: <code>keys = np.random.default_rng(seed).random((sims, len(pooled)))</code>, one row per shuffle, and <code>pooled[keys[i].argsort()]</code> is shuffle i.</li>"
+ "<li>The p-value is the share of shuffled differences at least as far from 0 as <code>diff</code> (compare sizes with <code>abs</code>). Under 0.05 the verdict is <code>\"real\"</code>, otherwise <code>\"chance\"</code>.</li></ul>",
+ [["old", "numpy array: days to settle, old process"], ["new", "numpy array: days to settle, new process"], ["seed", "today's seed"], ["sims", "shuffles"]],
+ [["diff", "mean of new minus mean of old"], ["sim_diffs", "the difference for each shuffle"], ["p_value", "share of shuffles at least as extreme"], ["verdict", "\"real\" if p_value < 0.05, else \"chance\""]],
+ "pooled = np.concatenate([old, new])\nk = len(old)\nkeys = np.random.default_rng(seed).random((sims, len(pooled)))\ndiff = ...\nsim_diffs = ...\np_value = ...\nverdict = ...\n",
+ "<p><code>keys.argsort(axis=1)</code> shuffles every row at once, and <code>pooled[that]</code> gives a (sims, n) table of shuffles. Then slice the columns: <code>[:, :k]</code> and <code>[:, k:]</code>.</p>"
+ "<p>A loop over the shuffles works too, just slower.</p>")
+DENSE_GOLD["permtest"] = ["One argsort shuffles every row; two column slices give every difference.", "sh = pooled[keys.argsort(axis=1)]; sim_diffs = sh[:, k:].mean(axis=1) - sh[:, :k].mean(axis=1); (np.abs(sim_diffs) >= abs(diff)).mean()."]
+DENSE_NEEDS["permtest"] = ["chisq", "bootstrap"]
+
+desk("varback", "VaR backtest", 6.0, "Testing: counting VaR breaches, math.comb and a binomial tail",
+ "<p>The market risk team forecast a 99% Value at Risk (<code>var99</code>) every day for the last 250 days. A day whose <code>loss</code> is bigger than that day's VaR is an <b>exception</b>. A right model has a 1% chance of one each day.</p>"
+ "<ul><li>Count the exceptions; <code>expected</code> is 250 &times; 0.01.</li>"
+ "<li>The p-value is the chance of at least that many exceptions if the model is right. The chance of exactly i is C(250, i) 0.01<sup>i</sup> 0.99<sup>250&minus;i</sup>, and <code>math.comb(n, i)</code> is C(n, i). Add those up for i from the count to 250, or, with far fewer terms, take 1 minus the sum for i below the count.</li>"
+ "<li>The regulator's zones: <code>\"green\"</code> for up to 4 exceptions, <code>\"amber\"</code> for 5 to 9, <code>\"red\"</code> for 10 or more.</li></ul>",
+ [["loss", "numpy array: each day's loss, R million"], ["var99", "numpy array: each day's 99% VaR forecast"]],
+ [["n_exceptions", "days the loss beat the VaR"], ["expected", "exceptions a right model expects"], ["p_value", "chance of at least that many if the model is right"], ["zone", "\"green\", \"amber\" or \"red\""]],
+ "import math\n\nn = len(loss)\nn_exceptions = ...\nexpected = ...\np_value = ...\nzone = ...\n",
+ "<p><code>1 - sum(... for i in range(n_exceptions))</code> adds only a handful of terms. Mind the edge: \"at least\" includes the count itself, so the sum you take away stops just below it.</p>"
+ "<p>An <code>if</code>/<code>elif</code>/<code>else</code> picks the zone.</p>")
+DENSE_GOLD["varback"] = ["A mask's sum, a short sum for the complement, one if/elif.", "k = int((loss > var99).sum()); 1 - sum(math.comb(n, i) * 0.01**i * 0.99**(n - i) for i in range(k))."]
+DENSE_NEEDS["varback"] = ["chisq"]
+
+desk("corrcoef", "Which lines move together?", 6.0, "Correlation: np.corrcoef and the correlation matrix",
+ "<p>If two lines of business have bad months together, a bad month costs twice. Reinsurance wants to know which lines move together. <code>monthly</code> has 60 months of claims for five lines, one column each.</p>"
+ "<ul><li><code>corr</code>: the 5 by 5 correlation matrix, lines in the order of the columns.</li>"
+ "<li><code>top_pair</code>: the two different lines with the highest correlation, written like <code>\"Motor &amp; Home\"</code>, in column order.</li>"
+ "<li><code>n_strong</code>: how many pairs of different lines have a correlation over 0.5 (count each pair once).</li></ul>",
+ [["monthly", "DataFrame: one column per line, one row per month"]],
+ [["corr", "the correlation matrix"], ["top_pair", "\"Line A & Line B\" with the highest correlation"], ["n_strong", "pairs with correlation over 0.5"]],
+ "corr = ...\nnames = list(monthly.columns)\ntop_pair = ...\nn_strong = ...\n",
+ "<p>The diagonal is always 1 (every line matches itself), and the matrix is symmetric, so only the part above the diagonal is news.</p>"
+ "<p>Two loops over <code>i</code> and <code>j &gt; i</code> visit each pair once.</p>")
+DENSE_GOLD["corrcoef"] = ["One call for the matrix, then the part above the diagonal.", "corr = np.corrcoef(monthly.values.T); iu = np.triu_indices(5, 1); corr[iu].argmax() and (corr[iu] > 0.5).sum()."]
+
+desk("regress", "What drives motor claims?", 8.0, "Practice: multiple regression with np.linalg.lstsq",
+ "<p>Pricing thinks a driver's claims cost depends on their age, their car's value (R'000) and how far they drive (thousand km a year). Fit</p>"
+ "<p>claim_cost &asymp; b0 + b1 &times; age + b2 &times; car_value + b3 &times; km</p>"
+ "<p>by <b>least squares</b>, the b's that make the squared errors smallest:</p>"
+ "<ul><li>build <code>X</code> with a column of 1s, then age, car_value and km; <code>np.linalg.lstsq(X, y, rcond=None)[0]</code> gives the b's in that order;</li>"
+ "<li><code>r2</code> = 1 &minus; (sum of squared errors) / (sum of squared differences from the mean cost);</li>"
+ "<li><code>quote</code>: the fitted cost for <code>new_driver</code>.</li></ul>",
+ [["policies", "DataFrame: age, car_value, km, claim_cost"], ["new_driver", "a dict: age, value, km"]],
+ [["coef", "b0, b1, b2, b3"], ["r2", "the share of the variation the model explains"], ["quote", "the fitted cost for the new driver"]],
+ "y = policies[\"claim_cost\"].values\nX = ...\ncoef = np.linalg.lstsq(X, y, rcond=None)[0]\nr2 = ...\nquote = ...\n",
+ "<p><code>np.column_stack([np.ones(n), a, b, c])</code> puts arrays side by side as columns. <code>X @ coef</code> is every fitted cost at once: <code>@</code> multiplies a matrix by a vector.</p>"
+ "<p>Solving <code>(X.T @ X) b = X.T @ y</code> with <code>np.linalg.solve</code> gives the same b's.</p>")
+DENSE_GOLD["regress"] = ["One column_stack, one lstsq, one @ for the fit and one for the quote.", "X = np.column_stack([np.ones(len(y)), age, value, km]); res = y - X @ coef; quote = coef @ [1, age, value, km]."]
+DENSE_NEEDS["regress"] = ["corrcoef", "trend"]
+
+desk("corrsim", "Diversification", 9.0, "Practice: correlated simulation with a Cholesky factor",
+ "<p>Capital for two lines together is less than for each alone, because their bad years don't always come at once. How much less depends on their correlation, <code>rho</code>.</p>"
+ "<ul><li>Make correlated normals: <code>L = np.linalg.cholesky([[1, rho], [rho, 1]])</code>, then <code>z = rng.standard_normal((sims, 2)) @ L.T</code>.</li>"
+ "<li>Line A's loss is e<sup>mu_a + sigma_a &times; z[:, 0]</sup>; line B's is e<sup>mu_b + sigma_b &times; z[:, 1]</sup>.</li>"
+ "<li>The 1-in-200 loss of each (the 99.5th percentile) and of A + B together; the <code>benefit</code> is the two separate ones less the combined one.</li>"
+ "<li>Also report <code>realised_corr</code>, the correlation between the two columns of <code>z</code>, to check the draw.</li></ul>",
+ [["rho", "correlation between the lines"], ["mu_a", "line A's lognormal mu"], ["sigma_a", "line A's sigma"], ["mu_b", "line B's mu"], ["sigma_b", "line B's sigma"], ["seed", "today's seed"], ["sims", "years to simulate"]],
+ [["realised_corr", "correlation of the two columns of z"], ["var_a", "line A's 1-in-200 loss"], ["var_b", "line B's"], ["var_total", "the 1-in-200 loss of A + B"], ["benefit", "var_a + var_b - var_total"]],
+ "rng = np.random.default_rng(seed)\nL = np.linalg.cholesky([[1, rho], [rho, 1]])\nz = rng.standard_normal((sims, 2)) @ L.T\na = ...\nb = ...\nvar_a = ...\nvar_b = ...\nvar_total = ...\nbenefit = ...\nrealised_corr = ...\n",
+ "<p><code>L @ L.T</code> gives back the correlation matrix: that's why multiplying independent normals by it makes correlated ones.</p>"
+ "<p>Try <code>rho = 1</code> in the scratchpad: the benefit should be about 0.</p>")
+DENSE_GOLD["corrsim"] = ["Four lines after the draw.", "a = np.exp(mu_a + sigma_a * z[:, 0]); np.quantile(a, 0.995) for each and for a + b; np.corrcoef(z[:, 0], z[:, 1])[0, 1]."]
+DENSE_NEEDS["corrsim"] = ["corrcoef", "aggregate"]
+DENSE_HARDER.update({"corrsim", "permtest"})

@@ -10,7 +10,7 @@ STARTER = {d["id"]: d["starter"] for d in G["desks"]}
 ALL = "numpy,toolkit,pandas,matplotlib,pytest"
 OOP = ("products", "office", "launch", "portfolio", "propclass")   # classes: a few dozen ticks even done well
 BOSS = ("reconcile", "debitrun", "bordereau", "portfolio")   # chained bosses: a handful more lines
-WIDE = ("closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital")   # bosses that cover a whole stage
+WIDE = ("closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital", "varback")   # bosses that cover a whole stage, and a short sum of binomial terms
 SEQ = {d["id"] for d in G["desks"] if d.get("eff_lin")}       # row-at-a-time work: ticks grow with the rows
 SUPER = {d["id"] for d in G["desks"] if d.get("super")}       # super bosses: a few dozen lines even done well
 fails = []
@@ -30,7 +30,7 @@ for d in engine.DESKS:
                                      or d == "fstring" and r["ticks"] <= 40 or d in SUPER and r["ticks"] <= 80 or d in WIDE and r["ticks"] <= 60 or d in SEQ and r["ticks"] <= 60 * r["rows"] + 200), f"{d} fast n={n} day={day}: {r['ticks']} {r['error']} {[c['msg'] for c in r['checks'] if not c['ok']]}")
             w = run(d, day, n, WRONG[d])
             expect(not w["correct"], f"{d} wrong passed n={n} day={day}")
-        if d not in ("risk", "catastrophe", "orsa", "codereview", "testparam", "fstring", "superpandas", "linechart", "testfix", "seedpractice", "mcci", "chisq", "supersim", "capital", "bookobject", "recoveries") and n <= 3000:   # whole-table or simulation work: no row loop to measure
+        if d not in ("risk", "catastrophe", "orsa", "codereview", "testparam", "fstring", "superpandas", "linechart", "testfix", "seedpractice", "mcci", "chisq", "supersim", "capital", "bookobject", "recoveries", "nbcounts", "permtest", "varback", "corrcoef", "corrsim") and n <= 3000:   # whole-table or simulation work: no row loop to measure
             for day in (1, 9):
                 r = run(d, day, n, LOOP[d])
                 expect(r["correct"] and (r["ticks"] >= r["rows"] or d == "office"), f"{d} loop n={n} day={day}: {r['ticks']} {r['error']}")

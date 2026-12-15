@@ -100,7 +100,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims",
          "fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames",
          "pdquery", "pdcut", "gbtransform", "pdconcat", "fillgroup", "crosstab", "rolling", "resample", "fundpeak",
-         "propclass", "dunders", "classfactory", "typed3", "dataclass1", "dataclass2", "dcfield", "testparam"]
+         "propclass", "dunders", "classfactory", "typed3", "dataclass1", "dataclass2", "dcfield", "testparam",
+         "simmix", "nbcounts", "propci", "mlefit", "permtest", "varback", "corrcoef", "regress", "corrsim"]
 DENSE_FIRST = "bandfees"
 PENDING_DESKS = []
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
@@ -130,6 +131,7 @@ ROWS_CAP = ROWS_CAP + ("bankclose", "capital")
 ROWS_CAP = ROWS_CAP + ("fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames")
 ROWS_CAP = ROWS_CAP + ("rolling", "resample", "fundpeak")
 ROWS_CAP = ROWS_CAP + ("propclass", "dunders", "classfactory", "typed3", "dataclass1", "dataclass2", "dcfield", "testparam")
+ROWS_CAP = ROWS_CAP + ("simmix", "nbcounts", "propci", "mlefit", "permtest", "varback", "corrcoef", "regress", "corrsim")
 ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -2106,7 +2108,7 @@ DENSE_DESKS = set(DESKS[DESKS.index(DENSE_FIRST):]) | set(PENDING_DESKS)
 
 
 def _make_dense(desk, day, n, event, rng, erng, m, q, qs):
-    for f in (_dense_lookups, _dense_numpy, _dense_toolkit, _dense_pandas, _dense_oop):
+    for f in (_dense_lookups, _dense_numpy, _dense_toolkit, _dense_pandas, _dense_oop, _dense_sim):
         r = f(desk, rng, m, q)
         if r is not None:
             return r
@@ -2621,6 +2623,15 @@ SPEC = {
     "dataclass2": [("Band", "obj"), ("n_uncovered", "int"), ("total_rate", "num")],
     "dcfield": [("ClaimFile", "obj"), ("n_files", "int"), ("biggest_file", "str")],
     "testparam": [("tests", "tests")],
+    "simmix": [("n_by_type", "arr"), ("cost_by_type", "arr"), ("top_type", "str")],
+    "nbcounts": [("mean_nb", "num"), ("var_nb", "num"), ("p_over_nb", "num"), ("p_over_po", "num")],
+    "propci": [("p_hat", "num"), ("se", "num"), ("ci_low", "num"), ("ci_high", "num"), ("n_needed", "int")],
+    "mlefit": [("mu", "num"), ("sigma", "num"), ("rate", "num"), ("aic_lognormal", "num"), ("aic_exponential", "num"), ("best", "str")],
+    "permtest": [("diff", "num"), ("sim_diffs", "arr"), ("p_value", "num"), ("verdict", "str")],
+    "varback": [("n_exceptions", "int"), ("expected", "num"), ("p_value", "prob"), ("zone", "str")],
+    "corrcoef": [("corr", "arr"), ("top_pair", "str"), ("n_strong", "int")],
+    "regress": [("coef", "arr"), ("r2", "num"), ("quote", "num")],
+    "corrsim": [("realised_corr", "num"), ("var_a", "num"), ("var_b", "num"), ("var_total", "num"), ("benefit", "num")],
     "referrals": [("refer", "arr"), ("n_refer", "int"), ("refer_cover", "num")],
     "riskclass": [("n_preferred", "int"), ("n_standard", "int"), ("n_rated", "int"), ("rated_share", "num")],
     "outliers": [("limit", "num"), ("n_outliers", "int"), ("typical_mean", "num"), ("outlier_share", "num")],
@@ -4682,3 +4693,158 @@ def check_typedopt(ns, name, exp):
 
 CUSTOM["obj"] = check_obj
 CUSTOM["typedopt"] = check_typedopt
+
+
+# ---- stage 7 top-up: simulation and statistics
+SIM_DENSE = ("simmix", "nbcounts", "propci", "mlefit", "permtest", "varback", "corrcoef", "regress", "corrsim")
+CLAIM_TYPES = ["Theft", "Fire", "Water", "Storm", "Liability"]
+LINES5 = ["Motor", "Home", "Crop", "Travel", "Liability"]
+
+
+def binom_tail(k, n, p):
+    """P(X >= k) for X ~ Binomial(n, p)."""
+    import math
+    return float(sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k, n + 1)))
+
+
+def _dense_sim(desk, rng, m, q):
+    if desk not in SIM_DENSE:
+        return None
+    from statistics import NormalDist
+    if desk == "simmix":
+        probs = np.round(rng.dirichlet(np.full(5, 3.0)) * 0.95 + 0.01, 3)
+        probs[-1] = np.round(1 - probs[:-1].sum(), 3)
+        mean_size = np.round(rng.uniform(4_000, 60_000, 5), -2)
+        seed = int(rng.integers(1000, 10_000))
+        r = np.random.default_rng(seed)
+        kind = r.choice(5, m, p=probs)
+        size = r.exponential(1.0, m) * mean_size[kind]
+        nb = np.bincount(kind, minlength=5).astype(float)
+        cb = np.bincount(kind, weights=size, minlength=5)
+        return ({"types": list(CLAIM_TYPES), "probs": probs, "mean_size": mean_size, "seed": seed, "n_claims": m},
+                {"n_by_type": nb, "cost_by_type": cb, "top_type": CLAIM_TYPES[int(cb.argmax())]})
+    if desk == "nbcounts":
+        lam = float(np.round(rng.uniform(15, 40), 1))
+        rr = float(rng.choice([2.0, 3.0, 5.0, 8.0]))
+        p = rr / (rr + lam)                      # same mean as the Poisson: r(1 - p)/p = lam
+        thr = int(np.ceil(lam * rng.uniform(1.3, 1.7)))
+        seed = int(rng.integers(1000, 10_000))
+        sims = 10_000
+        r = np.random.default_rng(seed)
+        nb = r.negative_binomial(rr, p, sims)
+        po = r.poisson(lam, sims)
+        return ({"r": rr, "p": p, "lam": lam, "threshold": thr, "seed": seed, "sims": sims},
+                {"mean_nb": float(nb.mean()), "var_nb": float(nb.var(ddof=1)),
+                 "p_over_nb": float((nb > thr).mean()), "p_over_po": float((po > thr).mean())})
+    if desk == "propci":
+        rate = rng.uniform(0.04, 0.2)
+        lapsed = (rng.random(m) < rate).astype(np.int64)
+        if lapsed.sum() == 0:
+            lapsed[0] = 1
+        margin = float(rng.choice([0.005, 0.01, 0.02]))
+        ph = lapsed.mean()
+        se = np.sqrt(ph * (1 - ph) / m)
+        z = NormalDist().inv_cdf(0.975)
+        return ({"lapsed": lapsed, "margin": margin},
+                {"p_hat": float(ph), "se": float(se), "ci_low": float(ph - z * se), "ci_high": float(ph + z * se),
+                 "n_needed": int(np.ceil(z ** 2 * ph * (1 - ph) / margin ** 2))})
+    if desk == "mlefit":
+        if rng.random() < 0.5:
+            x = rng.lognormal(np.log(rng.uniform(8_000, 25_000)), rng.uniform(0.6, 1.2), m)
+        else:
+            x = rng.exponential(rng.uniform(8_000, 25_000), m)
+        x = np.round(np.maximum(x, 1.0), 2)
+        lx = np.log(x)
+        mu, sg = lx.mean(), lx.std()
+        rate = 1 / x.mean()
+        ll_ln = float((-lx - np.log(sg) - 0.5 * np.log(2 * np.pi) - (lx - mu) ** 2 / (2 * sg ** 2)).sum())
+        ll_ex = float(m * np.log(rate) - rate * x.sum())
+        a_ln, a_ex = 4 - 2 * ll_ln, 2 - 2 * ll_ex
+        return ({"claims": x},
+                {"mu": float(mu), "sigma": float(sg), "rate": float(rate), "aic_lognormal": a_ln, "aic_exponential": a_ex,
+                 "best": "lognormal" if a_ln < a_ex else "exponential"})
+    if desk == "permtest":
+        k = max(30, min(m // 2, 300))
+        base = rng.uniform(20, 40)
+        eff = 0.0 if rng.random() < 0.5 else rng.uniform(0.12, 0.25) * base
+        old = np.round(rng.gamma(4.0, base / 4, k), 1)
+        new = np.round(rng.gamma(4.0, (base - eff) / 4, k), 1)
+        seed = int(rng.integers(1000, 10_000))
+        sims = 2000
+        diff = new.mean() - old.mean()
+        pooled = np.concatenate([old, new])
+        idx = np.random.default_rng(seed).random((sims, 2 * k)).argsort(axis=1)
+        sh = pooled[idx]
+        d = sh[:, k:].mean(axis=1) - sh[:, :k].mean(axis=1)
+        p = float((np.abs(d) >= abs(diff)).mean())
+        return ({"old": old, "new": new, "seed": seed, "sims": sims},
+                {"diff": float(diff), "sim_diffs": d, "p_value": p, "verdict": "real" if p < 0.05 else "chance"})
+    if desk == "varback":
+        n = 250
+        sd = np.round(rng.uniform(1.0, 3.0, n), 2)          # the model's daily standard deviation, R million
+        var99 = np.round(2.326 * sd, 3)
+        f = float(rng.choice([1.0, 1.0, 1.1, 1.2, 1.35]))
+        loss = np.round(rng.normal(0, sd * f), 3)
+        k = int((loss > var99).sum())
+        zone = "green" if k <= 4 else ("amber" if k <= 9 else "red")
+        return ({"loss": loss, "var99": var99},
+                {"n_exceptions": k, "expected": 2.5, "p_value": binom_tail(k, n, 0.01), "zone": zone})
+    if desk == "corrcoef":
+        months = 60
+        common = rng.normal(0, 1, months)
+        load = rng.choice([0.0, 0.3, 0.6], 5)
+        load[rng.choice(5, 2, replace=False)] = [0.9, 0.85]
+        base = rng.uniform(200, 900, 5)
+        raw = load * common[:, None] + np.sqrt(1 - load ** 2) * rng.normal(0, 1, (months, 5))
+        data = np.round(base * (1 + 0.15 * raw), 1)
+        import pandas as pd
+        df = pd.DataFrame(data, columns=LINES5)
+        c = np.corrcoef(data.T)
+        iu = np.triu_indices(5, 1)
+        j = int(c[iu].argmax())
+        a, b = iu[0][j], iu[1][j]
+        return ({"monthly": df}, {"corr": c, "top_pair": f"{LINES5[a]} & {LINES5[b]}", "n_strong": int((c[iu] > 0.5).sum())})
+    if desk == "regress":
+        import pandas as pd
+        age = rng.integers(18, 75, m).astype(float)
+        value = np.round(rng.lognormal(np.log(250), 0.5, m), 1)
+        km = np.round(rng.uniform(5, 40, m), 1)
+        b = np.array([rng.uniform(2000, 4000), -rng.uniform(15, 35), rng.uniform(4, 9), rng.uniform(40, 90)])
+        cost = np.round(b[0] + b[1] * age + b[2] * value + b[3] * km + rng.normal(0, 900, m), 2)
+        new = {"age": float(rng.integers(19, 30)), "value": float(np.round(rng.uniform(150, 450), -1)), "km": float(rng.integers(10, 35))}
+        X = np.column_stack([np.ones(m), age, value, km])
+        coef = np.linalg.lstsq(X, cost, rcond=None)[0]
+        res = cost - X @ coef
+        r2 = 1 - (res ** 2).sum() / ((cost - cost.mean()) ** 2).sum()
+        quote = coef @ np.array([1.0, new["age"], new["value"], new["km"]])
+        return ({"policies": pd.DataFrame({"age": age, "car_value": value, "km": km, "claim_cost": cost}), "new_driver": new},
+                {"coef": coef, "r2": float(r2), "quote": float(quote)})
+    if desk == "corrsim":
+        rho = float(rng.choice([0.0, 0.25, 0.5, 0.75]))
+        mu_a, s_a = float(np.round(np.log(rng.uniform(20, 60)), 3)), float(np.round(rng.uniform(0.3, 0.6), 2))
+        mu_b, s_b = float(np.round(np.log(rng.uniform(10, 40)), 3)), float(np.round(rng.uniform(0.4, 0.8), 2))
+        seed = int(rng.integers(1000, 10_000))
+        sims = 20_000
+        L = np.linalg.cholesky(np.array([[1.0, rho], [rho, 1.0]]))
+        z = np.random.default_rng(seed).standard_normal((sims, 2)) @ L.T
+        a = np.exp(mu_a + s_a * z[:, 0])
+        b = np.exp(mu_b + s_b * z[:, 1])
+        va, vb, vt = (float(np.quantile(v, 0.995)) for v in (a, b, a + b))
+        return ({"rho": rho, "mu_a": mu_a, "sigma_a": s_a, "mu_b": mu_b, "sigma_b": s_b, "seed": seed, "sims": sims},
+                {"realised_corr": float(np.corrcoef(z[:, 0], z[:, 1])[0, 1]), "var_a": va, "var_b": vb, "var_total": vt,
+                 "benefit": va + vb - vt})
+
+
+def check_prob(ns, name, exp):
+    """A small probability: compared by its relative size, so 1e-9 and 7e-9 don't count as the same."""
+    exp = exp[name]
+    ok, msg = check_num(ns, name, exp)
+    if not ok:
+        return ok, msg
+    f = float(np.asarray(ns[name]).reshape(-1)[0])
+    if abs(f - float(exp)) <= 1e-12 + 1e-6 * abs(float(exp)):
+        return True, msg
+    return False, f"`{name}` came out as {_fmt(f)}, which is close to the books but not the same: check where the sum starts and stops."
+
+
+CUSTOM["prob"] = check_prob

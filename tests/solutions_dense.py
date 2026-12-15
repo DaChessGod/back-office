@@ -1120,3 +1120,294 @@ def test_negative():
         commission(-1, 1)
 """
 _add("testparam", loop=_TP, fast=_TP, wrong=_TP.replace("(5, 0.1), ", ""))
+
+# ---- stage 7: simulation and statistics
+_add("simmix",
+loop="""rng = np.random.default_rng(seed)
+kind = rng.choice(5, n_claims, p=probs)
+size = rng.exponential(1.0, n_claims)
+n_by_type = [0, 0, 0, 0, 0]
+cost_by_type = [0, 0, 0, 0, 0]
+for i in range(n_claims):
+    k = kind[i]
+    n_by_type[k] += 1
+    cost_by_type[k] += size[i] * mean_size[k]
+best = 0
+for k in range(5):
+    if cost_by_type[k] > cost_by_type[best]:
+        best = k
+top_type = types[best]
+""",
+fast="""rng = np.random.default_rng(seed)
+kind = rng.choice(5, n_claims, p=probs)
+size = rng.exponential(1.0, n_claims) * mean_size[kind]
+n_by_type = np.bincount(kind, minlength=5)
+cost_by_type = np.bincount(kind, weights=size, minlength=5)
+top_type = types[cost_by_type.argmax()]
+""",
+wrong="""rng = np.random.default_rng(seed)
+size = rng.exponential(1.0, n_claims)
+kind = rng.choice(5, n_claims, p=probs)
+size = size * mean_size[kind]
+n_by_type = np.bincount(kind, minlength=5)
+cost_by_type = np.bincount(kind, weights=size, minlength=5)
+top_type = types[cost_by_type.argmax()]
+""")
+
+_add("nbcounts",
+loop="""rng = np.random.default_rng(seed)
+nb = rng.negative_binomial(r, p, sims)
+po = rng.poisson(lam, sims)
+over_nb = 0
+over_po = 0
+for i in range(sims):
+    if nb[i] > threshold:
+        over_nb += 1
+    if po[i] > threshold:
+        over_po += 1
+mean_nb = nb.mean()
+var_nb = nb.var(ddof=1)
+p_over_nb = over_nb / sims
+p_over_po = over_po / sims
+""",
+fast="""rng = np.random.default_rng(seed)
+nb = rng.negative_binomial(r, p, sims)
+po = rng.poisson(lam, sims)
+mean_nb, var_nb = nb.mean(), nb.var(ddof=1)
+p_over_nb = (nb > threshold).mean()
+p_over_po = (po > threshold).mean()
+""",
+wrong="""rng = np.random.default_rng(seed)
+nb = rng.negative_binomial(r, p, sims)
+po = rng.poisson(lam, sims)
+mean_nb, var_nb = nb.mean(), nb.var(ddof=1)
+p_over_nb = (nb >= threshold).mean()
+p_over_po = (po >= threshold).mean()
+""")
+
+_add("propci",
+loop="""from statistics import NormalDist
+import math
+
+z = NormalDist().inv_cdf(0.975)
+n = 0
+k = 0
+for x in lapsed:
+    n += 1
+    k += x
+p_hat = k / n
+se = math.sqrt(p_hat * (1 - p_hat) / n)
+ci_low = p_hat - z * se
+ci_high = p_hat + z * se
+n_needed = math.ceil(z ** 2 * p_hat * (1 - p_hat) / margin ** 2)
+""",
+fast="""from statistics import NormalDist
+
+z = NormalDist().inv_cdf(0.975)
+p_hat = lapsed.mean()
+se = np.sqrt(p_hat * (1 - p_hat) / len(lapsed))
+ci_low, ci_high = p_hat - z * se, p_hat + z * se
+n_needed = int(np.ceil(z ** 2 * p_hat * (1 - p_hat) / margin ** 2))
+""",
+wrong="""p_hat = lapsed.mean()
+se = np.sqrt(p_hat * (1 - p_hat) / len(lapsed))
+ci_low, ci_high = p_hat - 2 * se, p_hat + 2 * se
+n_needed = int(np.ceil(4 * p_hat * (1 - p_hat) / margin ** 2))
+""")
+
+_add("mlefit",
+loop="""import math
+
+n = len(claims)
+s = 0
+sl = 0
+for x in claims:
+    s += x
+    sl += math.log(x)
+mu = sl / n
+ss = 0
+for x in claims:
+    ss += (math.log(x) - mu) ** 2
+sigma = math.sqrt(ss / n)
+rate = n / s
+ll = 0
+for x in claims:
+    lx = math.log(x)
+    ll += -lx - math.log(sigma) - 0.5 * math.log(2 * math.pi) - (lx - mu) ** 2 / (2 * sigma ** 2)
+aic_lognormal = 4 - 2 * ll
+aic_exponential = 2 - 2 * (n * math.log(rate) - rate * s)
+if aic_lognormal < aic_exponential:
+    best = "lognormal"
+else:
+    best = "exponential"
+""",
+fast="""lx = np.log(claims)
+mu, sigma, rate = lx.mean(), lx.std(), 1 / claims.mean()
+ll = (-lx - np.log(sigma) - 0.5 * np.log(2 * np.pi) - (lx - mu) ** 2 / (2 * sigma ** 2)).sum()
+aic_lognormal = 4 - 2 * ll
+aic_exponential = 2 - 2 * (len(claims) * np.log(rate) - rate * claims.sum())
+best = "lognormal" if aic_lognormal < aic_exponential else "exponential"
+""",
+wrong="""lx = np.log(claims)
+mu, sigma, rate = lx.mean(), lx.std(ddof=1), 1 / claims.mean()
+ll = (-lx - np.log(sigma) - 0.5 * np.log(2 * np.pi) - (lx - mu) ** 2 / (2 * sigma ** 2)).sum()
+aic_lognormal = 4 - 2 * ll
+aic_exponential = 2 - 2 * (len(claims) * np.log(rate) - rate * claims.sum())
+best = "lognormal" if aic_lognormal < aic_exponential else "exponential"
+""")
+
+_add("permtest",
+loop="""pooled = np.concatenate([old, new])
+k = len(old)
+keys = np.random.default_rng(seed).random((sims, len(pooled)))
+diff = new.mean() - old.mean()
+sim_diffs = []
+extreme = 0
+for i in range(sims):
+    sh = pooled[keys[i].argsort()]
+    d = sh[k:].mean() - sh[:k].mean()
+    sim_diffs.append(d)
+    if abs(d) >= abs(diff):
+        extreme += 1
+p_value = extreme / sims
+if p_value < 0.05:
+    verdict = "real"
+else:
+    verdict = "chance"
+""",
+fast="""pooled = np.concatenate([old, new])
+k = len(old)
+sh = pooled[np.random.default_rng(seed).random((sims, len(pooled))).argsort(axis=1)]
+diff = new.mean() - old.mean()
+sim_diffs = sh[:, k:].mean(axis=1) - sh[:, :k].mean(axis=1)
+p_value = (np.abs(sim_diffs) >= abs(diff)).mean()
+verdict = "real" if p_value < 0.05 else "chance"
+""",
+wrong="""pooled = np.concatenate([old, new])
+k = len(old)
+sh = pooled[np.random.default_rng(seed).random((sims, len(pooled))).argsort(axis=1)]
+diff = new.mean() - old.mean()
+sim_diffs = sh[:, k:].mean(axis=1) - sh[:, :k].mean(axis=1)
+p_value = (sim_diffs >= diff).mean()
+verdict = "real" if p_value < 0.05 else "chance"
+""")
+
+_add("varback",
+loop="""import math
+
+n = len(loss)
+n_exceptions = 0
+for i in range(n):
+    if loss[i] > var99[i]:
+        n_exceptions += 1
+expected = n * 0.01
+p_value = 0
+for i in range(n_exceptions, n + 1):
+    p_value += math.comb(n, i) * 0.01 ** i * 0.99 ** (n - i)
+if n_exceptions <= 4:
+    zone = "green"
+elif n_exceptions <= 9:
+    zone = "amber"
+else:
+    zone = "red"
+""",
+fast="""import math
+
+n = len(loss)
+n_exceptions = int((loss > var99).sum())
+expected = n * 0.01
+p_value = 1 - sum(math.comb(n, i) * 0.01 ** i * 0.99 ** (n - i) for i in range(n_exceptions))
+zone = "green" if n_exceptions <= 4 else "amber" if n_exceptions <= 9 else "red"
+""",
+wrong="""import math
+
+n = len(loss)
+n_exceptions = int((loss > var99).sum())
+expected = n * 0.01
+p_value = 1 - sum(math.comb(n, i) * 0.01 ** i * 0.99 ** (n - i) for i in range(n_exceptions + 1))
+zone = "green" if n_exceptions <= 4 else "amber" if n_exceptions <= 9 else "red"
+""")
+
+_add("corrcoef",
+loop="""corr = np.corrcoef(monthly.values.T)
+names = list(monthly.columns)
+best = -2
+top_pair = ""
+n_strong = 0
+for i in range(5):
+    for j in range(i + 1, 5):
+        if corr[i, j] > best:
+            best = corr[i, j]
+            top_pair = names[i] + " & " + names[j]
+        if corr[i, j] > 0.5:
+            n_strong += 1
+""",
+fast="""corr = np.corrcoef(monthly.values.T)
+iu = np.triu_indices(5, 1)
+j = corr[iu].argmax()
+top_pair = f"{monthly.columns[iu[0][j]]} & {monthly.columns[iu[1][j]]}"
+n_strong = int((corr[iu] > 0.5).sum())
+""",
+wrong="""corr = np.corrcoef(monthly.values.T)
+iu = np.triu_indices(5, 1)
+j = corr[iu].argmax()
+top_pair = f"{monthly.columns[iu[0][j]]} & {monthly.columns[iu[1][j]]}"
+n_strong = int((corr > 0.5).sum())
+""")
+
+_add("regress",
+loop="""y = policies["claim_cost"].values
+rows = []
+for a, v, k in zip(policies["age"], policies["car_value"], policies["km"]):
+    rows.append([1.0, a, v, k])
+X = np.array(rows)
+coef = np.linalg.lstsq(X, y, rcond=None)[0]
+sse = 0
+sst = 0
+ybar = y.mean()
+for i in range(len(y)):
+    fit = coef[0] + coef[1] * X[i, 1] + coef[2] * X[i, 2] + coef[3] * X[i, 3]
+    sse += (y[i] - fit) ** 2
+    sst += (y[i] - ybar) ** 2
+r2 = 1 - sse / sst
+quote = coef[0] + coef[1] * new_driver["age"] + coef[2] * new_driver["value"] + coef[3] * new_driver["km"]
+""",
+fast="""y = policies["claim_cost"].values
+X = np.column_stack([np.ones(len(y)), policies["age"], policies["car_value"], policies["km"]])
+coef = np.linalg.lstsq(X, y, rcond=None)[0]
+r2 = 1 - ((y - X @ coef) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+quote = coef @ [1, new_driver["age"], new_driver["value"], new_driver["km"]]
+""",
+wrong="""y = policies["claim_cost"].values
+X = np.column_stack([policies["age"], policies["car_value"], policies["km"]])
+coef = np.linalg.lstsq(X, y, rcond=None)[0]
+r2 = 1 - ((y - X @ coef) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+quote = coef @ [new_driver["age"], new_driver["value"], new_driver["km"]]
+""")
+
+_add("corrsim",
+loop="""rng = np.random.default_rng(seed)
+L = np.linalg.cholesky([[1, rho], [rho, 1]])
+z = rng.standard_normal((sims, 2)) @ L.T
+a = np.exp(mu_a + sigma_a * z[:, 0])
+b = np.exp(mu_b + sigma_b * z[:, 1])
+var_a = np.quantile(a, 0.995)
+var_b = np.quantile(b, 0.995)
+var_total = np.quantile(a + b, 0.995)
+benefit = var_a + var_b - var_total
+realised_corr = np.corrcoef(z[:, 0], z[:, 1])[0, 1]
+""",
+fast="""rng = np.random.default_rng(seed)
+z = rng.standard_normal((sims, 2)) @ np.linalg.cholesky([[1, rho], [rho, 1]]).T
+a, b = np.exp(mu_a + sigma_a * z[:, 0]), np.exp(mu_b + sigma_b * z[:, 1])
+var_a, var_b, var_total = np.quantile(a, 0.995), np.quantile(b, 0.995), np.quantile(a + b, 0.995)
+benefit = var_a + var_b - var_total
+realised_corr = np.corrcoef(z[:, 0], z[:, 1])[0, 1]
+""",
+wrong="""rng = np.random.default_rng(seed)
+z = rng.standard_normal((sims, 2)) @ np.linalg.cholesky([[1, rho], [rho, 1]]).T
+a, b = np.exp(mu_a + sigma_a * z[:, 0]), np.exp(mu_b + sigma_b * z[:, 1])
+var_a, var_b, var_total = np.percentile(a, 0.995), np.percentile(b, 0.995), np.percentile(a + b, 0.995)
+benefit = var_a + var_b - var_total
+realised_corr = np.corrcoef(z[:, 0], z[:, 1])[0, 1]
+""")

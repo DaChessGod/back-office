@@ -1736,3 +1736,153 @@ for _s in REFERENCE:
             ("fig, ax = plt.subplots()\nax.scatter([30, 40, 50], [1.6, 2.9, 5.6])\nax.axhline(3, color=\"red\", linestyle=\"--\")\nfig", "A scatter plot and a line across at 3."),
             ("fig, (a, b) = plt.subplots(1, 2, figsize=(8, 3))\na.plot([1, 2, 3])\nb.bar([1, 2], [3, 4])\nfig", "Two charts side by side."),
         ]
+
+
+# ---- stage 7 top-up: simulation and statistics
+LESSONS.update({
+"simmix": [
+ step("Picks with their own chances",
+  "<p><code>rng.choice(k, n, p=probs)</code> draws n positions from 0 to k&minus;1, where position i comes up with chance <code>probs[i]</code>. The chances must add up to 1. Use the positions to look things up: names, sizes, rates.</p>"
+  "<p><code>rng.exponential(scale, n)</code> draws waiting times or sizes that average <code>scale</code>: lots of small ones and a long tail.</p>",
+  "rng = np.random.default_rng(1)\nk = rng.choice(3, 10, p=[0.7, 0.2, 0.1])\nprint(k)\nprint(np.array([\"small\", \"medium\", \"big\"])[k])\nrng.exponential(1000, 5).round()\n",
+  "<p>Make <code>expected_cost</code>: the average cost of one claim, the sum of each kind's chance times its average size.</p>",
+  "abs(expected_cost - float((probs * mean_size).sum())) < 1e-6",
+  "expected_cost = (probs * mean_size).sum()"),
+],
+"nbcounts": [
+ step("When counts bunch up",
+  "<p>A Poisson count's variance equals its mean. Real claim counts often have more variance than that (<b>overdispersion</b>): some months a storm brings dozens of claims at once. The <b>negative binomial</b> keeps the same mean but adds spread: with parameters r and p its mean is r(1&minus;p)/p and its variance is that over p.</p>",
+  "rng = np.random.default_rng(1)\nnb = rng.negative_binomial(3, 3 / (3 + 20), 10000)\npo = rng.poisson(20, 10000)\nprint(nb.mean(), nb.var())\nprint(po.mean(), po.var())\n",
+  "<p>Make <code>var_theory</code>: the negative binomial's variance from today's <code>r</code> and <code>p</code>, r(1&minus;p)/p&sup2;.</p>",
+  "abs(var_theory - r * (1 - p) / p ** 2) < 1e-6",
+  "var_theory = r * (1 - p) / p ** 2"),
+],
+"propci": [
+ step("A proportion is a mean of 0s and 1s",
+  "<p>The share of policies that lapsed is the mean of a 0/1 column, so the same idea as a simulated mean applies: it has a standard error, here &radic;(p(1&minus;p)/n), and a 95% interval of about 1.96 standard errors either side.</p>"
+  "<p><code>NormalDist().inv_cdf(q)</code> gives the exact multiplier for any level: 0.975 for 95%, 0.995 for 99%.</p>",
+  "from statistics import NormalDist\nprint(NormalDist().inv_cdf(0.975))\nprint(NormalDist().inv_cdf(0.995))\nx = np.array([1, 0, 0, 1, 0])\nx.mean(), np.sqrt(x.mean() * (1 - x.mean()) / len(x))\n",
+  "<p>Make <code>n_lapsed</code>: how many policies lapsed.</p>",
+  "int(n_lapsed) == int(lapsed.sum())",
+  "n_lapsed = lapsed.sum()"),
+],
+"mlefit": [
+ step("Most likely parameters",
+  "<p><b>Maximum likelihood</b> picks the parameters that give the data the highest probability. For many models the answer is a simple formula: an exponential's rate is 1 / mean, and a lognormal's &mu; and &sigma; are the mean and standard deviation of the logs.</p>"
+  "<p>The <b>log-likelihood</b> adds up the log of each data point's density. Bigger is better, and <b>AIC</b> = 2k &minus; 2 &times; log-likelihood turns it into a score where smaller is better, with a charge for each parameter.</p>",
+  "x = np.array([1000.0, 2500.0, 800.0, 12000.0])\nlx = np.log(x)\nprint(lx.mean(), lx.std())\nrate = 1 / x.mean()\nlen(x) * np.log(rate) - rate * x.sum()\n",
+  "<p>Make <code>median_claim</code>: the median of <code>claims</code>. For a lognormal it should be close to e<sup>&mu;</sup>.</p>",
+  "abs(median_claim - float(np.median(claims))) < 1e-6",
+  "median_claim = np.median(claims)"),
+],
+"permtest": [
+ step("Shuffling the labels",
+  "<p>A <b>permutation test</b> needs no formula. If the two groups are really the same, any split of the pooled values is as likely as the real one. Shuffle many times, recompute the difference, and see how often luck alone gets as far from 0 as the real difference did.</p>"
+  "<p>Sorting random keys is a way to shuffle that numpy can do a whole table at a time: <code>keys.argsort(axis=1)</code> gives every row its own random order.</p>",
+  "rng = np.random.default_rng(1)\nv = np.array([10, 20, 30, 40])\nkeys = rng.random((3, 4))\nprint(keys.argsort(axis=1))\nv[keys.argsort(axis=1)]\n",
+  "<p>Make <code>gap</code>: the mean of <code>old</code> minus the mean of <code>new</code>, how many days faster the new process looks.</p>",
+  "abs(gap - float(old.mean() - new.mean())) < 1e-9",
+  "gap = old.mean() - new.mean()"),
+],
+"varback": [
+ step("Exactly i out of n",
+  "<p>If each day has chance p of an exception, the number of exceptions in n days is <b>binomial</b>. The chance of exactly i is C(n, i) p<sup>i</sup> (1&minus;p)<sup>n&minus;i</sup>, where <code>math.comb(n, i)</code> counts the ways to choose which i days.</p>"
+  "<p>The chances for every i from 0 to n add up to 1, so \"at least k\" is 1 minus \"fewer than k\".</p>",
+  "import math\nprint(math.comb(5, 2))\nprint([round(math.comb(10, i) * 0.1 ** i * 0.9 ** (10 - i), 4) for i in range(4)])\nsum(math.comb(10, i) * 0.1 ** i * 0.9 ** (10 - i) for i in range(11))\n",
+  "<p>Make <code>worst_day</code>: the biggest single <code>loss</code>.</p>",
+  "abs(worst_day - float(loss.max())) < 1e-9",
+  "worst_day = loss.max()"),
+],
+"corrcoef": [
+ step("Correlation",
+  "<p>The <b>correlation</b> of two columns measures how well a straight line ties them together: 1 means they rise together exactly, &minus;1 that one falls as the other rises, 0 no straight-line link. It ignores scale, so rands and counts compare fine.</p>"
+  "<p><code>np.corrcoef(x, y)</code> gives a 2 by 2 matrix; the number you want is at <code>[0, 1]</code>.</p>",
+  "x = np.array([1.0, 2.0, 3.0, 4.0])\nprint(np.corrcoef(x, 2 * x + 1)[0, 1])\nprint(np.corrcoef(x, -x)[0, 1])\nnp.corrcoef(x, np.array([2.0, 1.0, 4.0, 3.0]))\n",
+  "<p>Make <code>motor_home</code>: the correlation between the <code>Motor</code> and <code>Home</code> columns of <code>monthly</code>, one number.</p>",
+  "abs(motor_home - float(np.corrcoef(monthly['Motor'], monthly['Home'])[0, 1])) < 1e-9",
+  "motor_home = np.corrcoef(monthly[\"Motor\"], monthly[\"Home\"])[0, 1]"),
+ step("The whole matrix at once",
+  "<p>Give <code>np.corrcoef</code> a table with one <i>row</i> per variable and it gives every pair at once: entry [i, j] is the correlation of variable i with variable j. A DataFrame has one <i>column</i> per variable, so pass <code>df.values.T</code>, or use pandas' own <code>df.corr()</code>.</p>"
+  "<p><code>np.triu_indices(k, 1)</code> gives the rows and columns of the cells above the diagonal: each pair once, no line paired with itself.</p>",
+  "df = pd.DataFrame({\"a\": [1.0, 2, 3, 4], \"b\": [2.0, 4, 5, 9], \"c\": [4.0, 3, 2, 2]})\nc = np.corrcoef(df.values.T)\nprint(c.round(2))\niu = np.triu_indices(3, 1)\nprint(iu)\nc[iu].round(2)\n"),
+],
+"regress": [
+ step("Least squares with more than one input",
+  "<p><code>np.polyfit</code> fits a line through one input. With several inputs, build a matrix <code>X</code> with one column per input plus a column of 1s for the constant, and <code>np.linalg.lstsq(X, y, rcond=None)[0]</code> finds the coefficients that make the squared errors smallest.</p>"
+  "<p><code>X @ coef</code> multiplies each row of X by the coefficients and adds up: every fitted value at once.</p>",
+  "x1 = np.array([1.0, 2, 3, 4])\nx2 = np.array([0.0, 1, 0, 1])\ny = 5 + 2 * x1 + 3 * x2\nX = np.column_stack([np.ones(4), x1, x2])\ncoef = np.linalg.lstsq(X, y, rcond=None)[0]\nprint(coef.round(6))\nX @ coef\n",
+  "<p>Make <code>avg_cost</code>: the average <code>claim_cost</code> in <code>policies</code>. It's what a model with only the constant would predict.</p>",
+  "abs(avg_cost - float(policies['claim_cost'].mean())) < 1e-6",
+  "avg_cost = policies[\"claim_cost\"].mean()"),
+],
+"corrsim": [
+ step("Making draws move together",
+  "<p>Independent normals have correlation 0. Multiply them by the <b>Cholesky factor</b> of a correlation matrix and they get exactly that correlation: <code>np.linalg.cholesky(C)</code> gives a lower-triangular L with L @ L.T = C.</p>",
+  "C = np.array([[1.0, 0.8], [0.8, 1.0]])\nL = np.linalg.cholesky(C)\nprint(L)\nz = np.random.default_rng(1).standard_normal((10000, 2)) @ L.T\nnp.corrcoef(z[:, 0], z[:, 1])[0, 1]\n",
+  "<p>Make <code>L</code>: the Cholesky factor for today's <code>rho</code>.</p>",
+  "np.allclose(np.asarray(L), np.linalg.cholesky(np.array([[1, rho], [rho, 1]])))",
+  "L = np.linalg.cholesky([[1, rho], [rho, 1]])"),
+],
+})
+
+REFERENCE += [
+ _sec("ci", "Confidence intervals and the normal", "mcci", "How sure a simulated or observed number is, and the normal distribution behind the 1.96.", [
+  ("x = np.random.default_rng(1).lognormal(10, 1, 400)\nse = x.std(ddof=1) / np.sqrt(len(x))\nx.mean(), se", "The standard error of a mean: sample sd over the square root of n."),
+  ("x = np.random.default_rng(1).lognormal(10, 1, 400)\nm, se = x.mean(), x.std(ddof=1) / np.sqrt(400)\nm - 1.96 * se, m + 1.96 * se", "A 95% confidence interval: 1.96 standard errors either side."),
+  ("from statistics import NormalDist\nNormalDist().cdf(1.96), NormalDist().inv_cdf(0.975)", "cdf goes from z to probability; inv_cdf goes back."),
+  ("from statistics import NormalDist\nN = NormalDist(100, 15)\nN.cdf(130), N.inv_cdf(0.99), N.mean, N.stdev", "A normal with its own mean and sd."),
+  ("from statistics import NormalDist\nN = NormalDist(0, 1)\nN.pdf(0), 1 - N.cdf(2.326)", "pdf is the height of the curve; 1 minus cdf is the upper tail."),
+  ("from statistics import NormalDist\nNormalDist.from_samples([3.0, 5.0, 4.0, 6.0])", "Fit a normal to data: mean and sample sd."),
+  ("x = np.array([1, 0, 0, 1, 0, 0, 0, 1])\np = x.mean()\np, np.sqrt(p * (1 - p) / len(x))", "A proportion and its standard error."),
+  ("import math\nz, sd, half = 1.96, 2500.0, 100.0\nmath.ceil((z * sd / half) ** 2)", "How many draws to get the half-width down to a target."),
+  ("x = np.random.default_rng(1).lognormal(10, 1, 400)\nb = np.random.default_rng(2).choice(x, (1000, 400)).mean(axis=1)\nnp.percentile(b, [2.5, 97.5])", "A bootstrap interval: percentiles of resampled means."),
+  ("x = np.random.default_rng(1).lognormal(10, 1, 400)\nb = np.random.default_rng(2).choice(x, (1000, 400))\nnp.median(b, axis=1)[:3]", "The bootstrap works for any summary, not only the mean."),
+ ]),
+ _sec("fit", "Fitting and testing models", "fitmom", "Pick a model's parameters from data, then check whether the model fits.", [
+  ("x = np.array([1000.0, 2500.0, 800.0, 12000.0])\nm, v = x.mean(), x.var()\ns2 = np.log(1 + v / m ** 2)\nnp.log(m) - s2 / 2, np.sqrt(s2)", "Lognormal by the method of moments."),
+  ("x = np.array([1000.0, 2500.0, 800.0, 12000.0])\nlx = np.log(x)\nlx.mean(), lx.std()", "Lognormal by maximum likelihood: mean and sd of the logs."),
+  ("x = np.array([1000.0, 2500.0, 800.0, 12000.0])\nrate = 1 / x.mean()\nrate, len(x) * np.log(rate) - rate * x.sum()", "Exponential by maximum likelihood, and its log-likelihood."),
+  ("counts = np.array([3, 5, 2, 4])\nlam = counts.mean()\nlam", "A Poisson's maximum likelihood rate is the mean count."),
+  ("ll1, k1, ll2, k2 = -520.4, 2, -523.9, 1\n2 * k1 - 2 * ll1, 2 * k2 - 2 * ll2", "AIC = 2k - 2 log-likelihood: smaller wins."),
+  ("x = np.arange(2016, 2026)\ny = 100 * 1.06 ** (x - 2016)\nnp.polyfit(x, np.log(y), 1)", "A straight line through logs: the slope is a growth rate."),
+  ("x = np.array([1.0, 2, 3, 4])\nnp.polyval(np.polyfit(x, x ** 2, 2), 5)", "polyfit with a higher degree, and polyval to use the fit."),
+  ("actual = np.array([12, 30, 8])\nexpected = np.array([10.0, 28.0, 12.0])\n((actual - expected) ** 2 / expected).sum()", "A chi-square statistic: actual against expected."),
+  ("actual, expected = np.array([12, 30, 8]), np.array([10.0, 28.0, 12.0])\nactual.sum() / expected.sum()", "Actual over expected, all groups together."),
+  ("sims = np.random.default_rng(1).normal(0, 1, 10000)\n(np.abs(sims) >= 2.1).mean()", "A simulated two-sided p-value: how often luck gets this far from 0."),
+  ("rng = np.random.default_rng(1)\nv = np.array([1.0, 2, 3, 4, 5, 6])\nsh = v[rng.random((4, 6)).argsort(axis=1)]\nsh[:, 3:].mean(axis=1) - sh[:, :3].mean(axis=1)", "A permutation test: shuffle, split, compare."),
+  ("import math\nn, p, k = 250, 0.01, 6\n1 - sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k))", "A binomial tail: the chance of at least k with math.comb."),
+  ("import math\nmath.comb(6, 2), math.factorial(4), math.log(math.e), math.isclose(0.1 + 0.2, 0.3)", "A few more of the math module's tools."),
+ ]),
+ _sec("corr", "Correlation and regression", "corrcoef", "How two columns move together, and fitting one column from several others.", [
+  ("x = np.array([1.0, 2, 3, 4])\ny = np.array([2.0, 4, 5, 9])\nnp.corrcoef(x, y)[0, 1]", "The correlation of two arrays."),
+  ("x = np.array([1.0, 2, 3, 4])\ny = np.array([2.0, 4, 5, 9])\nnp.cov(x, y)", "The covariance matrix: variances on the diagonal."),
+  ("df = pd.DataFrame({\"a\": [1.0, 2, 3, 4], \"b\": [2.0, 4, 5, 9], \"c\": [4.0, 3, 2, 2]})\ndf.corr().round(2)", "pandas: every pair of columns at once."),
+  ("df = pd.DataFrame({\"a\": [1.0, 2, 3, 4], \"b\": [2.0, 4, 5, 9]})\ndf[\"a\"].corr(df[\"b\"])", "pandas: the correlation of two columns."),
+  ("c = np.corrcoef(np.random.default_rng(1).normal(size=(4, 50)))\niu = np.triu_indices(4, 1)\nc[iu].round(2)", "Each pair once: the cells above the diagonal."),
+  ("a = np.array([[1, 2], [3, 4]])\nv = np.array([10, 1])\na @ v, a @ a", "@ multiplies a matrix by a vector or another matrix."),
+  ("X = np.column_stack([np.ones(3), [1.0, 2, 3]])\nX", "column_stack puts arrays side by side as columns."),
+  ("X = np.column_stack([np.ones(4), [1.0, 2, 3, 4]])\ny = np.array([3.0, 5, 7, 9])\nnp.linalg.lstsq(X, y, rcond=None)[0]", "Least squares: intercept and slope."),
+  ("X = np.column_stack([np.ones(4), [1.0, 2, 3, 4]])\ny = np.array([3.0, 5, 7, 9])\nnp.linalg.solve(X.T @ X, X.T @ y)", "The same answer from the normal equations."),
+  ("y = np.array([3.0, 5, 7, 10])\nfit = np.array([3.0, 5, 7, 9])\n1 - ((y - fit) ** 2).sum() / ((y - y.mean()) ** 2).sum()", "R squared: the share of the variation the fit explains."),
+  ("C = np.array([[1.0, 0.5], [0.5, 1.0]])\nL = np.linalg.cholesky(C)\nL, L @ L.T", "The Cholesky factor of a correlation matrix."),
+  ("z = np.random.default_rng(1).standard_normal((5000, 2)) @ np.linalg.cholesky([[1, 0.7], [0.7, 1]]).T\nnp.corrcoef(z.T)[0, 1]", "Correlated normal draws."),
+  ("np.linalg.inv(np.array([[2.0, 0], [0, 4]])), np.linalg.det(np.array([[2.0, 1], [1, 3]]))", "A matrix's inverse and determinant."),
+ ]),
+]
+for _s in REFERENCE:
+    if _s["id"] == "sim":
+        _s["items"] += [
+            ("rng = np.random.default_rng(1)\nrng.choice(3, 8, p=[0.6, 0.3, 0.1])", "Picks with their own chances: p= must add up to 1."),
+            ("rng = np.random.default_rng(1)\nrng.choice([\"a\", \"b\", \"c\", \"d\"], 3, replace=False)", "Picks without repeats."),
+            ("rng = np.random.default_rng(1)\nrng.exponential(1000, 4).round(), rng.normal(50, 10, 3).round(1)", "Exponential sizes and normal values."),
+            ("rng = np.random.default_rng(1)\nrng.binomial(100, 0.02, 5), rng.negative_binomial(3, 0.2, 5)", "Binomial counts (deaths out of lives) and negative binomial counts (bunched claims)."),
+            ("rng = np.random.default_rng(1)\nrng.gamma(2.0, 500.0, 3).round(), rng.uniform(0, 1, 3).round(3)", "Gamma sizes and plain uniform numbers."),
+            ("rng = np.random.default_rng(1)\nrng.standard_normal((2, 3)).round(2)", "A table of standard normals."),
+            ("rng = np.random.default_rng(1)\nv = np.arange(6)\nrng.permutation(v), rng.permuted(np.tile(v, (2, 1)), axis=1)", "A shuffled copy, and every row shuffled on its own."),
+            ("a = np.random.default_rng(7).random(3)\nb = np.random.default_rng(7).random(3)\n(a == b).all()", "Same seed, same numbers: why the tasks give you one."),
+            ("rng = np.random.default_rng(1)\nfirst = rng.random(2)\nsecond = rng.random(2)\nfirst, second", "One generator keeps going: the order of your draws matters."),
+            ("x = np.random.default_rng(1).lognormal(10, 1, 10000)\nnp.quantile(x, [0.5, 0.99, 0.995])", "np.quantile takes fractions; np.percentile takes percents."),
+            ("x = np.random.default_rng(1).lognormal(10, 1, 10000)\nv = np.quantile(x, 0.99)\nx[x > v].mean()", "Tail value at risk: the average of the years beyond the VaR."),
+            ("counts = np.array([2, 0, 3])\nsizes = np.array([5.0, 6, 1, 1, 1])\nnp.bincount(np.repeat(np.arange(3), counts), weights=sizes, minlength=3)", "Add up each simulation's claims with repeat and bincount."),
+            ("cash = np.array([[5, -1, 3], [4, 6, 8]])\ncash.min(axis=1), (cash.min(axis=1) < 0).mean()", "Each simulation's worst point, and the share that ever go below 0."),
+        ]

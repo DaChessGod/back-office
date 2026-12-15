@@ -1351,12 +1351,13 @@ STAGES = [
              ["Dataclasses", ["dataclass1", "dataclass2", "dcfield"]]],
   "blurb": "Your own classes with properties and dunder methods, type hints and docstrings, module files you import, matplotlib charts, tests that catch bugs, and dataclasses."},
  {"id": "sim", "name": "Simulation and statistics", "need": 2, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "capital",
-  "groups": [["Seeded simulation", ["risk", "seedpractice", "solvency"]],
-             ["Distributions", ["catastrophe", "aggregate", "orsa"]],
-             ["Confidence intervals", ["mcci", "bootstrap"]],
-             ["Fitting a model", ["fitmom", "trend"]],
-             ["Testing a model", ["chisq"]]],
-  "blurb": "Seeded Monte Carlo, Poisson and lognormal claims, confidence intervals, the bootstrap, fitting and testing a model. Beat the capital boss to win the corner office."},
+  "groups": [["Seeded simulation", ["risk", "seedpractice", "solvency", "simmix"]],
+             ["Distributions", ["catastrophe", "aggregate", "orsa", "nbcounts"]],
+             ["Confidence intervals", ["mcci", "bootstrap", "propci"]],
+             ["Fitting a model", ["fitmom", "trend", "mlefit"]],
+             ["Testing a model", ["chisq", "permtest", "varback"]],
+             ["Correlation and regression", ["corrcoef", "regress", "corrsim"]]],
+  "blurb": "Seeded Monte Carlo, Poisson, negative binomial and lognormal claims, confidence intervals, the bootstrap, fitting by moments and maximum likelihood, chi-square and permutation tests, VaR backtests, correlation, regression and correlated simulation. Beat the capital boss to win the corner office."},
 ]
 
 # Each stage's optional super boss: very hard, opens once the stage's boss is beaten, and opens nothing itself.
