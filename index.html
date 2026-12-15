@@ -1776,7 +1776,7 @@ function buy(id) {
   if (!shiftOn) floor.layout();
   if (it.kind === "book") say(`The book is now ${num(it.book)} policies`, `<p>From the next day every task's inbox grows to match ${num(it.book)} policies, and its fees grow with it. So does the time any loop takes, and its wages. A script that can't finish before closing time (${num(closing())} ticks) jams its task.</p>`);
   else if (it.kind === "office") say(`${it.icon} ${it.name}, delivered`, `<p>It's on the office floor now. It changes nothing but the view.</p>`);
-  else say(`Bought: ${it.name}`, `<p>${esc(it.blurb)}</p><p>It works from the next shift day.</p>`);
+  else say(`Bought: ${it.name}`, `<p>${esc(it.blurb)}</p><p>It works from now on.</p>`);
   showRight(it.kind === "office" ? "floor" : "result");
 }
 
