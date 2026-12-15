@@ -121,6 +121,9 @@ header{background:var(--band);color:var(--band-ink)}
 .meter{height:5px;border-radius:3px;background:var(--tile);margin:7px 0 6px}
 .meter i{display:block;height:100%;border-radius:3px;background:var(--good);transition:width .4s}
 .tasks{display:grid;gap:2px}
+.grp{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);padding:8px 6px 3px}
+.grp:hover{color:var(--ink)}.grp:focus-visible{outline:2px solid var(--accent);border-radius:4px}
+.grp .gar{width:10px;font-size:10px}.grp .gc{margin-left:auto;font-weight:600;letter-spacing:0}
 .task{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:none;min-height:36px;padding:0 8px;font-weight:500;font-size:14.5px}
 .task:hover{background:var(--code)}
 .task.cur{background:var(--code);font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
@@ -400,7 +403,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ------------------------------------------------------------ saved state */
 const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, ldone: {}, lpass: {}, tab: "lesson",
-  medal: {}, event: null, lastEvent: 0, crisisDue: 0, dueDay: 0, lastCrisisAt: 0, eventLog: [], hintLv: {}, toured: false, chart: null, chartFrom: "", grand: {}});
+  medal: {}, event: null, lastEvent: 0, crisisDue: 0, dueDay: 0, lastCrisisAt: 0, eventLog: [], hintLv: {}, toured: false, chart: null, chartFrom: "", grand: {}, shut: {}});
 let save = fresh(), migrated = false, migrated3 = false;
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -616,11 +619,20 @@ function renderSide() {
     const bossDone = !!save.staffed[s.boss] || !!save.grand[s.id];
     html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg">${got}/${s.need}${bossDone ? " + boss" : ""}</span></div>`;
     html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (s.need + 1) * 100}%"></i></div><div class="tasks">`;
-    for (const id of s.tasks) {
+    const groups = s.groups || [["", s.tasks]];
+    for (const [gname, gtasks] of groups) {
+     const gkey = s.id + ":" + gname, shut = !!(save.shut || {})[gkey] && !gtasks.includes(save.cur);
+     if (gname) {
+       const gw = gtasks.filter(t => save.staffed[t]).length;
+       html += `<button class="grp" data-g="${esc(gkey)}" aria-expanded="${!shut}"><span class="gar" aria-hidden="true">${shut ? "&#9656;" : "&#9662;"}</span>${esc(gname)}<span class="gc">${gw}/${gtasks.length}</span></button>`;
+     }
+     if (shut) continue;
+     for (const id of gtasks) {
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
       const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>`
         : DESKS[id].harder && !save.staffed[id] ? `<small class="hard" title="Optional: trickier, and pays more">harder</small>` : "";
-      html += `<button class="task ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
+      html += `<button class="task ${gname ? "ing" : ""} ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span>${start}${starsHtml(id)}</button>`;
+     }
     }
     const b = s.boss, bo = bossOpen(k), bst = taskState(b);
     html += bo
@@ -1465,7 +1477,11 @@ function showSlots(onLoad) {
 }
 $("newgame").onclick = () => { if (!busy) showSlots(false); };
 $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
-$("side").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d); });
+$("side").addEventListener("click", e => {
+  const g = e.target.closest("button[data-g]");
+  if (g) { save.shut = save.shut || {}; const k = g.dataset.g; if (save.shut[k]) delete save.shut[k]; else save.shut[k] = true; persist(); renderSide(); return; }
+  const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d);
+});
 $("cdismiss").onclick = () => { const l = (save.eventLog || []).slice(-1)[0]; if (l) { l.seen = true; persist(); } renderCrisis(); };
 $("cmore").onclick = () => openOffice("events");
 $("shopb").onclick = () => toggleOffice("shop");

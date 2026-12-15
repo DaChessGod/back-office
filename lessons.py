@@ -17,6 +17,26 @@ def step(title, body, example, task=None, check=None, answer=None, tool=None):
 
 
 LESSONS = {
+"premfn": [
+ step("def and return",
+  "<p>A <b>function</b> is a recipe with a name. <code>def</code> starts it, the inputs go in brackets, and the indented lines are the recipe. "
+  "<code>return</code> hands the answer back to whoever called it.</p>"
+  "<p>Write a rule once as a function and every desk can call it, so nobody copies the rule by hand and gets it slightly wrong.</p>",
+  "def per_thousand(cover):\n    return cover / 1000\n\nprint(covers[0], per_thousand(covers[0]))\nper_thousand(250_000)\n",
+  "<p>Write a function <code>double(x)</code> that gives back twice <code>x</code>.</p>",
+  "double(21) == 42 and double(2.5) == 5.0",
+  "def double(x):\n    return 2 * x"),
+ step("Decisions inside a function",
+  "<p>A function can hold an <code>if</code>. Each branch can <code>return</code> straight away: once Python hits a <code>return</code>, the function is done.</p>",
+  "def band(age):\n    if age < 40:\n        return \"under 40\"\n    return \"40 or older\"\n\n[band(a) for a in ages[:6]]\n",
+  "<p>Write <code>rate_for(age)</code>: 1.2 for anyone under 40, otherwise 2.5.</p>",
+  "rate_for(39) == 1.2 and rate_for(40) == 2.5 and rate_for(70) == 2.5",
+  "def rate_for(age):\n    if age < 40:\n        return 1.2\n    return 2.5"),
+ step("Now the task",
+  "<p>The task's <code>premium(age, cover)</code> needs three rates, so it's an <code>if</code>, an <code>elif</code> and an <code>else</code>. "
+  "The office then calls your function on test cases of its own, so a function that only works on today's inbox won't pass.</p>",
+  "print(ages[:5])\nprint(covers[:5])\n"),
+],
 "underwriting": [
  step("Comparisons make masks",
   "<p>Compare a whole array with a number and you get a whole array of True and False, one per item. "

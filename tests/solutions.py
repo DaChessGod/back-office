@@ -721,3 +721,233 @@ FIXED = {
  "boardpack": "claims = claims.drop_duplicates()\n" + FAST["boardpack"],
 },
 }
+
+# ---- practice tasks: more goes at each stage 1 idea
+LOOP.update({
+"avgprem": """total = 0
+count = 0
+smallest = premiums[0]
+for p in premiums:
+    total = total + p
+    count = count + 1
+    if p < smallest:
+        smallest = p
+average = total / count
+""",
+"bankbal": """balance = opening
+lowest = opening
+days_negative = 0
+first = True
+for f in flows:
+    balance = balance + f
+    if first or balance < lowest:
+        lowest = balance
+        first = False
+    if balance < 0:
+        days_negative = days_negative + 1
+closing = balance
+""",
+"agebands": """n_young = 0
+n_middle = 0
+n_older = 0
+for a in ages:
+    if a < 30:
+        n_young = n_young + 1
+    elif a < 60:
+        n_middle = n_middle + 1
+    else:
+        n_older = n_older + 1
+""",
+"excess": """total_paid = 0
+n_paid = 0
+for c in claims:
+    if c <= 1000:
+        pay = 0
+    elif c - 1000 > 50000:
+        pay = 50000
+    else:
+        pay = c - 1000
+    if c > 1000:
+        n_paid = n_paid + 1
+    total_paid = total_paid + pay
+""",
+"loyalty": """bonus_total = 0
+n_bonus = 0
+for y, c, p in zip(years, claims_made, premiums):
+    if y >= 5 and c == 0:
+        bonus_total = bonus_total + 0.10 * p
+        n_bonus = n_bonus + 1
+    elif y >= 3 and c <= 1:
+        bonus_total = bonus_total + 0.05 * p
+        n_bonus = n_bonus + 1
+""",
+"claimq": """left = reserve
+n_paid = 0
+i = 0
+while i < len(queue) and queue[i] <= left:
+    left = left - queue[i]
+    n_paid = n_paid + 1
+    i = i + 1
+""",
+"premfn": """def premium(age, cover):
+    if age < 40:
+        rate = 1.2
+    elif age < 60:
+        rate = 2.5
+    else:
+        rate = 6.0
+    return cover / 1000 * rate
+
+total = 0
+for a, c in zip(ages, covers):
+    total = total + premium(a, c)
+""",
+"commfn": """def commission_on(p):
+    if p <= 5000:
+        return 0.10 * p
+    return 500 + 0.05 * (p - 5000)
+
+commissions = []
+for p in premiums:
+    commissions.append(commission_on(p))
+top = max(commissions)
+""",
+"prodcount": """counts = {}
+for p in products:
+    counts[p] = counts.get(p, 0) + 1
+most_common = max(counts, key=counts.get)
+""",
+"ratecard": """premiums = []
+total = 0
+for p, c in zip(product, cover):
+    x = rates[p] * c / 1000
+    premiums.append(x)
+    total = total + x
+""",
+"newclients": """old = set(yesterday)
+new = set(today)
+n_new = 0
+for t in today:
+    if t not in old:
+        n_new = n_new + 1
+n_lost = 0
+n_stayed = 0
+for y in yesterday:
+    if y in new:
+        n_stayed = n_stayed + 1
+    else:
+        n_lost = n_lost + 1
+""",
+"crosssell": """f = set(funeral)
+n_both = 0
+for c in life:
+    if c in f:
+        n_both = n_both + 1
+only_life = len(life) - n_both
+n_any = len(life) + len(funeral) - n_both
+""",
+"polcodes": """n_funeral = 0
+by_region = {}
+for c in codes:
+    region, product, number = c.split("-")
+    if product == "FUN":
+        n_funeral = n_funeral + 1
+    by_region[region] = by_region.get(region, 0) + 1
+""",
+"names": """counts = {}
+for n in names:
+    clean = " ".join(n.split()).title()
+    counts[clean] = counts.get(clean, 0) + 1
+n_unique = len(counts)
+most_common = max(counts, key=counts.get)
+""",
+})
+
+PLAIN.update({
+"avgprem": "average = sum(premiums) / len(premiums)\nsmallest = min(premiums)\n",
+"bankbal": LOOP["bankbal"],
+"agebands": "n_young = len([a for a in ages if a < 30])\nn_older = len([a for a in ages if a >= 60])\nn_middle = len(ages) - n_young - n_older\n",
+"excess": "total_paid = 0\nn_paid = 0\nfor c in claims:\n    total_paid = total_paid + min(max(c - 1000, 0), 50000)\n    n_paid = n_paid + (c > 1000)\n",
+"loyalty": LOOP["loyalty"],
+"claimq": """left = reserve
+n_paid = 0
+for c in queue:
+    if c > left:
+        break
+    left = left - c
+    n_paid = n_paid + 1
+""",
+"premfn": """def premium(age, cover):
+    if age < 40:
+        return cover / 1000 * 1.2
+    if age < 60:
+        return cover / 1000 * 2.5
+    return cover / 1000 * 6.0
+
+total = sum([premium(a, c) for a, c in zip(ages, covers)])
+""",
+"commfn": """def commission_on(p):
+    return 0.10 * min(p, 5000) + 0.05 * max(p - 5000, 0)
+
+commissions = [commission_on(p) for p in premiums]
+top = max(commissions)
+""",
+"prodcount": LOOP["prodcount"],
+"ratecard": "premiums = [rates[p] * c / 1000 for p, c in zip(product, cover)]\ntotal = sum(premiums)\n",
+"newclients": "old = set(yesterday)\nnew = set(today)\nn_new = len(new - old)\nn_lost = len(old - new)\nn_stayed = len(old & new)\n",
+"crosssell": "l = set(life)\nf = set(funeral)\nn_both = len(l & f)\nn_any = len(l | f)\nonly_life = len(l - f)\n",
+"polcodes": LOOP["polcodes"],
+"names": LOOP["names"],
+})
+
+FAST.update({
+"avgprem": "a = np.array(premiums)\naverage = a.mean()\nsmallest = a.min()\n",
+"bankbal": "b = opening + np.cumsum(flows)\nclosing = b[-1]\nlowest = b.min()\ndays_negative = (b < 0).sum()\n",
+"agebands": "a = np.array(ages)\nn_young = (a < 30).sum()\nn_older = (a >= 60).sum()\nn_middle = len(a) - n_young - n_older\n",
+"excess": "c = np.array(claims)\ntotal_paid = np.clip(c - 1000, 0, 50000).sum()\nn_paid = (c > 1000).sum()\n",
+"loyalty": """y, c, p = np.array(years), np.array(claims_made), np.array(premiums)
+b = np.where((y >= 5) & (c == 0), 0.10, np.where((y >= 3) & (c <= 1), 0.05, 0.0)) * p
+bonus_total = b.sum()
+n_bonus = (b > 0).sum()
+""",
+"claimq": "c = np.cumsum(queue)\nn_paid = (c <= reserve).sum()\nleft = reserve - (c[n_paid - 1] if n_paid else 0)\n",
+"premfn": """def premium(age, cover):
+    return np.asarray(cover) / 1000 * np.where(np.asarray(age) < 40, 1.2, np.where(np.asarray(age) < 60, 2.5, 6.0))
+
+total = premium(np.array(ages), np.array(covers)).sum()
+""",
+"commfn": """def commission_on(p):
+    return 0.10 * np.minimum(p, 5000) + 0.05 * np.maximum(np.asarray(p) - 5000, 0)
+
+commissions = commission_on(np.array(premiums))
+top = commissions.max()
+""",
+"prodcount": "counts = pd.Series(products).value_counts()\nmost_common = counts.idxmax()\n",
+"ratecard": "premiums = pd.Series(product).map(rates).to_numpy() * np.array(cover) / 1000\ntotal = premiums.sum()\n",
+"newclients": """y, t = np.array(yesterday), np.array(today)
+stays = np.isin(y, t)
+n_stayed = stays.sum()
+n_lost = len(y) - n_stayed
+n_new = len(t) - n_stayed
+""",
+"crosssell": "n_both = np.isin(life, funeral).sum()\nonly_life = len(life) - n_both\nn_any = len(life) + len(funeral) - n_both\n",
+"polcodes": "parts = pd.Series(codes).str.split(\"-\", expand=True)\nn_funeral = (parts[1] == \"FUN\").sum()\nby_region = parts[0].value_counts()\n",
+"names": "s = pd.Series(names).str.split().str.join(\" \").str.title()\nn_unique = s.nunique()\nmost_common = s.value_counts().idxmax()\n",
+})
+
+WRONG.update({
+"avgprem": "average = sum(premiums) / (len(premiums) - 1)\nsmallest = min(premiums)\n",
+"bankbal": "closing = opening + sum(flows)\nlowest = opening + min(flows)\ndays_negative = len([f for f in flows if f < 0])\n",
+"agebands": "n_young = len([a for a in ages if a <= 30])\nn_older = len([a for a in ages if a > 60])\nn_middle = len(ages) - n_young - n_older\n",
+"excess": "total_paid = sum([max(c - 1000, 0) for c in claims])\nn_paid = len([c for c in claims if c > 1000])\n",
+"loyalty": LOOP["loyalty"].replace("y >= 5 and c == 0", "y >= 5 or c == 0"),
+"claimq": "left = reserve\nn_paid = 0\nfor c in queue:\n    if c <= left:\n        left = left - c\n        n_paid = n_paid + 1\n",
+"premfn": LOOP["premfn"].replace("age < 40", "age <= 40"),
+"commfn": "def commission_on(p):\n    return 0.10 * p\n\ncommissions = [commission_on(p) for p in premiums]\ntop = max(commissions)\n",
+"prodcount": "counts = {p: 1 for p in products}\nmost_common = products[0]\n",
+"ratecard": "premiums = [rates[p] * c for p, c in zip(product, cover)]\ntotal = sum(premiums)\n",
+"newclients": "n_new = len(today) - len(yesterday)\nn_lost = 0\nn_stayed = len(yesterday)\n",
+"crosssell": "n_both = len(set(life) & set(funeral))\nn_any = len(life) + len(funeral)\nonly_life = len(life)\n",
+"polcodes": "n_funeral = len([c for c in codes if 'FUN' in c[:3]])\nby_region = {}\n",
+"names": "n_unique = len(set(names))\nmost_common = names[0]\n",
+})

@@ -41,7 +41,9 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "monthend", "renewals", "fullval", "boardpack", "products", "office", "wallchart",
          "codereview", "launch", "orsa",
          "brokers", "doublepay", "streaks", "reconcile", "outliers", "debitrun", "groupcover", "bordereau",
-         "portfolio", "solvency"]
+         "portfolio", "solvency",
+         "avgprem", "bankbal", "agebands", "excess", "loyalty", "claimq", "premfn", "commfn",
+         "prodcount", "ratecard", "newclients", "crosssell", "polcodes", "names"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -559,6 +561,144 @@ def _make_more(desk, day, n, event, rng, erng, m, q, qs):
                  "claim_size": size, "seed": seed, "sims": sims},
                 {"cash": cash, "p_ruin": float((low < 0).mean()),
                  "extra_capital": float(max(0.0, -np.quantile(low, 0.005)))})
+    return _make_practice(desk, day, n, event, rng, erng, m, q, qs)
+
+
+FIRST = ["Thabo", "Lerato", "Johan", "Anika", "Sipho", "Ayanda", "Pieter", "Nomsa", "Rajesh", "Fatima",
+         "Kagiso", "Zanele", "Willem", "Priya", "Bongani", "Chantel", "Musa", "Naledi", "Gert", "Ilse"]
+LAST = ["Mokoena", "Botha", "Naidoo", "Dlamini", "Smith", "Khumalo", "Pillay", "Nel", "Ndlovu", "Jacobs",
+        "Mahlangu", "Pretorius", "Govender", "Zulu", "Fourie", "Sithole", "Venter", "Maseko", "Daniels", "Mthembu"]
+REGION_CODES = ["GP", "WC", "KZN", "EC", "FS"]
+PRODUCT_CODES = ["FUN", "LIF", "DIS", "DRD"]
+
+
+def premium_rule(age, cover):
+    """The reference for the Premium rule task."""
+    rate = 1.2 if age < 40 else 2.5 if age < 60 else 6.0
+    return cover / 1000 * rate
+
+
+def commission_rule(p):
+    return 0.10 * min(p, 5000) + 0.05 * max(p - 5000, 0)
+
+
+def _messy(rng, name):
+    words = name.split()
+    out = []
+    for w in words:
+        k = rng.integers(0, 4)
+        w = w.lower() if k == 0 else w.upper() if k == 1 else w
+        out.append(w)
+    sep = [" ", "  ", "   "]
+    s = out[0] + sep[int(rng.integers(0, 3))] + out[1]
+    return " " * int(rng.integers(0, 3)) + s + " " * int(rng.integers(0, 3))
+
+
+def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
+    """Practice tasks: more goes at each idea, in new office situations."""
+    import pandas as pd
+    if desk == "avgprem":
+        prem = [float(p) for p in np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 + 600, 2)]
+        return {"premiums": prem}, {"average": sum(prem) / len(prem), "smallest": min(prem)}
+    if desk == "bankbal":
+        opening = float(np.round(rng.uniform(300, 2500), 2))
+        flows = [float(f) for f in np.round(rng.normal(15, 900, m), 2)]
+        bal, low, neg = opening, None, 0
+        for f in flows:
+            bal += f
+            low = bal if low is None or bal < low else low
+            neg += bal < 0
+        return ({"opening": opening, "flows": flows},
+                {"closing": bal, "lowest": low, "days_negative": neg})
+    if desk == "agebands":
+        ages = [int(a) for a in rng.integers(18, 86, m)]
+        return ({"ages": ages},
+                {"n_young": sum(a < 30 for a in ages), "n_middle": sum(30 <= a < 60 for a in ages),
+                 "n_older": sum(a >= 60 for a in ages)})
+    if desk == "excess":
+        claims = [float(c) for c in np.round(rng.lognormal(np.log(6000), 1.1, m), 2)]
+        paid = [min(max(c - 1000, 0), 50000) for c in claims]
+        return {"claims": claims}, {"total_paid": float(sum(paid)), "n_paid": sum(c > 1000 for c in claims)}
+    if desk == "loyalty":
+        years = [int(y) for y in rng.integers(0, 16, m)]
+        made = [int(c) for c in np.minimum(rng.poisson(0.6, m), 4)]
+        prem = [float(p) for p in np.round(rng.lognormal(np.log(4000), 0.5, m), 2)]
+        bonus = []
+        for y, c, p in zip(years, made, prem):
+            bonus.append(0.10 * p if y >= 5 and c == 0 else 0.05 * p if y >= 3 and c <= 1 else 0.0)
+        return ({"years": years, "claims_made": made, "premiums": prem},
+                {"bonus_total": float(sum(bonus)), "n_bonus": sum(b > 0 for b in bonus)})
+    if desk == "claimq":
+        queue = [float(c) for c in np.round(rng.lognormal(np.log(15000), 0.8, m), 2)]
+        reserve = float(np.round(sum(queue) * rng.uniform(0.35, 0.75), 2))
+        left, k = reserve, 0
+        for c in queue:
+            if c > left:
+                break
+            left -= c
+            k += 1
+        return {"reserve": reserve, "queue": queue}, {"n_paid": k, "left": left}
+    if desk == "premfn":
+        ages = [int(a) for a in rng.integers(20, 76, m)]
+        covers = [int(c) for c in rng.choice([50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000], m)]
+        cases = [((25, 100_000), 120.0), ((40, 100_000), 250.0), ((59, 200_000), 500.0), ((60, 50_000), 300.0),
+                 ((39, 1_000_000), 1200.0), ((85, 1_000_000), 6000.0)]
+        return ({"ages": ages, "covers": covers},
+                {"premium": cases, "total": float(sum(premium_rule(a, c) for a, c in zip(ages, covers)))})
+    if desk == "commfn":
+        prem = [float(p) for p in np.round(rng.lognormal(np.log(3500), 0.7, m), 2)]
+        c = np.array([commission_rule(p) for p in prem])
+        cases = [((2000,), 200.0), ((5000,), 500.0), ((9000,), 700.0), ((0,), 0.0), ((12345.5,), 867.275)]
+        return {"premiums": prem}, {"commission_on": cases, "commissions": c, "top": float(c.max())}
+    if desk == "prodcount":
+        prods = [str(p) for p in rng.choice(PRODUCTS, m, p=[0.42, 0.28, 0.18, 0.12])]
+        s = pd.Series(prods).value_counts()
+        return {"products": prods}, {"counts": s, "most_common": str(s.idxmax())}
+    if desk == "ratecard":
+        base = {"Funeral": 4.5, "Life": 1.8, "Disability": 2.6, "Dread disease": 3.9}
+        rates = {k: float(np.round(v * rng.uniform(0.9, 1.1), 2)) for k, v in base.items()}
+        prods = [str(p) for p in rng.choice(PRODUCTS, m)]
+        cover = [int(c) for c in rng.choice([20_000, 50_000, 100_000, 250_000, 500_000], m)]
+        prem = np.array([rates[p] * c / 1000 for p, c in zip(prods, cover)])
+        return {"rates": rates, "product": prods, "cover": cover}, {"premiums": prem, "total": float(prem.sum())}
+    if desk == "newclients":
+        pool = np.array(_ids(int(m * 1.3)))
+        yest = rng.choice(len(pool), m, replace=False)
+        keep = yest[rng.random(m) > 0.06]
+        others = np.setdiff1d(np.arange(len(pool)), yest)
+        new = rng.choice(others, int(m * 0.08), replace=False)
+        today = np.concatenate([keep, new])
+        today = today[rng.permutation(len(today))]
+        y, t = [str(s) for s in pool[yest]], [str(s) for s in pool[today]]
+        sy, st = set(y), set(t)
+        return ({"yesterday": y, "today": t},
+                {"n_new": len(st - sy), "n_lost": len(sy - st), "n_stayed": len(sy & st)})
+    if desk == "crosssell":
+        pool = np.array([f"C{i:06d}" for i in range(1, int(m * 1.8) + 1)])
+        life = [str(s) for s in rng.choice(pool, m, replace=False)]
+        fun = [str(s) for s in rng.choice(pool, int(m * 0.8), replace=False)]
+        sl, sf = set(life), set(fun)
+        return ({"life": life, "funeral": fun},
+                {"n_both": len(sl & sf), "n_any": len(sl | sf), "only_life": len(sl - sf)})
+    if desk == "polcodes":
+        reg = rng.choice(REGION_CODES, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        prod = rng.choice(PRODUCT_CODES, m, p=[0.4, 0.3, 0.18, 0.12])
+        codes = [f"{r}-{p}-{int(k):06d}" for r, p, k in zip(reg, prod, rng.integers(1, 999_999, m))]
+        by = pd.Series([c.split("-")[0] for c in codes]).value_counts()
+        return {"codes": codes}, {"n_funeral": sum(c.split("-")[1] == "FUN" for c in codes), "by_region": by}
+    if desk == "names":
+        people = [f"{f} {l}" for f in FIRST for l in LAST]
+        k = min(len(people), max(30, m // 3))
+        pick = rng.choice(len(people), k, replace=False)
+        w = 1 / (np.arange(k) + 1) ** 0.9
+        idx = rng.choice(k, m, p=w / w.sum())
+        clean = [people[pick[i]] for i in idx]
+        counts = pd.Series(clean).value_counts()
+        if len(counts) > 1 and counts.iloc[0] == counts.iloc[1]:
+            clean.append(counts.index[0])
+        names = [_messy(erng, c) for c in clean]
+        s = pd.Series(clean).value_counts()
+        return {"names": names}, {"n_unique": int(len(s)), "most_common": str(s.idxmax())}
     raise KeyError(desk)
 
 
@@ -728,6 +868,20 @@ SPEC = {
     "bordereau": [("recovery_by_product", "series"), ("total_recovery", "num")],
     "portfolio": [("Portfolio", "portfolio"), ("income_by_region", "series"), ("stressed_income", "num"), ("fig", "fig")],
     "solvency": [("cash", "arr"), ("p_ruin", "num"), ("extra_capital", "num")],
+    "avgprem": [("average", "num"), ("smallest", "num")],
+    "bankbal": [("closing", "num"), ("lowest", "num"), ("days_negative", "int")],
+    "agebands": [("n_young", "int"), ("n_middle", "int"), ("n_older", "int")],
+    "excess": [("total_paid", "num"), ("n_paid", "int")],
+    "loyalty": [("bonus_total", "num"), ("n_bonus", "int")],
+    "claimq": [("n_paid", "int"), ("left", "num")],
+    "premfn": [("premium", "func"), ("total", "num")],
+    "commfn": [("commission_on", "func"), ("commissions", "arr"), ("top", "num")],
+    "prodcount": [("counts", "series"), ("most_common", "str")],
+    "ratecard": [("premiums", "arr"), ("total", "num")],
+    "newclients": [("n_new", "int"), ("n_lost", "int"), ("n_stayed", "int")],
+    "crosssell": [("n_both", "int"), ("n_any", "int"), ("only_life", "int")],
+    "polcodes": [("n_funeral", "int"), ("by_region", "series")],
+    "names": [("n_unique", "int"), ("most_common", "str")],
 }
 
 
@@ -956,7 +1110,33 @@ def check_portfolio(ns, name, exp):
     return True, f"`{name}` passes the test book: income, by, stressed (with a copy) and the ValueError."
 
 
-CUSTOM = {"portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
+def check_func(ns, name, exp):
+    """Call the player's function on a few test cases, with a line budget."""
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    fn = ns[name]
+    if not callable(fn):
+        return False, f"`{name}` should be a function (made with `def {name}(...):`), but it's a {type(fn).__name__}."
+    cases = exp[name]
+    for args, want in cases:
+        call = f"{name}({', '.join(repr(x) for x in args)})"
+        try:
+            got = _guard(fn, *args)
+        except OutOfTicks:
+            return False, f"`{call}` ran too long."
+        except Exception as e:
+            return False, f"`{call}` failed: {type(e).__name__}: {e}."
+        try:
+            g = float(np.asarray(got).reshape(-1)[0]) if hasattr(got, "shape") else float(got)
+        except Exception:
+            return False, f"`{call}` should give back a number, but it gave {_fmt(got)}. Did you forget `return`?"
+        if not _close(g, float(want)):
+            return False, f"`{call}` gave {_fmt(g)}, but it should be {_fmt(want)}."
+    return True, f"`{name}` gets all {len(cases)} test cases right."
+
+
+CUSTOM = {"func": check_func, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
           "fig": check_fig, "tests": check_tests}
 
 
