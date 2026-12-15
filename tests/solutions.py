@@ -475,7 +475,9 @@ for h in history:
         n_clean = n_clean + 1
     if "MMM" in h:
         n_lapsed = n_lapsed + 1
-    longest = max(longest, max(map(len, h.replace("P", " ").split()), default=0))
+    for run in h.replace("P", " ").split():
+        if len(run) > longest:
+            longest = len(run)
 """,
 "reconcile": """received = {}
 unknown_total = 0

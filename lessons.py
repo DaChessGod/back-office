@@ -1890,3 +1890,65 @@ for _s in REFERENCE:
             ("counts = np.array([2, 0, 3])\nsizes = np.array([5.0, 6, 1, 1, 1])\nnp.bincount(np.repeat(np.arange(3), counts), weights=sizes, minlength=3)", "Add up each simulation's claims with repeat and bincount."),
             ("cash = np.array([[5, -1, 3], [4, 6, 8]])\ncash.min(axis=1), (cash.min(axis=1) < 0).mean()", "Each simulation's worst point, and the share that ever go below 0."),
         ]
+
+# Stage 4 top-up: each practice task that brings in something new (raise, dict comprehensions, JSON,
+# writing a file, comparing pairs of numbers for ages, re.sub and fullmatch, dates written out in words)
+# now opens with an example of it, like the first task in each group.
+LESSONS.update({
+"raisefn": [
+ step("Raising your own error",
+  "<p>So far errors came from Python. Your own function can raise one too: <code>raise ValueError(\"...\")</code> stops the function there and hands the problem to whoever called it. The caller decides what to do, usually with <code>try</code>/<code>except</code>.</p><p>That's better than giving back a made-up number like 0, which looks like a real answer.</p>",
+  "def cover_ok(cover):\n    if cover <= 0:\n        raise ValueError(\"cover must be above zero\")\n    return cover\n\nprint(cover_ok(250000))\ntry:\n    cover_ok(0)\nexcept ValueError as e:\n    print(\"refused:\", e)\n",
+  "<p>Write <code>check_age(a)</code>: it gives back <code>a</code>, but raises a ValueError when <code>a</code> is under 18. Then make <code>n_young</code>: how many of today's <code>age</code> it refuses, counted with try/except.</p>",
+  "check_age(30) == 30 and n_young == sum(1 for a in age if a < 18)",
+  "def check_age(a):\n    if a < 18:\n        raise ValueError(\"too young\")\n    return a\n\nn_young = 0\nfor a in age:\n    try:\n        check_age(a)\n    except ValueError:\n        n_young += 1"),
+],
+"dictcomp": [
+ step("A dict in one line",
+  "<p>A comprehension can build a dict as well as a list: curly brackets, and <code>key: value</code> in front of the <code>for</code>. With <code>zip</code> it pairs two lists up. An <code>if</code> at the end keeps only some.</p>",
+  "first = {p: m for p, m in zip(policy_ids[:3], premiums[:3])}\nprint(first)\n{p: round(m * 12) for p, m in zip(policy_ids[:8], premiums[:8]) if m > 1000}\n",
+  "<p>Make <code>small</code>: every policy paying under R200 a month, to its monthly premium.</p>",
+  "small == {p: m for p, m in zip(policy_ids, premiums) if m < 200}",
+  "small = {p: m for p, m in zip(policy_ids, premiums) if m < 200}"),
+],
+"jsonread": [
+ step("JSON: lists and dicts in a file",
+  "<p>A <code>.json</code> file holds lists, dicts, text and numbers written the way Python writes them. <code>json.load(f)</code> reads the whole file back into Python. Reach inside with square brackets, one level at a time.</p>",
+  "import json\nwith open(\"claims.json\") as f:\n    claims = json.load(f)\nprint(len(claims), \"claims\")\nprint(claims[0])\nclaims[0][\"status\"], claims[0][\"amounts\"][\"claimed\"]\n",
+  "<p>Make <code>claimed_total</code>: the total claimed (not paid) across every claim in the file.</p>",
+  "abs(claimed_total - sum(c['amounts']['claimed'] for c in __import__('json').load(open('claims.json')))) < 0.01",
+  "import json\nwith open(\"claims.json\") as f:\n    claims = json.load(f)\nclaimed_total = sum(c[\"amounts\"][\"claimed\"] for c in claims)"),
+],
+"writecsv": [
+ step("Writing a file",
+  "<p><code>open(name, \"w\")</code> opens a file for writing (and empties it first). <code>f.write(text)</code> adds text exactly as given, so each line needs its own <code>\\n</code> at the end. Reading it back is the easiest check.</p>",
+  "with open(\"test.txt\", \"w\") as f:\n    f.write(\"region,policies\\n\")\n    f.write(f\"Gauteng,{3}\\n\")\nprint(open(\"test.txt\").read())\n",
+  "<p>Write <code>regions.txt</code>: each region in today's <code>region</code> once, in alphabetical order, one per line.</p>",
+  "open('regions.txt').read().strip().splitlines() == sorted(set(region))",
+  "with open(\"regions.txt\", \"w\") as f:\n    for r in sorted(set(region)):\n        f.write(r + \"\\n\")"),
+],
+"agecalc": [
+ step("Has the birthday come yet?",
+  "<p>Pairs (tuples) compare item by item: <code>(3, 14) &lt; (3, 20)</code> is True because the first items tie and 14 is less than 20. So <code>(v.month, v.day) &lt; (b.month, b.day)</code> asks whether the valuation date comes before this year's birthday.</p><p>And True counts as 1 when you subtract it, which takes care of the \"less one\".</p>",
+  "from datetime import date\nv = date.fromisoformat(valuation_date)\nb = date.fromisoformat(dob[0])\nprint(v, b)\nprint((v.month, v.day) < (b.month, b.day))\nv.year - b.year\n",
+  "<p>Make <code>age0</code>: the first member's age last birthday on <code>valuation_date</code>.</p>",
+  "age0 == (lambda v, b: v.year - b.year - ((v.month, v.day) < (b.month, b.day)))(__import__('datetime').date.fromisoformat(valuation_date), __import__('datetime').date.fromisoformat(dob[0]))",
+  "from datetime import date\nv = date.fromisoformat(valuation_date)\nb = date.fromisoformat(dob[0])\nage0 = v.year - b.year - ((v.month, v.day) < (b.month, b.day))"),
+],
+"statement": [
+ step("Dates written out",
+  "<p><code>d.strftime(...)</code> writes a date the way you ask: <code>%d</code> is the day with a leading zero, <code>%B</code> the full month name, <code>%b</code> the short one, <code>%Y</code> the year.</p>",
+  "from datetime import date\nd = date.fromisoformat(due_dates[0])\nprint(d.strftime(\"%d %B %Y\"))\nprint(d.strftime(\"%d %b\"))\n",
+  "<p>Make <code>due0</code>: the first client's due date written like <code>02 April 2026</code>.</p>",
+  "due0 == __import__('datetime').date.fromisoformat(due_dates[0]).strftime('%d %B %Y')",
+  "from datetime import date\ndue0 = date.fromisoformat(due_dates[0]).strftime(\"%d %B %Y\")"),
+],
+"regexphone": [
+ step("Replacing, and matching the whole text",
+  "<p><code>re.sub(pattern, new, text)</code> swaps every match for <code>new</code>; square brackets match any one of the characters inside. <code>re.fullmatch</code> only matches when the whole text fits the pattern, where <code>re.search</code> is happy with a piece of it.</p>",
+  "import re\nprint(re.sub(r\"[ ()-]\", \"\", \"(082) 123-4567\"))\nprint(bool(re.fullmatch(r\"0\\d{9}\", \"0821234567\")), bool(re.fullmatch(r\"0\\d{9}\", \"08212345678\")))\nprint(bool(re.search(r\"0\\d{9}\", \"08212345678\")))\n",
+  "<p>Make <code>stripped</code>: the first 10 <code>phones</code> with their spaces, dashes and brackets taken out (a list).</p>",
+  "stripped == [__import__('re').sub(r'[\\s\\-()]', '', p) for p in phones[:10]]",
+  "import re\nstripped = [re.sub(r\"[\\s\\-()]\", \"\", p) for p in phones[:10]]"),
+],
+})
