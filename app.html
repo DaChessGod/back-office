@@ -240,6 +240,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
 .shop .pr{font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft)}
 .shop li.owned .nm::after{content:" \2713";color:var(--good)}
 .shop li.owned{opacity:.6}
+.shop li.signed .nm::after{content:" \2713";color:var(--good)}
+#contracts > p{margin:0 0 6px}
 .shop li.later{opacity:.5}
 .shop .side2{grid-row:1/3;grid-column:2;text-align:right}
 .shop li.cat{display:block;border-top:0;padding:16px 0 2px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
@@ -273,7 +275,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
    <div><span class="lab">Last day</span><span class="val" id="hlast">none yet</span></div>
   </div>
-  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop</button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
+  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop<span class="bd" id="cbadge"></span></button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
  </div>
 </header>
 <div class="crisis" id="crisis" role="status" hidden><div><b id="cname"></b><span id="cblurb"></span><span class="cx"><button class="slim" id="cmore">See events</button><button class="slim" id="cdismiss">Dismiss</button></span></div></div>
@@ -355,6 +357,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
  <div class="ohead"><h2 id="otitle">The office</h2><span class="money" id="omoney"></span><button class="slim" id="oclose">Close</button></div>
  <div class="seg" role="tablist" aria-label="The office">
   <button role="tab" id="t-shop" aria-controls="p-shop" data-otab="shop">Shop</button>
+  <button role="tab" id="t-contracts" aria-controls="p-contracts" data-otab="contracts">Contracts</button>
   <button role="tab" id="t-events" aria-controls="p-events" data-otab="events">Events</button>
  </div>
  <div class="obody">
@@ -363,6 +366,10 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div id="evnow"></div>
    <h3>History</h3>
    <div id="evhist"></div>
+  </div>
+
+  <div role="tabpanel" id="p-contracts" aria-labelledby="t-contracts" hidden>
+   <div id="contracts"></div>
   </div>
 
   <div role="tabpanel" id="p-shop" aria-labelledby="t-shop" hidden>
@@ -511,7 +518,12 @@ function rowsFor(d, n, ev) {
 }
 /* office crises: one at a time, for a few shift days */
 const eventOn = day => save.event && day >= save.event.start && day <= save.event.until ? save.event.id : "";
-const evFor = (d, day) => { const e = eventOn(day); return e && EVMAP[e] && EVMAP[e].desks.includes(d) ? e : ""; };
+const evFor = (d, day) => {
+  const e = eventOn(day);
+  if (e && EVMAP[e] && EVMAP[e].desks.includes(d)) return e;
+  // A month-end under the month-end service agreement brings the rush to the rush tasks.
+  return monthEndOn(day) && EVMAP.rush && EVMAP.rush.desks.includes(d) ? "rush" : "";
+};
 // Crises follow progress: none in stage 1. From stage 2, one becomes due after every few first passes,
 // then waits until you're out of a lesson and a few real minutes have gone by since the last one ended.
 const curLog = () => (save.eventLog || []).find(x => x.ended == null);
@@ -572,6 +584,144 @@ const needsText = it => { const k = stageNeed(it); return k == null ? "" : `stag
 const peekPrice = d => { const m = perk("peek", 1); return Math.max(Math.round(E.peek_min * m), Math.round(E.peek_days * dayFee(d) * m / 100) * 100); };
 const BONUS_DAYS = E.bonus_days || 5;
 
+/* ------------------------------------------------------------ client contracts */
+// A contract pays a bonus on each shift day its standard holds: a share of what the tasks it covers earned
+// that day. A day that misses pays no bonus, and that's all. Signing costs about 20 days of the expected bonus.
+const CONTRACTS = G.contracts || [], CMAP = Object.fromEntries(CONTRACTS.map(c => [c.id, c])), LINES = G.lines || {};
+const held = () => save.contracts || (save.contracts = {});
+const contractSlots = () => (E.contract_slots || []).reduce((a, [st, n]) => openCount() >= st ? n : a, 0);
+const nextSlotAt = () => ((E.contract_slots || []).find(([st]) => openCount() < st) || [])[0];
+const passed = d => owns(d) && !!save.staffed[d];
+const working = d => passed(d) && save.live[d] != null && !save.jam[d];
+const RUSHED = () => (EVMAP.rush || {desks: []}).desks;
+const coreAll = () => STAGES.flatMap((s, k) => stageOpen(k) ? (s.core || []) : []).filter(owns);
+function covered(c) {
+  if (c.line) return ORDER.filter(d => DESKS[d].line === c.line && passed(d));
+  if (c.rule === "monthend") return RUSHED().filter(passed);
+  return ORDER.filter(working);
+}
+// What it would pay on an ordinary day at today's book, with everything it covers working.
+function expBonus(c) {
+  const fees = covered(c).reduce((s, d) => s + dayFee(d), 0);
+  return c.rule === "monthend" ? c.days * fees / E.monthend_every : c.share * fees;
+}
+const signFee = c => Math.max(500, Math.round(E.contract_sign_days * expBonus(c) / 100) * 100);
+const monthEndOn = day => !!held().monthsla && day === held().monthsla.next;
+const what = c => c.line ? `${LINES[c.line].toLowerCase()} task` : "month-end rush task";
+const namesOf = ids => ids.slice(0, 3).map(d => DESKS[d].name).join(", ") + (ids.length > 3 ? ` and ${ids.length - 3} more` : "");
+// Why you can't sign it right now, or "" if you can (money aside).
+function signBlock(c) {
+  const cool = (save.conCool || {})[c.id];
+  if (cool && save.day < cool) return `You cancelled this one. You can sign it again from day ${num(cool)}.`;
+  const used = Object.keys(held()).length, slots = contractSlots();
+  if (used >= slots) return `Your ${slots === 1 ? "one contract slot is" : `${slots} contract slots are`} in use. Cancel one to sign this.`;
+  const ids = covered(c);
+  if (c.min_tasks && ids.length < c.min_tasks) return `Needs at least ${c.min_tasks} ${what(c)}s passed. You have ${ids.length}.`;
+  const down = ids.filter(d => !working(d));
+  if (down.length) return `Every task it covers has to be working. Not working now: ${namesOf(down)}.`;
+  if (c.rule === "nojam") {
+    if (!ids.length) return "Get a task onto the floor first.";
+    const weak = ids.filter(d => !((save.stars || {})[d] || {}).s);
+    if (weak.length) return `Every task on the floor needs its Sturdy star first. Still without it: ${namesOf(weak)}.`;
+  }
+  if (c.rule === "large") {
+    if (save.book < c.book) return `Needs a book of at least ${num(c.book)} policies. Yours is ${num(save.book)}.`;
+    const miss = coreAll().filter(d => !working(d));
+    if (miss.length) return `Every core task of every open stage has to be working. Not yet: ${namesOf(miss)}.`;
+  }
+  return "";
+}
+function sign(id) {
+  const c = CMAP[id];
+  if (!c || held()[id] || openCount() < c.opens || signBlock(c) || save.money < signFee(c)) return;
+  const price = signFee(c);
+  save.money -= price;
+  held()[id] = {since: save.day, paid: 0, days: 0, missed: 0};
+  if (c.rule === "monthend") held()[id].next = save.day + E.monthend_every;
+  persist(); renderHud(); renderContracts();
+  addLedgerNote(`Signed the ${c.name.toLowerCase()} for ${rand(price)}.`);
+}
+let cancelArm = null;
+function cancelContract(id) {
+  if (!held()[id]) return;
+  if (cancelArm !== id) { cancelArm = id; renderContracts(); setTimeout(() => { if (cancelArm === id) { cancelArm = null; renderContracts(); } }, 5000); return; }
+  cancelArm = null;
+  delete held()[id];
+  (save.conCool = save.conCool || {})[id] = save.day + E.contract_cooldown;
+  persist(); renderContracts();
+  addLedgerNote(`Cancelled the ${CMAP[id].name.toLowerCase()}.`);
+}
+// Called once a shift day has run. `runs` holds each task that was on the floor and how it went.
+function settleContracts(day, runs) {
+  const res = Object.fromEntries(runs.map(r => [r.id, r.res]));
+  const ok = d => !!res[d] && !res[d].error && res[d].correct;
+  const feeOf = d => res[d] ? fee(d, res[d].rows) : 0;
+  const why = d => `${DESKS[d].name} ${!res[d] ? "wasn't on the floor" : "jammed"}`;
+  const out = [];
+  for (const [id, st] of Object.entries(held())) {
+    const c = CMAP[id]; if (!c) continue;
+    let pay = 0, miss = "";
+    if (c.rule === "monthend") {
+      if (day < st.next) continue;
+      st.next = day + E.monthend_every;
+      const ids = covered(c), bad = ids.find(d => !ok(d));
+      if (bad) miss = why(bad);
+      else pay = c.days * ids.reduce((s, d) => s + fee(d, rowsFor(d, save.book)), 0);
+    } else if (c.line) {
+      const ids = covered(c), bad = ids.find(d => !ok(d));
+      const slow = c.rule === "line_eff" && ids.find(d => ok(d) && res[d].ticks > effLimit(DESKS[d], res[d].rows));
+      if (bad) miss = why(bad);
+      else if (slow) miss = `${DESKS[slow].name} took ${num(res[slow].ticks)} ticks, over its Efficient limit of ${num(effLimit(DESKS[slow], res[slow].rows))}`;
+      else pay = c.share * ids.reduce((s, d) => s + feeOf(d), 0);
+    } else {
+      const ids = runs.map(r => r.id), bad = ids.find(d => !ok(d));
+      const miss2 = c.rule === "large" && (save.book < c.book ? `the book is under ${num(c.book)} policies` : (d => d && why(d))(coreAll().find(d => !ok(d))));
+      if (bad) miss = why(bad);
+      else if (miss2) miss = miss2;
+      else pay = c.share * (c.crises && c.crises.includes(eventOn(day)) ? c.crisis_mult : 1) * ids.reduce((s, d) => s + feeOf(d), 0);
+    }
+    pay = Math.round(pay);
+    if (!pay && !miss) miss = c.rule === "monthend" ? "no month-end rush task is working" : "the tasks it covers earned nothing";
+    st.days++; st.paid += pay; if (!pay) st.missed++;
+    st.last = {day, pay, miss};
+    out.push({id: null, amt: pay, text: pay ? `${c.name} bonus` : `no ${c.name.toLowerCase()} bonus (${miss})`});
+  }
+  return out;
+}
+function renderContracts() {
+  const slots = contractSlots(), used = Object.keys(held()).length, at = nextSlotAt();
+  const head = slots ? `<p class="small">Contracts pay a bonus on every shift day their standard holds, as a share of what the tasks they cover earned that day. A day that misses just pays no bonus. Slots in use: ${used} of ${slots}.${at ? ` Another slot opens with stage ${at}.` : ""}</p>`
+    : `<p class="small">Client contracts open with stage ${(E.contract_slots || [[2]])[0][0]}. Each one pays a bonus on every shift day your scripts meet its standard.</p>`;
+  const rows = [];
+  for (const c of CONTRACTS) {
+    const st = held()[c.id], open = openCount() >= c.opens;
+    if (!open && !st && c.opens > openCount() + 1) continue;
+    let side, body = `${esc(c.client)} <b>Standard:</b> ${esc(c.terms)}`;
+    if (st) {
+      const l = st.last;
+      side = `<button class="slim" data-cancel="${c.id}">${cancelArm === c.id ? "Press again to cancel" : "Cancel"}</button>`;
+      body += `<br>Signed on day ${num(st.since)}. Paid ${rand(st.paid)} so far, over ${num(st.days)} day${st.days === 1 ? "" : "s"} checked.`;
+      if (l) body += l.pay ? ` Day ${num(l.day)}: paid ${rand(l.pay)}.` : ` Day ${num(l.day)}: no bonus, ${esc(l.miss)}.`;
+      if (c.rule === "monthend") body += ` Next month-end: day ${num(st.next)}${st.next - save.day <= 1 ? ", tomorrow" : `, in ${st.next - save.day} shift days`}.`;
+      if (cancelArm === c.id) body += ` Cancelling is free, but you can't sign it again for ${E.contract_cooldown} shift days.`;
+    } else if (!open) {
+      side = `<span class="pr">stage ${c.opens}</span>`;
+      body += ` Opens with stage ${c.opens}.`;
+    } else {
+      const block = signBlock(c), price = signFee(c), short = price - save.money;
+      side = `<button class="slim ${!block && short <= 0 ? "go" : ""}" data-sign="${c.id}" ${block || short > 0 ? "disabled" : ""}>Sign for ${rand(price)}</button>${!block && short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}`;
+      const exp = expBonus(c);
+      if (exp > 0) body += c.rule === "monthend" ? `<br>Right now a clean month-end would pay about ${rand(exp * E.monthend_every)}.` : `<br>Right now that's about ${rand(exp)} a shift day.`;
+      if (block) body += `<br><i>${esc(block)}</i>`;
+    }
+    rows.push(`<li class="${st ? "signed" : open ? "" : "later"}"><span class="nm">${esc(c.name)}</span><div class="side2">${side}</div><span class="bl">${body}</span></li>`);
+  }
+  $("contracts").innerHTML = head + `<ul class="shop">${rows.join("")}</ul>`;
+  $("omoney").textContent = rand(save.money);
+  if (contractSlots() && !save.conSeen && otab === "contracts") { save.conSeen = true; persist(); }
+  $("cbadge").textContent = contractSlots() && !save.conSeen ? "new" : "";
+}
+
 /* ------------------------------------------------------------ editor state */
 let cm = null, ta = null, py = null, busy = false, shiftOn = false;
 let stage = "loading Python", loadError = null, pendingTest = false;
@@ -599,9 +749,9 @@ function openOffice(tab) {
     b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
     $("p-" + b.dataset.otab).hidden = !on;
   }
-  $("shopb").setAttribute("aria-expanded", tab === "shop"); $("eventsb").setAttribute("aria-expanded", tab === "events");
+  $("shopb").setAttribute("aria-expanded", tab === "shop" || tab === "contracts"); $("eventsb").setAttribute("aria-expanded", tab === "events");
   $("omoney").textContent = rand(save.money);
-  if (tab === "shop") renderShop(); else renderEvents();
+  if (tab === "shop") renderShop(); else if (tab === "contracts") renderContracts(); else renderEvents();
 }
 function closeOffice() {
   otab = null; $("office").hidden = true;
@@ -1306,6 +1456,7 @@ async function shiftLoop() {
         lines.push({id, amt: f - w, text: `${d.name} ${ticksTxt(res.ticks)}`});
       }
     }
+    for (const l of settleContracts(day, runs)) { net += l.amt; lines.push(l); }
     const dayMs = Math.min(E.max_day_ms, dayBase() + totalTicks * E.ms_per_tick);
     $("dayinfo").textContent = `Day ${num(day)} on the floor`;
     $("daylen").textContent = `${(dayMs / 1000).toFixed(1)} s a day`;
@@ -1325,7 +1476,10 @@ async function shiftLoop() {
     persist();
     renderHud(net); renderSide(); renderDeskState(); renderPeek(); renderCrisis(); renderBrief();
     if (otab === "shop") renderShop();
+    if (otab === "contracts") renderContracts();
     if (otab) $("omoney").textContent = rand(save.money);
+    if (monthEndOn(day + 1)) addLedgerNote(`Tomorrow, day ${num(day + 1)}, is month-end: the month-end rush tasks get five times the rows.`);
+    $("cbadge").textContent = contractSlots() && !save.conSeen ? "new" : "";
     addLedger(day, net, lines);
     const jammed = lines.filter(l => save.jam[l.id] && l.amt < 0);
     if (jammed.length) say("A task jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true);
@@ -1460,7 +1614,7 @@ const TOUR = [
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
   {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
-  {t: "Shop and Events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. Saves switches between three separate games. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. Events lists the crisis happening now and every one before it."},
+  {t: "Shop, contracts and events", el: ".acts", b: "The Shop and Events buttons up here belong to the whole office, not to one task. Saves switches between three separate games. The shop sells bigger books, staff, speed, crisis protection, bonuses and things for the office, with more opening at each stage. From stage 2 it also has client contracts: sign one and it pays a bonus on every shift day your scripts meet its standard. Events lists the crisis happening now and every one before it."},
   {t: "The goal", b: "Clear all seven stages and beat the final boss to win the corner office. You can replay this tour any time from the Tour button at the top."},
 ];
 let tourEl = null;
@@ -1619,6 +1773,8 @@ $("eventsb").onclick = () => toggleOffice("events");
 $("oclose").onclick = closeOffice;
 for (const b of document.querySelectorAll("[data-otab]")) b.onclick = () => openOffice(b.dataset.otab);
 $("shop").addEventListener("click", e => { const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy); });
+$("contracts").addEventListener("click", e => { const b = e.target.closest("button[data-sign],button[data-cancel]"); if (!b) return; if (b.dataset.sign) sign(b.dataset.sign); else cancelContract(b.dataset.cancel); });
+$("cbadge").textContent = contractSlots() && !save.conSeen ? "new" : "";
 $("tries").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { $("scr").value = TRIES[save.cur][+b.dataset.i]; scratch(); } });
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showLeft(b.dataset.tab);
 for (const b of document.querySelectorAll("[data-rtab]")) b.onclick = () => showRight(b.dataset.rtab);

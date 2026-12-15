@@ -43,9 +43,23 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             if it["id"] in owned and k in it.get("effect", {}):
                 v = max(v, it["effect"][k]) if k == "closing" else v * it["effect"][k]
         return v
+    signed = {}   # contract id -> day signed; set CONTRACTS=1 to sign the best ones as they open
+    CON = {c["id"]: c for c in G.get("contracts", [])}
+    RUSH = next((e["desks"] for e in G.get("events", []) if e["id"] == "rush"), [])
+    def con_fees(c):
+        ids = [d for d in staffed if DESK[d].get("line") == c["line"]] if c.get("line") else [d for d in staffed if d in RUSH] if c["rule"] == "monthend" else staffed
+        return ids, sum(DESK[d]["rate"] * rows(d, book) * (perk("gold_fee") if fast[d] else 1) for d in ids)
+    def con_day(c):
+        # a careful player: the standard holds every day (claims needs whole-array scripts)
+        ids, f = con_fees(c)
+        if c["rule"] == "line_eff" and not all(fast[d] for d in ids): return 0
+        if c["rule"] == "monthend": return c["days"] * f / E["monthend_every"]
+        if c["rule"] == "large" and book < c["book"]: return 0
+        return c["share"] * f
     def income_day():
         # fast scripts count as gold medals, so the gold client programme pays on them
         f = w = tk = 0
+        f += sum(con_day(CON[c]) for c in signed)
         for d in staffed:
             r = rows(d, book); t = ticks(d, book, fast[d])
             f += DESK[d]["rate"] * r * (perk("gold_fee") if fast[d] else 1); w += t * E["wage"] * perk("wage")
@@ -83,6 +97,14 @@ def play(task_min, boss_min, upgrade, seed=0, verbose=False, perks_on=True):
             if perks_on and not books and not [it for it in perks if it["id"] not in owned]:
                 for it in decor:
                     if money >= it["price"]: take(it)
+            if os.environ.get("CONTRACTS"):
+                slots = max([n for st, n in E.get("contract_slots", []) if open_stage + 1 >= st] or [0])
+                for c in sorted(CON.values(), key=con_day, reverse=True):
+                    if len(signed) >= slots: break
+                    ids, _ = con_fees(c)
+                    if c["id"] in signed or open_stage + 1 < c["opens"] or len(ids) < c.get("min_tasks", 0) or con_day(c) <= 0: continue
+                    price = max(500, E["contract_sign_days"] * con_day(c))
+                    if money - price >= reserve: money -= price; signed[c["id"]] = day; shop_times.setdefault("contract " + c["id"], {"opens_min": round(minute), "money_at_open": round(money)})["bought_min"] = round(minute)
             # crisis check (mirrors the page): due after CRISIS_EVERY new passes from stage 2, not while reading a lesson
             in_lesson = (minute - (t_end - work)) < work * 0.4    # first ~40% of a task is the lesson
             if due >= E["crisis_every"] and not in_lesson and minute - last_crisis_end >= E["crisis_gap_min"]:

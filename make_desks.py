@@ -1296,88 +1296,48 @@ SHOP = [
 ]
 # What the old one-step upgrades cost. A save that owned one gets that money back once, to buy the new tiers.
 REFUND_PERKS = {"juniors": 15000, "overtime": 4000000, "express": 60000000, "legal": 250000, "drplan": 400000, "training": 3000, "goldclients": 8000000}
-SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["supplies", "Supplies"], ["office", "The office"]]
-
-# Supplies: the only things that get used up. Few on purpose, and none of them touches your code.
-# Their price is a number of days of the whole office's income, so they stay worth thinking about at every stage.
-SUPPLIES = [
- {"id": "waiver", "cat": "supplies", "name": "Fine waiver", "days": 3, "max": 3, "needs": "stage:2",
-  "blurb": "The next time a task jams on the shift, its fine is waived. You still pay that day's wages, and the task still comes off the floor. Hold up to 3."},
- {"id": "temps", "cat": "supplies", "name": "Temp staff for 20 days", "days": 4, "needs": "stage:2",
-  "blurb": "Wages drop 20% for the next 20 shift days. Buying again while they're in adds 20 more days."},
-]
-
-# The career ladder: your title follows the stages you've beaten. Each promotion opens more of the office to decorate.
-RANKS = [
- {"name": "Junior Clerk", "line": "Your first day. The billing run is yours."},
- {"name": "Clerk", "line": "You beat the plain Python boss. A quiet corner, an oak desk and a cactus are on offer."},
- {"name": "Senior Clerk", "line": "numpy is second nature now. Standing desks and the city print open up."},
- {"name": "Analyst", "line": "Lookups and broadcasting done. A glass meeting room and the mortality poster open up."},
- {"name": "Senior Analyst", "line": "Files, dates, text and errors are under control. Walnut and the midnight theme open up."},
- {"name": "Actuarial Officer", "line": "pandas tables are your daily bread. The top-floor suite and a bonsai open up."},
- {"name": "Actuary", "line": "Your own classes, modules and tests. The framed first policy opens up."},
- {"name": "Chief Actuary", "line": "The solvency boss is beaten. The corner office is yours to furnish."},
-]
-
-# Office decor: bought once, then picked from what you own. It only changes how the office looks.
-# rank = the title you need before it's on sale. stall = only sold at the market stall, which rotates.
-DECOR_SLOTS = [["room", "Room"], ["desk", "Desk"], ["plant", "Plant"], ["wall", "Wall"], ["theme", "Colour theme"], ["curio", "Shelf"]]
-DECOR = [
- {"id": "openplan", "slot": "room", "name": "Open-plan floor", "price": 0, "rank": 0, "base": True},
- {"id": "nook", "slot": "room", "name": "A quiet corner", "price": 40000, "rank": 1, "blurb": "A window seat at the end of the floor."},
- {"id": "glassroom", "slot": "room", "name": "Glass meeting room", "price": 8000000, "rank": 3, "blurb": "Glass walls and a view of the car park."},
- {"id": "suite", "slot": "room", "name": "Top-floor suite", "price": 150000000, "rank": 5, "blurb": "A long window over the city."},
- {"id": "cornerroom", "slot": "room", "name": "The corner office", "price": 2000000000, "rank": 7, "blurb": "Two walls of windows. Only for the Chief Actuary."},
- {"id": "hotdesk", "slot": "desk", "name": "Hot desk", "price": 0, "rank": 0, "base": True},
- {"id": "oak", "slot": "desk", "name": "Oak desk", "price": 25000, "rank": 1, "blurb": "Solid, a bit scratched, and yours."},
- {"id": "standing", "slot": "desk", "name": "Standing desk", "price": 1500000, "rank": 2, "blurb": "For long test runs on your feet."},
- {"id": "walnut", "slot": "desk", "name": "Walnut partners' desk", "price": 40000000, "rank": 4, "blurb": "Room for two screens and a lamp."},
- {"id": "noplant", "slot": "plant", "name": "No plant", "price": 0, "rank": 0, "base": True},
- {"id": "herbs", "slot": "plant", "name": "Pot of herbs", "price": 3000, "rank": 0, "blurb": "Basil on the windowsill."},
- {"id": "cactus", "slot": "plant", "name": "Cactus", "price": 30000, "rank": 1, "blurb": "Hard to kill, like a good script."},
- {"id": "monstera", "slot": "plant", "name": "Monstera", "price": 6000000, "rank": 3, "blurb": "Big split leaves."},
- {"id": "bonsai", "slot": "plant", "name": "Bonsai", "price": 120000000, "rank": 5, "blurb": "Fifty years old and trimmed weekly."},
- {"id": "orchid", "slot": "plant", "name": "Orchid", "price": 0, "rank": 0, "reward": "plants", "blurb": "Only for finishing the plant collection."},
- {"id": "barewall", "slot": "wall", "name": "Bare wall", "price": 0, "rank": 0, "base": True},
- {"id": "whiteboard", "slot": "wall", "name": "Whiteboard", "price": 5000, "rank": 0, "blurb": "Shows your stage and title."},
- {"id": "cityprint", "slot": "wall", "name": "City print", "price": 1500000, "rank": 2, "blurb": "A skyline at dusk."},
- {"id": "poster", "slot": "wall", "name": "Mortality curve poster", "price": 10000000, "rank": 3, "blurb": "q(x) against age, on a log scale."},
- {"id": "firstpolicy", "slot": "wall", "name": "Framed first policy", "price": 250000000, "rank": 6, "blurb": "The company's policy number 1, from 1923."},
- {"id": "gilded", "slot": "wall", "name": "Gilded frame", "price": 0, "rank": 0, "reward": "walls", "blurb": "Only for finishing the wall collection. Your latest chart hangs in gold."},
- {"id": "blue", "slot": "theme", "name": "Office blue", "price": 0, "rank": 0, "base": True},
- {"id": "paper", "slot": "theme", "name": "Paper", "price": 2000, "rank": 0, "blurb": "Black on white, with strong contrast."},
- {"id": "sand", "slot": "theme", "name": "Sandstone", "price": 50000, "rank": 1, "blurb": "Warm browns and a terracotta accent."},
- {"id": "forest", "slot": "theme", "name": "Forest", "price": 2000000, "rank": 2, "blurb": "Deep greens."},
- {"id": "midnight", "slot": "theme", "name": "Midnight", "price": 30000000, "rank": 4, "blurb": "Ink blue with a violet accent."},
- {"id": "gold", "slot": "theme", "name": "Gold leaf", "price": 0, "rank": 0, "reward": "themes", "blurb": "Only for finishing the theme collection."},
- # The shelf holds every curio you own. They're only sold at the market stall, three at a time.
- {"id": "lavalamp", "slot": "curio", "name": "Lava lamp", "price": 8000, "rank": 0, "stall": True, "blurb": "Slow orange blobs."},
- {"id": "radio", "slot": "curio", "name": "Valve radio", "price": 60000, "rank": 1, "stall": True, "blurb": "Plays the cricket, badly."},
- {"id": "calculator", "slot": "curio", "name": "Old adding machine", "price": 400000, "rank": 1, "stall": True, "blurb": "From before anyone had numpy."},
- {"id": "globe", "slot": "curio", "name": "Desk globe", "price": 3000000, "rank": 2, "stall": True, "blurb": "For the reinsurance treaties."},
- {"id": "fishtank", "slot": "curio", "name": "Fish tank", "price": 25000000, "rank": 4, "stall": True, "blurb": "Three fish called Mean, Median and Mode."},
- {"id": "neon", "slot": "curio", "name": "Neon q(x) sign", "price": 90000000, "rank": 5, "stall": True, "blurb": "Glows blue after hours."},
- {"id": "telescope", "slot": "curio", "name": "Brass telescope", "price": 0, "rank": 0, "reward": "curios", "blurb": "Only for finishing the curio collection."},
- {"id": "nameplate", "slot": "curio", "name": "Brass nameplate", "price": 0, "rank": 0, "reward": "furnished", "blurb": "Only for furnishing every room and desk. Shows your title."},
-]
-# Collections: own every item in a set to get its reward, an item you can't buy.
-COLLECTIONS = [
- {"id": "plants", "name": "Green fingers", "items": ["herbs", "cactus", "monstera", "bonsai"], "reward": "orchid"},
- {"id": "walls", "name": "Gallery", "items": ["whiteboard", "cityprint", "poster", "firstpolicy"], "reward": "gilded"},
- {"id": "themes", "name": "Full palette", "items": ["paper", "sand", "forest", "midnight"], "reward": "gold"},
- {"id": "curios", "name": "Cabinet of curios", "items": ["lavalamp", "radio", "calculator", "globe", "fishtank", "neon"], "reward": "telescope"},
- {"id": "furnished", "name": "Fully furnished", "items": ["nook", "glassroom", "suite", "oak", "standing", "walnut"], "reward": "nameplate"},
-]
-
+SHOP_CATS = [["books", "Bigger books"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
 
 ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
         "bonus_days": 5, "star_days": 1.5, "super_bonus_days": 40,
         # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
         "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5,
-        # challenges and the market stall run on shift days, not real dates
-        "ch_period": 15, "ch_reward_days": 10, "ch_min_tasks": 3, "big_period": 60, "big_reward_days": 40,
-        "stall_period": 20, "stall_size": 3, "temp_days": 20, "temp_wage": 0.8}
+        # client contracts: a signing fee of so many days of the expected bonus, a wait before signing one
+        # you cancelled again, a month-end every so many shift days, and how many you can hold by stage
+        "contract_sign_days": 20, "contract_cooldown": 20, "monthend_every": 20, "contract_slots": [[2, 1], [4, 2], [6, 3]]}
+
+# Lines of business. A task's line says which client contracts (and later, acquisitions) it belongs to.
+# Tasks not listed here are general office work: they count for the contracts that cover the whole office.
+LINES = {
+ "brokers": ("Brokers", "commission brokers vecfn safeparse multiagg readcsv agents"),
+ "group": ("Group schemes", "groupcover products launch typed1 ratecard premfn helpers underwriting quotes"),
+ "pensions": ("Pensions", "pensaudit valuation superlookup fullval agecalc instalfn indexation pvfn"),
+ "reinsurance": ("Reinsurance", "bigcover bordereau supersim catastrophe aggregate risk orsa solvency"),
+ "claims": ("Claims", "excess claimq claims describe worstweek jsonread datesdue pdates experience superpandas trend bootstrap fitmom supertoolkit supernumpy"),
+ "collections": ("Collections", "billing overdue behindfn streaks doublepay debitrun csvread regexids monthclose statement policyclass bankbal reconcile lapses"),
+}
+
+# Client contracts: optional agreements that pay a bonus on every shift day their standard holds.
+# The bonus is a share of the fees the covered tasks earned that day, so it grows with the business.
+# A day that misses the standard just pays no bonus. The jam fine, if any, is the only penalty.
+CONTRACTS = [
+ {"id": "brokerpa", "name": "Broker processing agreement", "opens": 2, "rule": "line_all", "line": "brokers", "share": 0.15, "min_tasks": 3,
+  "client": "A broker network sends you its new business and commission runs.",
+  "terms": "Every broker task you've passed works on every shift day."},
+ {"id": "claimsla", "name": "Claims service level agreement", "opens": 2, "rule": "line_eff", "line": "claims", "share": 0.25, "min_tasks": 3,
+  "client": "A reinsurer pays extra for claims handled quickly and cheaply.",
+  "terms": "Every claims task you've passed is correct and within its Efficient tick limit on that day's inbox."},
+ {"id": "monthsla", "name": "Month-end service agreement", "opens": 3, "rule": "monthend", "days": 4, "min_tasks": 3,
+  "client": "A corporate client wants its month-end processed on time.",
+  "terms": "Every 20th shift day is a month-end: the month-end rush tasks get five times the rows. None of them may jam that day."},
+ {"id": "integrity", "name": "Data integrity agreement", "opens": 4, "rule": "nojam", "share": 0.08, "crisis_mult": 3, "crises": ["glitch", "duplicates"],
+  "client": "The regulator's data team rewards an office whose figures never break.",
+  "terms": "Nothing on the floor jams. Pays three times as much during a glitchy feed or duplicate rows crisis. To sign, every task on the floor needs its Sturdy star."},
+ {"id": "largepf", "name": "Large portfolio agreement", "opens": 5, "rule": "large", "share": 0.08, "book": 10000,
+  "client": "A large insurer outsources its back office to you, as long as the whole office keeps running.",
+  "terms": "Your book holds at least 10 000 policies, and every core task of every open stage works on the shift day."},
+]
 
 
 # Hints toward the Efficient star in plain Python, for stage 1 before numpy opens.
@@ -1599,5 +1559,10 @@ for d in D:
         d["boss"] = True
     if d["id"] in HARDER:
         d["harder"] = True
-json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "supplies": SUPPLIES, "ranks": RANKS, "decor": DECOR, "decor_slots": DECOR_SLOTS, "collections": COLLECTIONS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+LINE_OF = {t: k for k, (_, ids) in LINES.items() for t in ids.split()}
+assert set(LINE_OF) <= {d["id"] for d in D}, "every line task exists"
+for d in D:
+    if d["id"] in LINE_OF:
+        d["line"] = LINE_OF[d["id"]]
+json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")
