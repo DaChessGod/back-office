@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back Office</title>
+<meta name="claude:search" content="Back Office is a browser coding game about running an insurer's back office with real Python. Each desk (billing, new business, claims, valuation, quotes, regional reports, experience studies, data clean-up and risk) gets a fresh random inbox every day, and your script has to handle it. Correct work earns fees, wrong answers earn fines, and every line that runs costs clerk wages, so loops crawl tile by tile while numpy and pandas finish the whole book at once. Buy numpy, pandas, new desks and a bigger book in the shop, and use the free scratchpad to explore the data, a programming game in the spirit of automation games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e1);--soft:light-dark(#5d5850,#a9a297);
+--panel:light-dark(#ffffff,#221f1c);--line:light-dark(#cfcac2,#3a3530);--brick:light-dark(#c8371e,#e5553a);
+--brick-ink:#fff;--tile:light-dark(#d9d4cc,#34302b);--good:light-dark(#2f6b3a,#7ccf8a);--code:light-dark(#f4f2ee,#1b1916);
+--band:light-dark(#141210,#0e0d0b);--band-ink:#ece8e1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.88em}
+code{background:var(--code);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);border-radius:8px;padding:12px 14px;margin:8px 0;font-size:14px;line-height:1.5}
+pre code{background:none;padding:0}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--brick);border-color:var(--brick);color:var(--brick-ink)}
+button.slim{min-height:34px;padding:0 12px;font-size:14px;border-width:1px}
+header{background:var(--band);color:var(--band-ink)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 18px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;padding:20px 0 6px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.tag{color:#b9b2a6;margin:6px 0 0;max-width:60ch}
+.status{font-size:14px;color:#d8d1c5;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#e0a33a;flex:none}
+.dot.on{background:#6fcf7f}.dot.bad{background:var(--brick)}
+.hud{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 34px;padding:12px 0 18px}
+.hud .lab{font-size:13px;color:#b9b2a6}
+.hud .val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.hud .money{font-size:clamp(36px,5vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.hud .grow{flex:1}
+.hud .gain{color:#9fdcaa}.hud .gain.neg{color:#ff9b86}
+#shift{min-width:170px}
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-top:18px;padding-bottom:40px}
+@media(min-width:980px){main.wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.col{display:grid;gap:18px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:-4px 0 12px;padding-bottom:4px;scrollbar-width:thin}
+.tab{flex:none;display:flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font-size:14px;font-weight:500}
+.tab.cur{border-color:var(--ink);font-weight:700}
+.tab i{width:9px;height:9px;border-radius:50%;background:var(--tile);flex:none}
+.tab i.on{background:var(--good)}.tab i.jam{background:var(--brick)}
+.kicker{font-size:14px;color:var(--soft);margin:0}
+h2{font-size:clamp(26px,3.4vw,34px);line-height:1.08;margin:2px 0 10px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 8px;font-weight:800}
+.brief p{margin:0 0 10px}.brief ul{margin:0 0 10px;padding-left:20px}.brief li{margin:3px 0}
+.io{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0 4px}
+@media(min-width:620px){.io{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.io>div{border-left:4px solid var(--brick);padding:4px 0 4px 12px;font-size:14.5px}
+.io>div.out{border-color:var(--ink)}
+.io b{display:block;font-size:13px;color:var(--soft);font-weight:600;margin-bottom:2px}
+.io p{margin:2px 0}
+.deskstate{font-size:14px;margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--code)}
+.deskstate.jam{background:light-dark(#f6ddd6,#4a2420)}
+.ed{margin-top:12px;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code)}
+.CodeMirror{height:300px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14.5px;background:var(--code);color:var(--ink)}
+.CodeMirror-gutters{background:var(--code);border-right:1px solid var(--line)}
+.CodeMirror-linenumber{color:var(--soft)}
+.CodeMirror-cursor{border-left:2px solid var(--brick)}
+.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:light-dark(#f0d9d2,#4a2a22)!important}
+.cm-s-default .cm-keyword{color:var(--brick);font-weight:600}.cm-s-default .cm-comment{color:var(--soft);font-style:italic}
+.cm-s-default .cm-string{color:light-dark(#2f6b3a,#8fd49a)}.cm-s-default .cm-number{color:light-dark(#0b4f8a,#8ab8e8)}
+.cm-s-default .cm-variable,.cm-s-default .cm-property{color:var(--ink)}.cm-s-default .cm-builtin{color:light-dark(#7a3c99,#cf9be6)}
+.cm-s-default .cm-def{color:light-dark(#0b4f8a,#8ab8e8)}
+.CodeMirror-gutter.costs{width:46px}.cost{font-size:11px;color:var(--brick);font-weight:600;padding-left:4px;white-space:nowrap}
+.errline{background:light-dark(#f6ddd6,#4a2420)}
+textarea.code{display:block;width:100%;border:0;background:var(--code);color:var(--ink);font:14.5px/1.5 "JetBrains Mono",monospace;padding:10px;resize:vertical}
+#fallback{height:300px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.row .grow{flex:1}
+.small{font-size:14px;color:var(--soft)}
+.note{margin-top:12px;background:var(--code);border-radius:10px;padding:12px 14px;font-size:15px}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+.scratch .log{background:var(--code);border-radius:10px;padding:8px 12px;max-height:320px;overflow:auto;font:13.5px/1.45 "JetBrains Mono",monospace;white-space:pre;margin-top:8px}
+.scratch .log:empty::before{content:"Output shows up here.";color:var(--soft);font-family:"Schibsted Grotesk",system-ui,sans-serif}
+.scratch .in{color:var(--soft)}.scratch .err{color:var(--brick)}
+.scratch .entry{padding:4px 0;border-top:1px dashed var(--line)}.scratch .entry:first-child{border-top:0}
+.scratch .box{margin-top:8px;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.scratch textarea{height:64px}
+.chipsrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipsrow button{min-height:32px;padding:0 10px;font:13px "JetBrains Mono",monospace;border-width:1px;border-radius:999px}
+.floor{position:relative;margin-top:10px}
+canvas{display:block;width:100%;height:auto;border-radius:10px}
+.dayline{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--soft);margin-top:6px}
+.ledger{list-style:none;margin:10px 0 0;padding:0;font-size:14px;max-height:190px;overflow:auto}
+.ledger li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ledger li:first-child{border-top:0}
+.ledger .neg{color:var(--brick)}.ledger .pos{color:var(--good)}
+.verdict{font-size:24px;font-weight:800;line-height:1.15;margin:0 0 6px}
+.verdict.ok{color:var(--good)}.verdict.no{color:var(--brick)}
+.checks{list-style:none;padding:0;margin:8px 0}
+.checks li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.checks li:first-child{border-top:0}
+.mark{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;background:var(--brick);margin-top:1px}
+.mark.y{background:var(--good)}
+.money-t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;font-size:15px;margin:10px 0;font-variant-numeric:tabular-nums}
+.money-t span:nth-child(even){text-align:right}
+.money-t .tot{font-weight:800;border-top:1.5px solid var(--ink);padding-top:4px}
+.costs{margin:10px 0}
+.costs div{display:grid;grid-template-columns:4.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.costs em{font-style:normal;height:10px;border-radius:5px;background:var(--brick);display:block;min-width:3px}
+.costs span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.out{max-height:220px}
+.shop{list-style:none;margin:0;padding:0}
+.shop li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.shop li:first-child{border-top:0}
+.shop .nm{font-weight:700}.shop .bl{font-size:14px;color:var(--soft);grid-column:1}
+.shop .pr{font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft)}
+.shop li.owned .nm::after{content:" \2713";color:var(--good)}
+.shop li.owned{opacity:.6}
+.shop li.later{opacity:.5}
+.shop .side{grid-row:1/3;grid-column:2;text-align:right}
+.win{background:var(--brick);color:#fff;border-radius:14px;padding:18px;margin-bottom:10px}
+.win h3{font-size:24px}
+footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1280px;margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Back Office</h1>
+    <p class="tag">Run an insurer's back office with real Python. Every desk gets a fresh inbox each day. Correct work earns fees, wrong work earns fines, and every tick your clerks spend costs wages.</p>
+   </div>
+   <div class="status"><span class="dot" id="dot"></span><span id="status">Opening the office: loading Python</span></div>
+  </div>
+  <div class="hud">
+   <div><div class="lab">Bank balance</div><div class="money" id="money">R0</div></div>
+   <div><div class="lab">Day</div><div class="val" id="hday">0</div></div>
+   <div><div class="lab">Book</div><div class="val" id="hbook">300 policies</div></div>
+   <div><div class="lab">Last day</div><div class="val" id="hlast">none yet</div></div>
+   <span class="grow"></span>
+   <button class="go" id="shift">Start the shift</button>
+  </div>
+ </div>
+</header>
+
+<main class="wrap">
+ <div class="col">
+  <section class="card" aria-labelledby="dname">
+   <nav class="tabs" id="tabs" aria-label="Your desks"></nav>
+   <p class="kicker" id="dteach"></p>
+   <h2 id="dname">Billing</h2>
+   <div class="brief" id="brief"></div>
+   <div class="io"><div><b>Today's inbox</b><div id="inbox"></div></div><div class="out"><b>Your script must set</b><div id="produce"></div></div></div>
+   <div class="deskstate" id="dstate"></div>
+   <div class="ed" id="ed"></div>
+   <div class="row">
+    <button class="go" id="test">Test on today's inbox</button>
+    <button id="hintb">Hint</button>
+    <button id="peek">Show one way</button>
+    <button id="reset">Reset code</button>
+    <span class="grow"></span>
+    <span class="small">Ctrl or Cmd + Enter tests</span>
+   </div>
+   <div class="note" id="hint" hidden></div>
+   <div class="note" id="sol" hidden></div>
+  </section>
+
+  <section class="card scratch" aria-labelledby="scrh">
+   <h3 id="scrh">Scratchpad</h3>
+   <p class="small" style="margin:0">Free to use and costs no ticks. It runs on this desk's inbox for today and remembers your variables, like a notebook. Shift + Enter runs.</p>
+   <div class="chipsrow" id="tries"></div>
+   <div class="log" id="log" aria-live="polite"></div>
+   <div class="box"><textarea class="code" id="scr" spellcheck="false" aria-label="Scratchpad code"></textarea></div>
+   <div class="row"><button id="scrrun">Run</button><button id="scrclear">Start fresh</button></div>
+  </section>
+ </div>
+
+ <div class="col">
+  <section class="card" aria-labelledby="floorh">
+   <h3 id="floorh">The floor</h3>
+   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">Every desk runs itself. Loops, masks, lookups, broadcasting, groupby, merge, cleaning and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or tidy up any desk that still loops.</p></div>
+   <div class="floor"><canvas id="floor" aria-label="The office floor, one strip per desk"></canvas></div>
+   <div class="dayline"><span id="dayinfo">Staff a desk, then start the shift.</span><span id="daylen"></span></div>
+   <ul class="ledger" id="ledger" aria-live="polite"></ul>
+  </section>
+
+  <section class="card" id="result" aria-live="polite">
+   <p class="verdict" id="verdict">Ready when you are</p>
+   <div id="rbody" class="small">Press Test to try this desk's script on today's inbox.</div>
+  </section>
+
+  <section class="card" aria-labelledby="shoph">
+   <h3 id="shoph">Shop</h3>
+   <p class="small" style="margin:0 0 6px" id="wagenote"></p>
+   <ul class="shop" id="shop"></ul>
+  </section>
+ </div>
+</main>
+<footer>The policyholders, premiums and mortality table are made up for the game. Your progress and code stay in this browser.</footer>
+
+<script type="application/json" id="game">{"desks": [{"id": "billing", "name": "Billing", "rate": 0.5, "teaches": "Lists, loops, then numpy's sum", "brief": "<p>Every morning the bank sends over the premiums it collected yesterday, one number per policy. Add them up so the books balance.</p><p>Your starter script already works: it walks the list one premium at a time. Start a shift and watch it earn. Then notice what each tick costs you in wages.</p>", "inbox": [["premiums", "a plain Python list of today's premiums, in rand"]], "produce": [["total", "the sum of every premium"]], "starter": "# premiums is a list of numbers, one per policy.\ntotal = 0\nfor p in premiums:\n    total = total + p\n", "hint": "<p>A <code>for</code> loop costs a tick per line per policy. Python's own <code>sum(premiums)</code> is shorter, but the office still charges it one tick per item, because it walks the list too.</p><p>Once you own numpy, <code>np.sum(premiums)</code> hands the whole list to fast C code in one go: one line, one tick.</p>", "solution": "total = np.sum(premiums)\n"}, {"id": "underwriting", "name": "New business", "rate": 1.0, "teaches": "Boolean masks: & | ~", "brief": "<p>Applications come in all day. Accept or decline each one using the house rules:</p><ul><li>Decline anyone older than 65.</li><li>Decline smokers asking for more than R2 million.</li><li>Decline anyone asking for more than R8 million.</li><li>Accept everyone else.</li></ul><p>Accepting a bad risk costs the company, so a wrong answer earns a fine instead of a fee.</p>", "inbox": [["age", "numpy array of ages"], ["smoker", "numpy array of True/False"], ["sum_assured", "numpy array of cover asked for, in rand"]], "produce": [["accept", "one True/False per application, in the same order"]], "starter": "# One True/False per application, in the same order.\naccept = []\nfor i in range(len(age)):\n    ok = True\n    # decline if older than 65\n    # decline smokers asking for more than R2 million\n    # decline anyone asking for more than R8 million\n    accept.append(ok)\n", "hint": "<p>Comparing a whole array gives a whole array of True/False: <code>age &gt; 65</code> is a <em>mask</em>, one answer per applicant, in one tick.</p><p>Combine masks with <code>&amp;</code> (and), <code>|</code> (or) and <code>~</code> (not). Wrap each comparison in brackets, because <code>&amp;</code> binds tighter than <code>&gt;</code>: <code>smoker &amp; (sum_assured &gt; 2_000_000)</code>.</p>", "solution": "too_old = age > 65\nrisky_smoker = smoker & (sum_assured > 2_000_000)\ntoo_big = sum_assured > 8_000_000\naccept = ~too_old & ~risky_smoker & ~too_big\n"}, {"id": "claims", "name": "Claims", "rate": 2.0, "teaches": "Masks as filters: arr[mask]", "brief": "<p>Claims arrive with the policy they're made on. Pay a claim only if both are true:</p><ul><li>the policy has been in force for at least 6 months, and</li><li>the amount claimed isn't more than the sum assured.</li></ul><p>Then work out how much money goes out today.</p>", "inbox": [["claim_amount", "numpy array: what each claimant asks for"], ["sum_assured", "numpy array: the cover on that policy"], ["months_in_force", "numpy array: how long the policy has run"]], "produce": [["pay", "one True/False per claim"], ["total_paid", "the total of the claims you pay"]], "starter": "pay = []\ntotal_paid = 0\nfor i in range(len(claim_amount)):\n    ok = ...   # in force 6+ months and not claiming more than the cover\n    pay.append(ok)\n    if ok:\n        total_paid = total_paid + claim_amount[i]\n", "hint": "<p>Build <code>pay</code> as a mask from two comparisons joined with <code>&amp;</code>.</p><p>A mask can also <em>filter</em>: <code>claim_amount[pay]</code> keeps only the claims where <code>pay</code> is True. Add <code>.sum()</code> on the end.</p>", "solution": "pay = (months_in_force >= 6) & (claim_amount <= sum_assured)\ntotal_paid = claim_amount[pay].sum()\n"}, {"id": "valuation", "name": "Valuation", "rate": 0.8, "teaches": "Lookup by index: qx[age]", "brief": "<p>The actuaries want next year's expected death claims for the in-force book: for each policy, the chance the life dies this year times the sum assured, all added up.</p><p><code>qx</code> is the mortality table: <code>qx[40]</code> is the chance a 40-year-old dies within a year.</p>", "inbox": [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "numpy array, 121 entries, indexed by age 0 to 120"]], "produce": [["expected_claims", "the sum over policies of qx at their age times sum assured"]], "starter": "# qx[a] is the chance someone aged a dies this year.\nexpected_claims = 0\nfor i in range(len(age)):\n    expected_claims = expected_claims + ...\n", "hint": "<p>You can index an array with another array. <code>qx[age]</code> looks up every policy's rate at once and gives back an array as long as <code>age</code>. That's the numpy version of a lookup table.</p><p>Then it's arrays times arrays, and <code>.sum()</code>.</p>", "solution": "expected_claims = (qx[age] * sum_assured).sum()\n"}, {"id": "quotes", "name": "Quotes", "rate": 4.0, "teaches": "Broadcasting: age[:, None] + np.arange(10)", "brief": "<p>Brokers want a 10-year term quote for each applicant, and pricing starts with the chance they survive the whole 10 years:</p><p><code>p10 = (1 - qx[age]) &times; (1 - qx[age+1]) &times; &hellip; &times; (1 - qx[age+9])</code></p>", "inbox": [["age", "numpy array of applicant ages"], ["qx", "the mortality table, indexed by age"]], "produce": [["p10", "one survival probability per applicant"]], "starter": "# p10[i] = chance applicant i survives the next 10 years\np10 = []\nfor a in age:\n    p = 1.0\n    for k in range(10):\n        p = p * ...\n    p10.append(p)\n", "hint": "<p>Make a grid: one row per applicant, one column per year. <code>age[:, None]</code> turns ages into a column, <code>np.arange(10)</code> is a row of 0 to 9, and adding them <em>broadcasts</em> into a table of every age each applicant passes through.</p><p>Look the grid up in <code>qx</code>, take <code>1 - </code> that, and multiply along each row with <code>.prod(axis=1)</code>.</p>", "solution": "ages = age[:, None] + np.arange(10)\np10 = (1 - qx[ages]).prod(axis=1)\n"}, {"id": "reports", "name": "Regional report", "rate": 1.0, "teaches": "DataFrames and groupby", "brief": "<p>Head office wants today's premium income split by region, and which region brought in the most.</p><p>This inbox is a pandas <b>DataFrame</b>, a table with named columns. Try <code>policies.head()</code> and <code>policies.dtypes</code> in the scratchpad first; it's free.</p>", "inbox": [["policies", "DataFrame: policy_id, region, age, smoker, premium, sum_assured"]], "produce": [["premium_by_region", "total premium per region (a Series, or a dict)"], ["top_region", "the name of the region with the most premium"]], "starter": "# policies is a DataFrame. Look at it in the scratchpad first.\npremium_by_region = ...\ntop_region = ...\n", "hint": "<p><code>policies.groupby(\"region\")[\"premium\"].sum()</code> reads as: split the rows by region, take the premium column, add up each group. You get a Series with one total per region.</p><p>A Series knows where its biggest value is: <code>.idxmax()</code>.</p>", "solution": "premium_by_region = policies.groupby(\"region\")[\"premium\"].sum()\ntop_region = premium_by_region.idxmax()\n"}, {"id": "experience", "name": "Experience study", "rate": 1.5, "teaches": "merge, new columns and A/E", "brief": "<p>Every quarter the actuaries compare deaths that actually happened with the deaths the table expected: the <b>A/E ratio</b>.</p><ul><li>Expected deaths for a policy = its exposure (fraction of a year observed) times qx at its age.</li><li>Group by 10-year age band: 20, 30, 40, &hellip; (that's <code>age // 10 * 10</code>).</li><li>A/E for a band = actual deaths over expected deaths.</li></ul>", "inbox": [["policies", "DataFrame: policy_id, age, exposure, died (0 or 1)"], ["table", "DataFrame: age, qx"]], "produce": [["ae", "A/E per age band (a Series indexed by band)"], ["overall_ae", "A/E for the whole book"]], "starter": "# Bring qx onto each policy, work out expected deaths, then group.\nae = ...\noverall_ae = ...\n", "hint": "<p><code>df = policies.merge(table, on=\"age\")</code> brings each policy's qx across, like a VLOOKUP. New columns are just assignments: <code>df[\"expected\"] = df[\"exposure\"] * df[\"qx\"]</code>.</p><p>Add a band column the same way, then <code>df.groupby(\"band\")[[\"died\", \"expected\"]].sum()</code> and divide one column by the other.</p>", "solution": "df = policies.merge(table, on=\"age\")\ndf[\"expected\"] = df[\"exposure\"] * df[\"qx\"]\ndf[\"band\"] = df[\"age\"] // 10 * 10\ng = df.groupby(\"band\")[[\"died\", \"expected\"]].sum()\nae = g[\"died\"] / g[\"expected\"]\noverall_ae = df[\"died\"].sum() / df[\"expected\"].sum()\n"}, {"id": "cleanup", "name": "Data clean-up", "rate": 5.0, "teaches": "Cleaning: duplicates, missing values, .str", "brief": "<p>A broker sends a spreadsheet that's a mess:</p><ul><li>some rows appear twice;</li><li>some birth dates are missing (empty or None): drop those rows;</li><li>dates come as 1980-04-17 or 17/04/1980;</li><li>sums assured come as <code>R1 250 000</code> or <code>1250000.0</code>;</li><li>smoker is written Y, yes, Yes, YES, N, no and so on.</li></ul>", "inbox": [["raw", "DataFrame of text: policy_id, birth_date, sum_assured, smoker"]], "produce": [["n_clean", "rows left after dropping duplicates and missing birth dates"], ["smoker_sa", "total sum assured of the smokers left"], ["mean_birth_year", "average birth year of the rows left"]], "starter": "# Have a look first: raw.head(20) and raw.sample(10) in the scratchpad.\nn_clean = ...\nsmoker_sa = ...\nmean_birth_year = ...\n", "hint": "<p><code>raw.drop_duplicates()</code> drops repeated rows. To drop missing dates, keep rows where <code>df[\"birth_date\"].fillna(\"\") != \"\"</code>.</p><p>Text columns have a <code>.str</code> toolkit that works on every row at once: <code>.str.replace(\"R\", \"\")</code>, <code>.str.upper()</code>, <code>.str.startswith(\"Y\")</code>. <code>.astype(float)</code> turns cleaned text into numbers. For the year, <code>.str.extract(r\"(\\d{4})\")</code> pulls out the first four digits in a row.</p>", "solution": "df = raw.drop_duplicates()\ndf = df[df[\"birth_date\"].fillna(\"\") != \"\"]\nsa = df[\"sum_assured\"].str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float)\nis_smoker = df[\"smoker\"].str.upper().str.startswith(\"Y\")\nn_clean = len(df)\nsmoker_sa = sa[is_smoker].sum()\nmean_birth_year = df[\"birth_date\"].str.extract(r\"(\\d{4})\")[0].astype(int).mean()\n"}, {"id": "risk", "name": "Risk", "rate": 10.0, "teaches": "Seeded Monte Carlo in 2D arrays", "brief": "<p>The regulator wants to know how bad a really bad year could be. Simulate <code>sims</code> possible years for the book: in each one, every life dies with probability <code>qx[age]</code>.</p><p>To match the regulator's numbers, draw exactly like this: <code>rng = np.random.default_rng(seed)</code>, then <code>rng.random((sims, len(age))) &lt; qx[age]</code>, one row per simulated year.</p><p>Report the total claims in each year, and the 1-in-200 year: the 99.5th percentile of those totals.</p>", "inbox": [["age", "numpy array of ages"], ["sum_assured", "numpy array of cover"], ["qx", "the mortality table"], ["seed", "today's random seed"], ["sims", "how many years to simulate"]], "produce": [["claims", "total claims in each simulated year (one number per year)"], ["var995", "the 99.5th percentile of claims"]], "starter": "rng = np.random.default_rng(seed)\ndied = rng.random((sims, len(age))) < qx[age]   # True where a life dies in that year\nclaims = ...      # total claims in each simulated year\nvar995 = ...      # the 99.5th percentile of claims\n", "hint": "<p><code>died</code> is a table of True/False with one row per year and one column per life. Multiplying by <code>sum_assured</code> broadcasts the cover across every row, and <code>.sum(axis=1)</code> adds along each row.</p><p><code>np.quantile(claims, 0.995)</code> gives the 1-in-200 year.</p>", "solution": "rng = np.random.default_rng(seed)\ndied = rng.random((sims, len(age))) < qx[age]\nclaims = (died * sum_assured).sum(axis=1)\nvar995 = np.quantile(claims, 0.995)\n"}], "shop": [{"id": "numpy", "kind": "tool", "name": "numpy", "price": 2000, "needs": null, "blurb": "Fast arrays. One line works on the whole book at once, for one tick. Your clerk stops walking the floor."}, {"id": "underwriting", "kind": "desk", "name": "New business desk", "price": 3000, "needs": "numpy", "blurb": "Accept or decline applications. Teaches masks."}, {"id": "claims", "kind": "desk", "name": "Claims desk", "price": 6000, "needs": "underwriting", "blurb": "Decide which claims to pay. Teaches filtering with masks."}, {"id": "valuation", "kind": "desk", "name": "Valuation desk", "price": 9000, "needs": "claims", "blurb": "Expected claims from the mortality table. Teaches lookups with qx[age]."}, {"id": "book3000", "kind": "book", "name": "Grow the book to 3 000 policies", "price": 25000, "needs": "valuation", "book": 3000, "blurb": "Every desk earns ten times more, and every loop takes ten times longer."}, {"id": "quotes", "kind": "desk", "name": "Quotes desk", "price": 60000, "needs": "book3000", "blurb": "10-year survival for every applicant. Teaches broadcasting."}, {"id": "pandas", "kind": "tool", "name": "pandas", "price": 100000, "needs": "quotes", "blurb": "DataFrames: tables with named columns, groupby, merge and text cleaning."}, {"id": "reports", "kind": "desk", "name": "Regional report desk", "price": 120000, "needs": "pandas", "blurb": "Premium by region. Teaches groupby."}, {"id": "experience", "kind": "desk", "name": "Experience study desk", "price": 200000, "needs": "reports", "blurb": "Actual versus expected deaths by age band. Teaches merge."}, {"id": "cleanup", "kind": "desk", "name": "Data clean-up desk", "price": 300000, "needs": "experience", "blurb": "Tidy a broker's messy spreadsheet. Teaches .str and missing values."}, {"id": "book30000", "kind": "book", "name": "Grow the book to 30 000 policies", "price": 600000, "needs": "cleanup", "book": 30000, "blurb": "Ten times the income again. Loops over 30 000 rows mostly won't finish before closing."}, {"id": "risk", "kind": "desk", "name": "Risk desk", "price": 1500000, "needs": "book30000", "blurb": "Simulate 500 bad years and find the 1-in-200. Teaches seeded Monte Carlo."}, {"id": "corner", "kind": "goal", "name": "The corner office", "price": 10000000, "needs": "risk", "blurb": "The whole back office runs itself. You win."}], "econ": {"wage": 0.1, "day_ms": 1500, "ms_per_tick": 0.15, "max_day_ms": 25000, "start_money": 0, "start_book": 300, "peek_share": 0.3, "peek_min": 100}}</script>
+<script type="text/x-python" id="engine">"""Back Office engine, version 2: the office runs one day at a time.
+
+Every desk gets a fresh, random inbox each day, so a script has to work on
+any day's data, not just one. The player's code runs with a tick counter:
+- every line of the player's code that runs costs 1 tick
+- built-ins that walk a whole list (sum, min, max, sorted, list, ...) cost 1 tick per item
+- numpy / pandas calls are C under the hood, so a vectorised line costs just its 1 line tick
+A clerk's working day is CLOSING ticks. Work that isn't done by then is late.
+
+The same file runs in the browser (Pyodide) and in the local tests.
+"""
+import builtins as _bi
+import io
+import json
+import sys
+import traceback
+
+import numpy as np
+
+FILENAME = "<office>"
+CLOSING = 100_000       # a clerk's working day, in ticks
+EVENT_CAP = 3000        # events kept for the animation
+SCRATCH_CAP = 3_000_000  # safety net for the free scratchpad
+
+# ---------------------------------------------------------------- data
+
+
+def qx_table():
+    """Toy Gompertz-Makeham table, ages 0..120."""
+    x = np.arange(121)
+    mu = 0.0005 + 0.00003 * 1.1 ** x
+    return np.round(np.minimum(1 - np.exp(-mu), 1.0), 6)
+
+
+QX = qx_table()
+REGIONS = ["Gauteng", "Western Cape", "KwaZulu-Natal", "Eastern Cape", "Free State"]
+DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
+         "reports", "experience", "cleanup", "risk"]
+
+
+def _sa(rng, n):
+    return np.clip(rng.lognormal(np.log(900_000), 0.65, n) // 1000 * 1000, 100_000, 10_000_000)
+
+
+def _ids(n):
+    return [f"P{i:05d}" for i in range(1, n + 1)]
+
+
+def rows_for(desk, n):
+    """How many rows land on a desk when the whole book has n policies."""
+    if desk in ("claims", "quotes", "cleanup"):
+        return max(60, n // 5)
+    if desk == "risk":
+        return min(n, 2000)
+    return n
+
+
+def make(desk, day, n):
+    """Today's inbox for a desk: (data the player sees, the right answers)."""
+    rng = np.random.default_rng([DESKS.index(desk), int(day), int(n)])
+    m = rows_for(desk, n)
+    q = QX
+    if desk == "billing":
+        age = rng.integers(20, 86, m)
+        prem = np.round(_sa(rng, m) * q[age] * 1.35 + 600, 2)
+        prem = [float(p) for p in prem]
+        return {"premiums": prem}, {"total": float(np.sum(prem))}
+    if desk == "underwriting":
+        age = rng.integers(18, 81, m)
+        smoker = rng.random(m) < 0.22
+        sa = _sa(rng, m)
+        accept = (age <= 65) & ~(smoker & (sa > 2_000_000)) & (sa <= 8_000_000)
+        return {"age": age, "smoker": smoker, "sum_assured": sa}, {"accept": accept}
+    if desk == "claims":
+        sa = _sa(rng, m)
+        fraud = rng.random(m) < 0.1
+        amount = np.where(fraud, np.round(sa * rng.uniform(1.05, 1.6, m), -2), sa)
+        months = rng.integers(0, 121, m)
+        months = np.where(rng.random(m) < 0.1, rng.integers(0, 6, m), months)
+        pay = (months >= 6) & (amount <= sa)
+        return ({"claim_amount": amount, "sum_assured": sa, "months_in_force": months},
+                {"pay": pay, "total_paid": float(amount[pay].sum())})
+    if desk == "valuation":
+        age = rng.integers(20, 86, m)
+        sa = _sa(rng, m)
+        return ({"age": age, "sum_assured": sa, "qx": q.copy()},
+                {"expected_claims": float((q[age] * sa).sum())})
+    if desk == "quotes":
+        age = rng.integers(20, 71, m)
+        p10 = (1 - q[age[:, None] + np.arange(10)]).prod(axis=1)
+        return {"age": age, "qx": q.copy()}, {"p10": p10}
+    if desk == "reports":
+        import pandas as pd
+        age = rng.integers(20, 86, m)
+        smoker = rng.random(m) < 0.18
+        sa = _sa(rng, m)
+        prem = np.round(sa * q[age] * np.where(smoker, 1.6, 1.0) * 1.35 + 600, 2)
+        reg = rng.choice(REGIONS, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        df = pd.DataFrame({"policy_id": _ids(m), "region": reg, "age": age,
+                           "smoker": smoker, "premium": prem, "sum_assured": sa})
+        g = df.groupby("region")["premium"].sum()
+        return {"policies": df}, {"premium_by_region": g, "top_region": str(g.idxmax())}
+    if desk == "experience":
+        import pandas as pd
+        age = rng.integers(20, 86, m)
+        expo = np.round(rng.uniform(0.2, 1.0, m), 2)
+        died = (rng.random(m) < q[age] * expo * rng.uniform(0.9, 1.3)).astype(int)
+        pol = pd.DataFrame({"policy_id": _ids(m), "age": age, "exposure": expo, "died": died})
+        table = pd.DataFrame({"age": np.arange(121), "qx": q})
+        e = expo * q[age]
+        g = pd.DataFrame({"band": age // 10 * 10, "died": died, "e": e}).groupby("band").sum()
+        return ({"policies": pol, "table": table},
+                {"ae": g["died"] / g["e"], "overall_ae": float(died.sum() / e.sum())})
+    if desk == "cleanup":
+        import pandas as pd
+        years = rng.integers(1945, 2004, m)
+        months = rng.integers(1, 13, m)
+        days = rng.integers(1, 29, m)
+        iso = rng.random(m) < 0.6
+        dates = [f"{y}-{mo:02d}-{d:02d}" if i else f"{d:02d}/{mo:02d}/{y}"
+                 for y, mo, d, i in zip(years, months, days, iso)]
+        miss = rng.random(m)
+        dates = [None if u < 0.03 else ("" if u < 0.06 else s) for u, s in zip(miss, dates)]
+        sa = _sa(rng, m).astype(int)
+        fancy = rng.random(m) < 0.5
+        sa_txt = ["R" + f"{v:,}".replace(",", " ") if f else f"{v}.0" for v, f in zip(sa, fancy)]
+        smk = rng.random(m) < 0.2
+        yes_forms, no_forms = ["Y", "yes", "Yes", "YES"], ["N", "no", "No", "NO"]
+        smk_txt = [yes_forms[k] if s else no_forms[k] for s, k in zip(smk, rng.integers(0, 4, m))]
+        raw = pd.DataFrame({"policy_id": _ids(m),
+                            "birth_date": pd.Series(dates, dtype=object),
+                            "sum_assured": pd.Series(sa_txt, dtype=object),
+                            "smoker": pd.Series(smk_txt, dtype=object)})
+        k = max(3, m // 33)
+        dup = rng.choice(m, k, replace=False)
+        raw = pd.concat([raw, raw.iloc[dup]]).iloc[rng.permutation(m + k)].reset_index(drop=True)
+        keep = np.array([d not in (None, "") for d in dates])
+        return ({"raw": raw},
+                {"n_clean": int(keep.sum()), "smoker_sa": float(sa[keep & smk].sum()),
+                 "mean_birth_year": float(years[keep].mean())})
+    if desk == "risk":
+        age = rng.integers(20, 86, m)
+        sa = _sa(rng, m)
+        seed = int(rng.integers(1000, 10_000))
+        sims = 500
+        died = np.random.default_rng(seed).random((sims, m)) < q[age]
+        claims = (died * sa).sum(axis=1)
+        return ({"age": age, "sum_assured": sa, "qx": q.copy(), "seed": seed, "sims": sims},
+                {"claims": claims, "var995": float(np.quantile(claims, 0.995))})
+    raise KeyError(desk)
+
+
+_CACHE = {}
+
+
+def _get(desk, day, n):
+    key = (desk, int(day), int(n))
+    if key not in _CACHE:
+        if len(_CACHE) > 24:
+            _CACHE.clear()
+        _CACHE[key] = make(desk, day, n)
+    return _CACHE[key]
+
+
+def _fresh(data):
+    out = {}
+    for k, v in data.items():
+        if isinstance(v, list):
+            out[k] = list(v)
+        elif hasattr(v, "copy"):
+            out[k] = v.copy()
+        else:
+            out[k] = v
+    return out
+
+# ---------------------------------------------------------------- checks
+
+
+def _fmt(v):
+    try:
+        f = float(v)
+        if abs(f) >= 1000:
+            return f"{f:,.2f}".replace(",", " ")
+        return f"{f:.6g}"
+    except Exception:
+        s = repr(v)
+        return s if len(s) < 60 else s[:57] + "..."
+
+
+def _missing(ns, name):
+    if name not in ns:
+        return f"I couldn't find a variable called `{name}`."
+    if ns[name] is Ellipsis:
+        return f"`{name}` is still `...`, so there's nothing to check yet."
+    return None
+
+
+def _close(a, b, rtol=1e-7, atol=1e-6):
+    return abs(a - b) <= atol + rtol * abs(b)
+
+
+def check_num(ns, name, exp, integer=False):
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    v = ns[name]
+    if hasattr(v, "shape") and getattr(v, "shape", ()) not in ((), (1,)):
+        return False, f"`{name}` should be a single number, but it has shape {v.shape}."
+    try:
+        f = float(np.asarray(v).reshape(-1)[0]) if hasattr(v, "shape") else float(v)
+    except Exception:
+        return False, f"`{name}` should be a number, but it's a {type(v).__name__}."
+    if integer:
+        ok = f == float(exp)
+    else:
+        ok = _close(f, float(exp))
+    if ok:
+        return True, f"`{name}` = {_fmt(f)}, matches the books."
+    return False, f"`{name}` came out as {_fmt(f)}, which doesn't match the books."
+
+
+def check_str(ns, name, exp):
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    v = ns[name]
+    if str(v) == exp:
+        return True, f"`{name}` = {v}, correct."
+    return False, f"`{name}` is {_fmt(v)}, but that's not the one."
+
+
+def check_arr(ns, name, exp):
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    try:
+        v = np.asarray(ns[name], dtype=float)
+    except Exception:
+        return False, f"`{name}` should be a list or array of numbers."
+    if v.shape != exp.shape:
+        return False, f"`{name}` has shape {v.shape}, but it should be {exp.shape}."
+    if np.allclose(v, exp, rtol=1e-7, atol=1e-9):
+        return True, f"`{name}`: all {exp.size:,} values match.".replace(",", " ")
+    bad = int((~np.isclose(v, exp, rtol=1e-7, atol=1e-9)).sum())
+    return False, f"`{name}` has the right shape, but {bad:,} values don't match.".replace(",", " ")
+
+
+def check_series(ns, name, exp):
+    import pandas as pd
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    v = ns[name]
+    if isinstance(v, dict):
+        v = pd.Series(v)
+    if isinstance(v, pd.DataFrame):
+        if v.shape[1] != 1:
+            return False, f"`{name}` is a table with {v.shape[1]} columns. Pick out the one column you want."
+        v = v.iloc[:, 0]
+    if not isinstance(v, pd.Series):
+        return False, f"`{name}` should be a Series (or dict), but it's a {type(v).__name__}."
+    try:
+        v = v.astype(float)
+    except Exception:
+        return False, f"`{name}` should hold numbers."
+    got = {str(k): x for k, x in v.items()}
+    want = {str(k): x for k, x in exp.items()}
+    if set(got) != set(want):
+        return False, (f"`{name}` has labels {sorted(got)[:8]}, but the books expect "
+                       f"{sorted(want)[:8]}.")
+    bad = [k for k in want if not _close(float(got[k]), float(want[k]))]
+    if bad:
+        return False, f"`{name}` has the right labels, but these don't match: {', '.join(bad[:5])}."
+    return True, f"`{name}`: all {len(want)} groups match."
+
+
+SPEC = {
+    "billing": [("total", "num")],
+    "underwriting": [("accept", "arr")],
+    "claims": [("pay", "arr"), ("total_paid", "num")],
+    "valuation": [("expected_claims", "num")],
+    "quotes": [("p10", "arr")],
+    "reports": [("premium_by_region", "series"), ("top_region", "str")],
+    "experience": [("ae", "series"), ("overall_ae", "num")],
+    "cleanup": [("n_clean", "int"), ("smoker_sa", "num"), ("mean_birth_year", "num")],
+    "risk": [("claims", "arr"), ("var995", "num")],
+}
+
+
+def _check(desk, ns, exp):
+    out = []
+    for name, kind in SPEC[desk]:
+        try:
+            if kind == "num":
+                ok, msg = check_num(ns, name, exp[name])
+            elif kind == "int":
+                ok, msg = check_num(ns, name, exp[name], integer=True)
+            elif kind == "arr":
+                ok, msg = check_arr(ns, name, exp[name])
+            elif kind == "series":
+                ok, msg = check_series(ns, name, exp[name])
+            else:
+                ok, msg = check_str(ns, name, exp[name])
+        except Exception as e:  # never let a check crash the run
+            ok, msg = False, f"`{name}` couldn't be checked ({type(e).__name__}: {e})."
+        out.append({"name": name, "ok": bool(ok), "msg": msg})
+    return out
+
+# ---------------------------------------------------------------- running
+
+
+class OutOfTicks(Exception):
+    pass
+
+
+CHARGED = ("sum", "min", "max", "sorted", "list", "tuple", "set", "any", "all")
+
+
+def _namespace(desk, day, n, tools, charging=None, importer_note=""):
+    allowed = {"math"} | {t for t in tools.split(",") if t in ("numpy", "pandas")}
+    real_import = _bi.__import__
+
+    def office_import(name, globals=None, locals=None, fromlist=(), level=0):
+        root = name.split(".")[0]
+        if root not in allowed:
+            raise ImportError(f"'{root}' isn't in your office yet{importer_note}. "
+                              f"You have: {', '.join(sorted(allowed))}.")
+        return real_import(name, globals, locals, fromlist, level)
+
+    bdict = dict(_bi.__dict__)
+    if charging:
+        for nm in CHARGED:
+            bdict[nm] = charging(getattr(_bi, nm))
+    bdict["__import__"] = office_import
+    bdict.pop("input", None)
+    bdict.pop("open", None)
+    ns = {"__builtins__": bdict, "__name__": "__office__"}
+    if "numpy" in allowed:
+        ns["np"] = np
+    if "pandas" in allowed:
+        import pandas as pd
+        ns["pd"] = pd
+    data, exp = _get(desk, day, n)
+    ns.update(_fresh(data))
+    return ns, exp
+
+
+def _errline(e):
+    ln = None
+    tb = e.__traceback__
+    while tb is not None:
+        if tb.tb_frame.f_code.co_filename == FILENAME:
+            ln = tb.tb_lineno
+        tb = tb.tb_next
+    return ln
+
+
+def _errmsg(e):
+    msg = "".join(traceback.format_exception_only(type(e), e)).strip()
+    if isinstance(e, NameError) and "'np'" in msg:
+        msg += "  (buy numpy in the shop first)"
+    if isinstance(e, NameError) and "'pd'" in msg:
+        msg += "  (buy pandas in the shop first)"
+    if "ellipsis" in msg:
+        msg += "  (there's still a ... in your script to fill in)"
+    return msg
+
+
+def run_day(desk, day, n, code, tools, want_events=True):
+    """Run one desk's script on one day's inbox. Returns JSON."""
+    st = {"t": 0}
+    hist = {}
+    events = []
+
+    def add(ln, k, kind):
+        st["t"] += k
+        hist[ln] = hist.get(ln, 0) + k
+        if want_events and len(events) < EVENT_CAP:
+            events.append([ln, k, kind])
+        if st["t"] > CLOSING:
+            raise OutOfTicks()
+
+    def local(frame, event, arg):
+        if event == "line":
+            add(frame.f_lineno, 1, 0)
+        return local
+
+    def glob(frame, event, arg):
+        if frame.f_code.co_filename == FILENAME:
+            return local
+        return None
+
+    def charging(fn):
+        def wrapped(*args, **kw):
+            if len(args) == 1:
+                a = args[0]
+                if not hasattr(a, "__len__"):
+                    a = list(a)
+                    args = (a,)
+                try:
+                    k = len(a)
+                except Exception:
+                    k = 0
+                f = sys._getframe(1)
+                if k and f.f_code.co_filename == FILENAME:
+                    add(f.f_lineno, k, 1)
+            return fn(*args, **kw)
+        wrapped.__name__ = fn.__name__
+        wrapped.__doc__ = fn.__doc__
+        return wrapped
+
+    ns, exp = _namespace(desk, day, n, tools, charging)
+    res = {"ticks": 0, "closing": CLOSING, "error": None, "capped": False,
+           "checks": [], "correct": False, "rows": rows_for(desk, int(n)),
+           "hist": [], "events": [], "out": ""}
+    try:
+        compiled = compile(code, FILENAME, "exec")
+    except SyntaxError as e:
+        res["error"] = f"SyntaxError on line {e.lineno}: {e.msg}"
+        res["errline"] = e.lineno
+        return json.dumps(res)
+
+    out = io.StringIO()
+    old_out, old_trace = sys.stdout, sys.gettrace()
+    sys.stdout = out
+    sys.settrace(glob)
+    try:
+        exec(compiled, ns)
+    except OutOfTicks:
+        res["capped"] = True
+        res["error"] = (f"Closing time: your clerk hit {CLOSING:,} ticks and went home "
+                        f"before the work was done.").replace(",", " ")
+    except Exception as e:
+        sys.settrace(old_trace)
+        res["error"] = _errmsg(e)
+        ln = _errline(e)
+        if ln:
+            res["error"] = f"Line {ln}: " + res["error"]
+        res["errline"] = ln
+    finally:
+        sys.settrace(old_trace)
+        sys.stdout = old_out
+
+    res["ticks"] = st["t"]
+    res["hist"] = sorted([[k, v] for k, v in hist.items()])
+    res["events"] = events
+    text = out.getvalue()
+    res["out"] = text if len(text) < 4000 else text[:4000] + "\n... (output cut short)"
+    if not res["error"]:
+        res["checks"] = _check(desk, ns, exp)
+        res["correct"] = all(c["ok"] for c in res["checks"])
+    return json.dumps(res)
+
+
+# ---------------------------------------------------------------- scratchpad
+
+_SCRATCH = {}
+
+
+def scratch(desk, day, n, code, tools, fresh=False):
+    """Free console: runs code on today's inbox, keeps its variables, costs nothing.
+    If the last line is an expression, its value is shown, like a notebook."""
+    import ast
+    key = (desk, int(day), int(n), tools)
+    if fresh or _SCRATCH.get("key") != key:
+        ns, _ = _namespace(desk, day, n, tools)
+        _SCRATCH.clear()
+        _SCRATCH.update(key=key, ns=ns)
+    ns = _SCRATCH["ns"]
+    st = {"t": 0}
+
+    def local(frame, event, arg):
+        if event == "line":
+            st["t"] += 1
+            if st["t"] > SCRATCH_CAP:
+                raise OutOfTicks()
+        return local
+
+    def glob(frame, event, arg):
+        return local if frame.f_code.co_filename == FILENAME else None
+
+    out = io.StringIO()
+    res = {"out": "", "value": None, "error": None}
+    try:
+        tree = ast.parse(code, FILENAME, "exec")
+    except SyntaxError as e:
+        res["error"] = f"SyntaxError on line {e.lineno}: {e.msg}"
+        return json.dumps(res)
+    last = None
+    if tree.body and isinstance(tree.body[-1], ast.Expr):
+        last = ast.Expression(tree.body.pop().value)
+    old_out, old_trace = sys.stdout, sys.gettrace()
+    sys.stdout = out
+    sys.settrace(glob)
+    try:
+        exec(compile(tree, FILENAME, "exec"), ns)
+        if last is not None:
+            v = eval(compile(last, FILENAME, "eval"), ns)
+            if v is not None:
+                try:
+                    import pandas as pd
+                    with pd.option_context("display.max_rows", 20, "display.max_columns", 12,
+                                           "display.width", 100):
+                        res["value"] = repr(v)
+                except Exception:
+                    res["value"] = repr(v)
+    except OutOfTicks:
+        res["error"] = "That ran for a very long time, so I stopped it. Is there a loop that never ends?"
+    except Exception as e:
+        sys.settrace(old_trace)
+        res["error"] = _errmsg(e)
+    finally:
+        sys.settrace(old_trace)
+        sys.stdout = old_out
+    text = out.getvalue()
+    res["out"] = text if len(text) < 6000 else text[:6000] + "\n... (output cut short)"
+    if res["value"] and len(res["value"]) > 6000:
+        res["value"] = res["value"][:6000] + "\n..."
+    return json.dumps(res)
+
+
+def preload(desk, day, n):
+    _get(desk, int(day), int(n))
+    return "ok"
+</script>
+<script>
+{
+const G = JSON.parse(document.getElementById("game").textContent);
+const DESKS = Object.fromEntries(G.desks.map(d => [d.id, d]));
+const ORDER = G.desks.map(d => d.id);
+const SHOP = G.shop, E = G.econ;
+const PANDAS_DESKS = new Set(["reports", "experience", "cleanup"]);
+const $ = id => document.getElementById(id);
+const KEY = "backoffice.v2";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const num = n => Math.round(n).toLocaleString("en-ZA").replace(/[ ,  ]/g, " ");
+const rand = n => (n < 0 ? "-R" : "R") + num(Math.abs(n));
+const rand2 = n => (n < 0 ? "-R" : "R") + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ticked = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const ticksTxt = n => num(n) + (Math.round(n) === 1 ? " tick" : " ticks");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ------------------------------------------------------------ saved state */
+const fresh = () => ({v: 2, money: E.start_money, day: 0, book: E.start_book, owned: {billing: true}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false});
+let save = fresh();
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.v === 2) save = Object.assign(fresh(), s); } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const owns = id => !!save.owned[id];
+const tools = () => ["numpy", "pandas"].filter(owns).join(",");
+const deskList = () => ORDER.filter(owns);
+const staffedList = () => ORDER.filter(d => owns(d) && save.staffed[d] && save.live[d] != null && !save.jam[d]);
+const rowsFor = (d, n) => ["claims", "quotes", "cleanup"].includes(d) ? Math.max(60, Math.floor(n / 5)) : d === "risk" ? Math.min(n, 2000) : n;
+const fee = (d, rows) => DESKS[d].rate * rows;
+const peekPrice = d => { const it = SHOP.find(s => s.id === d); return Math.max(E.peek_min, Math.round((it ? it.price : 0) * E.peek_share / 100) * 100); };
+if (!owns(save.cur)) save.cur = "billing";
+
+let cm = null, ta = null, py = null, pdReady = null, busy = false, shiftOn = false;
+let stage = "loading Python", loadError = null, pendingTest = false;
+const getCode = () => cm ? cm.getValue() : ta ? ta.value : (save.code[save.cur] ?? D().starter);
+const setCode = v => { if (cm) { cm.setValue(v); cm.clearGutter("costs"); } else if (ta) ta.value = v; };
+const D = () => DESKS[save.cur];
+
+function say(verdict, html, bad) {
+  $("verdict").className = "verdict" + (bad ? " no" : "");
+  $("verdict").textContent = verdict;
+  $("rbody").className = "small";
+  $("rbody").innerHTML = html;
+}
+const fixme = m => `<pre class="out">${esc(String(m).slice(0, 800))}</pre><p>Copy this to Claude and it can fix it.</p>`;
+addEventListener("error", e => { if (!py || loadError) say("The page hit an error", fixme((e.message || "unknown error") + (e.lineno ? " (line " + e.lineno + ")" : "")), true); });
+addEventListener("unhandledrejection", e => { const m = e.reason && (e.reason.message || e.reason); if (!py) say("The page hit an error", fixme(m), true); });
+
+function setStatus(text, state) { $("status").textContent = text; $("dot").className = "dot" + (state ? " " + state : ""); }
+
+/* ------------------------------------------------------------ rendering */
+function renderHud(last) {
+  $("money").textContent = rand(save.money);
+  $("hday").textContent = num(save.day);
+  $("hbook").textContent = num(save.book) + " policies";
+  if (last != null) { $("hlast").textContent = (last >= 0 ? "+" : "") + rand(last); $("hlast").className = "val gain" + (last < 0 ? " neg" : ""); }
+}
+
+function renderTabs() {
+  $("tabs").innerHTML = deskList().map(id => {
+    const st = save.jam[id] ? "jam" : (save.staffed[id] && save.live[id] != null) ? "on" : "";
+    const lab = st === "jam" ? "jammed" : st === "on" ? "on the floor" : "not staffed";
+    return `<button class="tab ${id === save.cur ? "cur" : ""}" data-d="${id}" aria-current="${id === save.cur}"><i class="${st}" aria-hidden="true"></i>${esc(DESKS[id].name)}<span class="sr"> (${lab})</span></button>`;
+  }).join("");
+}
+
+function renderDeskState() {
+  const d = D(), el = $("dstate");
+  const rows = rowsFor(d.id, save.book);
+  const base = `This desk gets <b>${num(rows)}</b> rows a day and earns <b>${rand(fee(d.id, rows))}</b> a day for correct work, minus wages of ${rand2(E.wage)} a tick.`;
+  if (save.jam[d.id]) { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
+  else if (save.staffed[d.id] && save.live[d.id] != null) { el.className = "deskstate"; el.innerHTML = `<b>On the floor.</b> The shift runs the last version that passed its test${save.best[d.id] != null ? `, best so far ${num(save.best[d.id])} ticks a day` : ""}. ${base}`; }
+  else { el.className = "deskstate"; el.innerHTML = `<b>Not staffed yet.</b> Pass a test to put this desk on the floor. ${base}`; }
+}
+
+function renderDesk() {
+  const d = D();
+  $("dteach").textContent = d.teaches;
+  $("dname").textContent = d.name;
+  $("brief").innerHTML = d.brief;
+  $("inbox").innerHTML = d.inbox.map(([v, t]) => `<p><code>${esc(v)}</code> ${esc(t)}</p>`).join("");
+  $("produce").innerHTML = d.produce.map(([v, t]) => `<p><code>${esc(v)}</code> ${esc(t)}</p>`).join("");
+  $("hint").hidden = true; $("hint").innerHTML = d.hint;
+  $("sol").hidden = true;
+  setCode(save.code[d.id] ?? d.starter);
+  renderPeek(); renderDeskState(); renderTabs(); renderTries();
+  $("scr").placeholder = "Try: " + TRIES[d.id][0];
+  $("log").innerHTML = "";
+  say("Ready when you are", "Press Test to try this desk's script on today's inbox. A correct script goes onto the floor and earns every day of the shift.");
+  if (cm) for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline");
+}
+
+function renderPeek() {
+  const d = D(), p = save.peeked[d.id];
+  $("peek").textContent = p ? "Show one way" : `Show one way (${rand(peekPrice(d.id))})`;
+  $("peek").disabled = !p && save.money < peekPrice(d.id);
+}
+
+const TRIES = {
+  billing: ["premiums[:5]", "len(premiums)", "type(premiums)", "max(premiums)"],
+  underwriting: ["age[:10]", "age > 65", "(age > 65).sum()", "smoker & (sum_assured > 2_000_000)"],
+  claims: ["claim_amount[:5]", "claim_amount > sum_assured", "months_in_force < 6", "(claim_amount > sum_assured).sum()"],
+  valuation: ["qx[40]", "qx[age][:5]", "age.shape, qx.shape", "(qx[age] * sum_assured)[:5]"],
+  quotes: ["age[:5]", "age[:, None].shape", "np.arange(10)", "age[:3, None] + np.arange(10)"],
+  reports: ["policies.head()", "policies.dtypes", "policies['region'].value_counts()", "policies.groupby('region')['premium'].mean()"],
+  experience: ["policies.head()", "table.head()", "policies.merge(table, on='age').head()", "(policies['age'] // 10 * 10).value_counts()"],
+  cleanup: ["raw.head(10)", "raw.duplicated().sum()", "raw['smoker'].value_counts()", "raw['birth_date'].isna().sum()"],
+  risk: ["seed, sims, len(age)", "rng = np.random.default_rng(seed)\nrng.random((2, 5))", "np.quantile(np.arange(1, 201), 0.995)", "(np.ones((3, 4)) * np.arange(4)).sum(axis=1)"],
+};
+function renderTries() { $("tries").innerHTML = TRIES[save.cur].map((t, i) => `<button data-i="${i}" title="Run this in the scratchpad">${esc(t.split("\n").pop())}</button>`).join(""); }
+
+function renderShop() {
+  const rows = [];
+  let shownLater = 0;
+  for (const it of SHOP) {
+    const owned = owns(it.id), open = !it.needs || owns(it.needs);
+    if (!owned && !open && shownLater++ >= 2) continue;
+    const short = it.price - save.money;
+    let side;
+    if (owned) side = `<span class="pr">bought</span>`;
+    else if (open) side = `<button class="slim ${short <= 0 ? "go" : ""}" data-buy="${it.id}" ${short > 0 ? "disabled" : ""}>Buy for ${rand(it.price)}</button>${short > 0 ? `<div class="pr">${rand(short)} to go</div>` : ""}`;
+    else side = `<span class="pr">${rand(it.price)}</span>`;
+    const needs = !owned && !open ? ` Comes after: ${esc((SHOP.find(s => s.id === it.needs) || {}).name || "")}.` : "";
+    rows.push(`<li class="${owned ? "owned" : open ? "" : "later"}"><span class="nm">${esc(it.name)}</span><div class="side">${side}</div><span class="bl">${esc(it.blurb)}${needs}</span></li>`);
+  }
+  $("shop").innerHTML = rows.join("");
+  $("wagenote").textContent = `Clerks earn ${rand2(E.wage)} a tick. A day on the floor takes ${(E.day_ms / 1000).toFixed(1)} seconds, plus the time your scripts spend.`;
+  renderPeek();
+}
+
+function buy(id) {
+  const it = SHOP.find(s => s.id === id);
+  if (!it || owns(id) || save.money < it.price || (it.needs && !owns(it.needs))) return;
+  save.money -= it.price; save.owned[id] = true;
+  if (it.kind === "book") save.book = it.book;
+  if (it.kind === "goal") { save.won = true; $("win").hidden = false; say("The corner office is yours", "<p>The whole back office runs itself. Keep the shift going, or go back and squeeze any desk that still loops.</p>"); }
+  persist(); renderHud(); renderShop();
+  if (it.kind === "desk") { switchDesk(id); say(`${it.name} is open`, `<p>Read the brief, poke at the inbox in the scratchpad, then write the script and press Test.</p>`); }
+  else if (it.kind === "tool") {
+    renderTabs(); renderDeskState();
+    say(`${it.name} is on every desk`, id === "numpy"
+      ? "<p><code>np</code> is ready to use, no import needed. Go back to Billing and try <code>total = np.sum(premiums)</code>: same answer, one tick instead of hundreds.</p>"
+      : "<p><code>pd</code> is ready to use, no import needed. A pandas line counts as one tick, however many rows it handles.</p>");
+    if (id === "pandas") loadPandas();
+  }
+  else if (it.kind === "book") { if (!shiftOn) floor.layout(); renderDeskState(); say(`The book is now ${num(it.book)} policies`, `<p>Every desk's inbox is ten times bigger from the next day, so fees are ten times bigger. So is the time any loop takes, and its wages. A script that can't finish before closing time (${num(100000)} ticks) jams its desk.</p>`); }
+  else renderTabs();
+}
+
+function switchDesk(id) {
+  if (!owns(id) || busy) return;
+  save.cur = id; persist(); renderDesk(); if (!shiftOn) floor.layout();
+}
+
+/* ------------------------------------------------------------ the floor */
+const floor = (() => {
+  const cv = $("floor"), ctx = cv.getContext("2d");
+  let W = 500, cols = 30, tile = 10, gap = 2, bands = [], H = 0;
+  const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
+  const css = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const LAB = 22;
+  function layout(list) {
+    W = cv.clientWidth || 500;
+    cols = W < 420 ? 20 : W < 640 ? 28 : 36;
+    gap = W < 420 ? 2 : 3;
+    tile = (W - gap * (cols - 1)) / cols;
+    const ids = list || (staffedList().length ? staffedList() : [save.cur]);
+    const rowsEach = ids.length === 1 ? 6 : ids.length <= 3 ? 3 : 2;
+    bands = ids.map(id => {
+      const n = rowsFor(id, save.book), cells = cols * rowsEach;
+      const per = Math.max(1, Math.ceil(n / cells));
+      return {id, rows: rowsEach, per, used: Math.min(cells, Math.ceil(n / per)), heat: new Float32Array(cells), kind: new Uint8Array(cells), cursor: -1, acc: 0, note: "", jam: false};
+    });
+    H = bands.reduce((s, b) => s + LAB + b.rows * (tile + gap), 0) + 2;
+    const d = devicePixelRatio || 1;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.height = H + "px";
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    draw();
+  }
+  function rr(x, y, a, b) { const k = Math.min(3, a / 4); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, a, b, k) : ctx.rect(x, y, a, b); ctx.fill(); }
+  function draw() {
+    const base = css("--tile"), hot = css("--brick"), ink = css("--ink"), bg = css("--panel"), soft = css("--soft"), good = css("--good");
+    ctx.clearRect(0, 0, W, H);
+    let y0 = 0;
+    for (const b of bands) {
+      ctx.globalAlpha = 1;
+      ctx.font = "600 13px 'Schibsted Grotesk', system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = b.jam ? hot : ink;
+      ctx.fillText(DESKS[b.id].name + (b.per > 1 ? `  (${num(b.per)} rows a tile)` : ""), 0, y0 + LAB / 2);
+      if (b.note) { ctx.fillStyle = b.jam ? hot : b.note[0] === "+" ? good : soft; ctx.textAlign = "right"; ctx.fillText(b.note, W, y0 + LAB / 2); ctx.textAlign = "left"; }
+      y0 += LAB;
+      for (let i = 0; i < cols * b.rows; i++) {
+        const c = i % cols, r = Math.floor(i / cols), x = c * (tile + gap), y = y0 + r * (tile + gap);
+        ctx.globalAlpha = 1; ctx.fillStyle = i < b.used ? base : bg; rr(x, y, tile, tile);
+        if (b.heat[i] > 0.01) { ctx.globalAlpha = Math.min(1, b.heat[i]); ctx.fillStyle = b.kind[i] ? ink : hot; rr(x, y, tile, tile); }
+      }
+      if (b.cursor >= 0) {
+        const c = b.cursor % cols, r = Math.floor(b.cursor / cols);
+        ctx.globalAlpha = 1; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+        ctx.strokeRect(c * (tile + gap) - 1, y0 + r * (tile + gap) - 1, tile + 2, tile + 2);
+      }
+      y0 += b.rows * (tile + gap);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const band = id => bands.find(b => b.id === id);
+  function crawl(b, k) {
+    b.acc += k;
+    const steps = Math.floor(b.acc / b.per); b.acc -= steps * b.per;
+    for (let s = 0; s < Math.min(steps, b.used); s++) { b.cursor = (b.cursor + 1) % b.used; b.heat[b.cursor] = 1; b.kind[b.cursor] = 0; }
+  }
+  function sweep(b, frac) {
+    const upto = Math.ceil(cols * Math.min(1, frac));
+    for (let c = 0; c < upto; c++) for (let r = 0; r < b.rows; r++) { const i = r * cols + c; if (i < b.used && b.heat[i] < 0.6) { b.heat[i] = 1; b.kind[i] = 1; } }
+  }
+  function decay(f) { for (const b of bands) for (let i = 0; i < b.heat.length; i++) b.heat[i] *= f; }
+  function clear() { for (const b of bands) { b.heat.fill(0); b.cursor = -1; b.acc = 0; b.note = ""; b.jam = false; } draw(); }
+  return {layout, draw, band, crawl, sweep, decay, clear};
+})();
+new ResizeObserver(() => { if (!busy && !shiftOn) floor.layout(); }).observe($("floor"));
+
+const VEC = /\bnp\.|\bpd\.|\.\w+\s*\(|\[/;
+// Turn a run into animation steps: crawl k rows, or one fast sweep for a vectorised line.
+function plan(res, src) {
+  const lines = src.split("\n"), counts = {};
+  for (const [ln, c] of res.hist) counts[ln] = c;
+  const acts = []; let seen = 0;
+  const push = (t, k) => { const last = acts[acts.length - 1]; if (t === "crawl" && last && last.t === "crawl") last.k += k; else acts.push({t, k}); };
+  for (const [ln, k, kd] of res.events) {
+    seen += k;
+    if (kd === 1) push("crawl", k);
+    else if ((counts[ln] || 0) > 1) push("crawl", 1);
+    else if (VEC.test(lines[ln - 1] || "")) push("flash", 1);
+    else push("blip", 1);
+  }
+  if (res.ticks > seen) push("crawl", res.ticks - seen);
+  return acts;
+}
+
+const skip = {now: false};
+// Animate one desk's run on its strip over about ms milliseconds.
+function animateRun(b, res, src, ms, onTick) {
+  return new Promise(done => {
+    if (!b) { done(); return; }
+    const acts = plan(res, src);
+    const crawlTotal = acts.filter(a => a.t === "crawl").reduce((s, a) => s + a.k, 0);
+    const flashes = acts.filter(a => a.t !== "crawl").length;
+    const crawlMs = crawlTotal ? Math.max(300, ms - flashes * 60) : 0;
+    const perTick = crawlTotal ? crawlMs / crawlTotal : 1;
+    const LEN = {flash: Math.min(320, Math.max(120, ms / Math.max(1, flashes))), blip: 50};
+    if (reduce || !acts.length) { onTick && onTick(res.ticks); setTimeout(done, reduce ? 0 : Math.min(ms, 300)); return; }
+    let i = 0, shown = 0, carry = 0, last = performance.now();
+    function frame() {
+      const now = performance.now(), dt = Math.max(0, Math.min(100, now - last)); last = now; carry += dt;
+      floor.decay(Math.pow(0.9, dt / 16));
+      while (i < acts.length && !skip.now) {
+        const a = acts[i];
+        if (a.t === "crawl") {
+          a.done = a.done || 0;
+          const can = Math.min(a.k - a.done, Math.floor(carry / perTick));
+          if (can <= 0) break;
+          floor.crawl(b, can); a.done += can; shown += can; carry -= can * perTick;
+          if (a.done >= a.k) i++;
+        } else {
+          a.e = a.e || 0;
+          const use = Math.min(carry, LEN[a.t] - a.e); a.e += use; carry -= use;
+          if (a.t === "flash") floor.sweep(b, a.e / (LEN.flash * 0.7));
+          if (a.e >= LEN[a.t]) { shown += 1; i++; } else break;
+        }
+      }
+      if (skip.now) { i = acts.length; shown = res.ticks; }
+      onTick && onTick(Math.min(shown, res.ticks));
+      floor.draw();
+      if (i < acts.length) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+/* ------------------------------------------------------------ python */
+function loadScript(src) {
+  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("couldn't load " + src)); document.body.appendChild(s); });
+}
+async function bootPython() {
+  const slow = setTimeout(() => { if (!py && !loadError) setStatus(`Still ${stage}. This can take a minute on a slow connection`); }, 40000);
+  try {
+    stage = "loading Python";
+    await loadScript("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js");
+    stage = "starting Python"; setStatus("Opening the office: starting Python");
+    const p = await loadPyodide({indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
+    stage = "loading numpy"; setStatus("Opening the office: loading numpy");
+    await p.loadPackage(["numpy"], {messageCallback: () => {}, errorCallback: m => { loadError = String(m); }});
+    stage = "starting the engine";
+    p.runPython(document.getElementById("engine").textContent);
+    py = p; clearTimeout(slow);
+    setStatus("Office open", "on");
+    if (owns("pandas")) loadPandas();
+    if (pendingTest) { pendingTest = false; test(); }
+  } catch (e) {
+    clearTimeout(slow);
+    loadError = (e && (e.message || String(e))) || "unknown error";
+    setStatus("Python didn't load", "bad");
+    say("Python didn't load", `<p>It stopped while ${esc(stage)}. The browser said:</p>` + fixme(loadError), true);
+  }
+}
+function loadPandas() {
+  if (pdReady || !py) return;
+  pdReady = py.loadPackage(["pandas"], {messageCallback: () => {}}).then(() => true, e => { setStatus("pandas didn't load: " + (e.message || e), "bad"); return false; });
+}
+async function ready(desk) {
+  if (!py) return false;
+  if (PANDAS_DESKS.has(desk)) {
+    loadPandas();
+    const t = setTimeout(() => setStatus("Waiting for pandas to arrive"), 200);
+    const ok = await pdReady; clearTimeout(t);
+    if (ok) setStatus("Office open", "on");
+    return ok;
+  }
+  return true;
+}
+const pyRun = (desk, day, code, events) => JSON.parse(py.globals.get("run_day")(desk, day, save.book, code, tools(), events));
+
+/* ------------------------------------------------------------ testing a desk */
+async function test() {
+  if (busy) return;
+  if (shiftOn) { say("The shift is running", "<p>Pause the shift first, then test. The floor keeps using each desk's last tested script until then.</p>"); return; }
+  if (!py) {
+    if (loadError) { say("Python didn't load", `<p>It stopped while ${esc(stage)}. The browser said:</p>` + fixme(loadError), true); return; }
+    pendingTest = true;
+    say("Python's still on its way", `<p>The office is ${esc(stage)}. Your test will run by itself as soon as it's ready.</p>`);
+    return;
+  }
+  const d = D(), code = getCode(), day = save.day + 1;
+  busy = true; $("test").disabled = true; $("shift").disabled = true;
+  if (cm) { cm.clearGutter("costs"); for (let i = 0; i < cm.lineCount(); i++) cm.removeLineClass(i, "background", "errline"); }
+  say("Your clerk is on the floor", "");
+  try {
+    if (!(await ready(d.id))) throw new Error("pandas didn't load");
+    await sleep(30);
+    const res = pyRun(d.id, day, code, true);
+    if (cm) markCosts(res);
+    floor.layout([d.id]); floor.clear();
+    const b = floor.band(d.id);
+    skip.now = false;
+    await animateRun(b, res, code, Math.min(5200, Math.max(700, res.ticks * 2.2)), t => { b.note = ticksTxt(t); });
+    b.note = ticksTxt(res.ticks); floor.draw();
+    report(res, d, code);
+  } catch (e) {
+    say("Something broke in the office", fixme(e && e.message || e), true);
+  }
+  busy = false; $("test").disabled = false; $("shift").disabled = false;
+}
+
+function markCosts(res) {
+  for (const [ln, c] of res.hist) {
+    if (ln < 1 || ln > cm.lineCount()) continue;
+    const el = document.createElement("div"); el.className = "cost";
+    el.textContent = c >= 10000 ? Math.round(c / 1000) + "k" : c >= 1000 ? (c / 1000).toFixed(1) + "k" : String(c);
+    cm.setGutterMarker(ln - 1, "costs", el);
+  }
+  if (res.errline) cm.addLineClass(res.errline - 1, "background", "errline");
+}
+
+function report(res, d, code) {
+  const V = $("verdict"), B = $("rbody");
+  B.className = "";
+  const stays = save.staffed[d.id] && save.live[d.id] != null && !save.jam[d.id];
+  let html = "";
+  if (res.error) {
+    V.className = "verdict no";
+    V.textContent = res.capped ? "Closing time" : "Your clerk got stuck";
+    html += `<pre class="out">${esc(res.error)}</pre>`;
+    if (res.capped) html += `<p>A clerk's day is ${num(res.closing)} ticks. That usually means a loop over every row, or a loop that never ends. Hand the whole column to numpy or pandas in one line.</p>`;
+    html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not put on the floor."}</p>`;
+  } else if (res.correct) {
+    const f = fee(d.id, res.rows), w = res.ticks * E.wage, prev = save.best[d.id];
+    save.live[d.id] = code; save.staffed[d.id] = true; delete save.jam[d.id];
+    if (prev == null || res.ticks < prev) save.best[d.id] = res.ticks;
+    persist();
+    V.className = "verdict ok";
+    V.textContent = "Correct, and on the floor";
+    html += `<p>Each shift day, this desk runs this script on that day's fresh inbox.${prev != null && res.ticks < prev ? ` Down from ${num(prev)} ticks.` : ""}</p>`;
+    html += `<div class="money-t"><span>Fee for ${num(res.rows)} rows</span><span>${rand2(f)}</span><span>Wages for ${ticksTxt(res.ticks)}</span><span>${rand2(-w)}</span><span class="tot">Profit a day</span><span class="tot">${rand2(f - w)}</span></div>`;
+    if (res.ticks >= res.rows) html += `<p><b>Your clerk touched every row one at a time.</b> ${owns("numpy") ? "There's a way to do the whole inbox in a line or two, for a tick each. The hint shows how." : "Save up for numpy in the shop. With it, this whole desk is one tick."}${save.book < 30000 ? " Loops also get ten times slower each time the book grows." : ""}</p>`;
+    else if (res.ticks <= 8) html += `<p>That's lean: hardly any wages, and a short day.</p>`;
+    if (!shiftOn) html += `<div class="row"><button class="go" id="goshift">Start the shift</button></div>`;
+  } else {
+    V.className = "verdict no";
+    V.textContent = "The books don't balance";
+    html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not put on the floor."} The checks never show the right answer, so try your ideas in the scratchpad.</p>`;
+  }
+  if (res.checks && res.checks.length) html += `<ul class="checks">${res.checks.map(c => `<li><span class="mark ${c.ok ? "y" : ""}">${c.ok ? "&#10003;" : "&#10005;"}</span><span>${ticked(c.msg)}</span></li>`).join("")}</ul>`;
+  const top = res.hist.slice().sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (top.length && res.ticks > 0) {
+    const mx = top[0][1];
+    html += `<details ${res.ticks >= res.rows ? "open" : ""}><summary>Where the ticks went</summary><div class="costs">${top.map(([ln, c]) => `<div><span>line ${ln}</span><em style="width:${Math.max(1, c / mx * 100)}%"></em><span>${num(c)}</span></div>`).join("")}</div></details>`;
+  }
+  if (res.out) html += `<details ${res.out.length < 400 ? "open" : ""}><summary>Printed output</summary><pre class="out">${esc(res.out)}</pre></details>`;
+  B.innerHTML = html;
+  const gs = $("goshift"); if (gs) gs.onclick = startShift;
+  renderTabs(); renderDeskState();
+}
+
+/* ------------------------------------------------------------ the shift */
+async function shiftLoop() {
+  while (shiftOn) {
+    const ids = staffedList();
+    if (!ids.length) { stopShift("No desk is on the floor. Pass a test on a desk to staff it."); break; }
+    for (const id of ids) if (!(await ready(id))) { stopShift("pandas didn't load, so the shift stopped."); return; }
+    if (!shiftOn) break;
+    const day = save.day + 1;
+    floor.layout(ids); floor.clear();
+    await sleep(20);
+    const runs = [];
+    for (const id of ids) {
+      let res;
+      try { res = pyRun(id, day, save.live[id], true); }
+      catch (e) { res = {ticks: 0, rows: rowsFor(id, save.book), error: "The office crashed: " + (e.message || e), checks: [], correct: false, hist: [], events: []}; }
+      runs.push({id, res});
+    }
+    let net = 0, totalTicks = 0;
+    const lines = [];
+    for (const {id, res} of runs) {
+      const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * E.wage;
+      totalTicks += res.ticks;
+      if (res.error || !res.correct) {
+        const why = res.error ? (res.capped ? "Closing time: the script didn't finish." : res.error) : "Wrong answer on that day's inbox. " + (res.checks.find(c => !c.ok) || {msg: ""}).msg;
+        const fine = Math.max(50, f);
+        net -= fine + w;
+        save.jam[id] = `Day ${num(day)}: ${why}`;
+        lines.push({id, amt: -(fine + w), text: `${d.name} jammed, fined ${rand(fine)}`});
+      } else {
+        net += f - w;
+        if (save.best[id] == null || res.ticks < save.best[id]) save.best[id] = res.ticks;
+        lines.push({id, amt: f - w, text: `${d.name} ${ticksTxt(res.ticks)}`});
+      }
+    }
+    const dayMs = Math.min(E.max_day_ms, E.day_ms + totalTicks * E.ms_per_tick);
+    $("dayinfo").textContent = `Day ${num(day)} on the floor`;
+    $("daylen").textContent = `${(dayMs / 1000).toFixed(1)} s a day`;
+    const t0 = performance.now();
+    skip.now = false;
+    const work = Math.max(400, dayMs - E.day_ms * 0.5);
+    for (const {id, res} of runs) {
+      const b = floor.band(id), share = totalTicks ? res.ticks / totalTicks : 1 / runs.length;
+      const ln = lines.find(l => l.id === id);
+      await animateRun(b, res, save.live[id] || "", Math.max(200, work * share), null);
+      if (b) { b.note = (ln.amt >= 0 ? "+" : "") + rand(ln.amt); b.jam = !!save.jam[id]; floor.draw(); }
+    }
+    const left = dayMs - (performance.now() - t0);
+    if (left > 0) await sleep(left);
+    save.money += net; save.day = day; persist();
+    renderHud(net); renderShop(); renderTabs(); renderDeskState();
+    addLedger(day, net, lines);
+    const jammed = lines.filter(l => save.jam[l.id] && l.amt < 0);
+    if (jammed.length) say("A desk jammed", `<p>${esc(jammed.map(l => DESKS[l.id].name).join(", "))} couldn't handle day ${num(day)}'s inbox and is off the floor. Open it to see why, fix the script and test it again.</p><p class="small">Every day's inbox is different, so a script has to work on any day, not just the one you tested.</p>`, true);
+  }
+}
+function addLedger(day, net, lines) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span>Day ${num(day)}: ${esc(lines.map(l => l.text).join(", "))}</span><span class="${net < 0 ? "neg" : "pos"}">${net >= 0 ? "+" : ""}${rand(net)}</span>`;
+  const L = $("ledger"); L.prepend(li);
+  while (L.children.length > 30) L.lastChild.remove();
+}
+function startShift() {
+  if (shiftOn || busy) return;
+  if (!py) { say("Python's still on its way", `<p>The office is ${esc(stage)}. Try again in a moment.</p>`); return; }
+  if (!staffedList().length) { say("Nobody's on the floor yet", "<p>Pass a test on a desk first. A correct script goes onto the floor and works every day of the shift.</p>"); return; }
+  shiftOn = true; $("shift").textContent = "Pause the shift"; $("test").disabled = true;
+  shiftLoop().catch(e => stopShift("The shift stopped: " + (e.message || e)));
+}
+function stopShift(msg) {
+  shiftOn = false; $("shift").textContent = "Start the shift"; $("test").disabled = false;
+  $("dayinfo").textContent = msg || `Paused after day ${num(save.day)}.`;
+  $("daylen").textContent = "";
+}
+
+/* ------------------------------------------------------------ scratchpad */
+async function scratch() {
+  const code = $("scr").value;
+  if (!code.trim()) return;
+  if (!py) { logEntry(code, "", loadError ? "Python didn't load, so the scratchpad can't run." : "Python is still loading. Try again in a moment."); return; }
+  if (!(await ready(save.cur))) return;
+  let r;
+  try { r = JSON.parse(py.globals.get("scratch")(save.cur, save.day + 1, save.book, code, tools(), false)); }
+  catch (e) { r = {out: "", value: null, error: String(e.message || e)}; }
+  logEntry(code, (r.out || "") + (r.value != null ? r.value : ""), r.error);
+  $("scr").value = "";
+}
+function logEntry(code, out, err) {
+  const div = document.createElement("div"); div.className = "entry";
+  div.innerHTML = (code ? `<div class="in">${esc(code.split("\n").map((l, i) => (i ? "... " : ">>> ") + l).join("\n"))}</div>` : "") +
+    (out ? `<div>${esc(out.replace(/\n$/, ""))}</div>` : "") + (err ? `<div class="err">${esc(err)}</div>` : "");
+  $("log").appendChild(div); $("log").scrollTop = $("log").scrollHeight;
+}
+
+/* ------------------------------------------------------------ editor */
+async function bootEditor() {
+  let t;
+  const keep = () => { clearTimeout(t); t = setTimeout(() => { save.code[save.cur] = getCode(); persist(); }, 400); };
+  try {
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js");
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js");
+    cm = CodeMirror($("ed"), {
+      mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
+      gutters: ["CodeMirror-linenumbers", "costs"], viewportMargin: Infinity,
+      extraKeys: {
+        Tab: c => c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("    ", "end"),
+        "Shift-Tab": c => c.indentSelection("subtract"),
+        "Ctrl-Enter": () => test(), "Cmd-Enter": () => test()
+      }
+    });
+    cm.on("change", keep);
+  } catch (e) {
+    ta = document.createElement("textarea");
+    ta.id = "fallback"; ta.className = "code"; ta.spellcheck = false; ta.setAttribute("aria-label", "Your script");
+    $("ed").appendChild(ta);
+    ta.addEventListener("input", keep);
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Tab") { e.preventDefault(); ta.setRangeText("    ", ta.selectionStart, ta.selectionEnd, "end"); keep(); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); test(); }
+    });
+  }
+}
+
+$("test").onclick = test;
+$("shift").onclick = () => shiftOn ? stopShift() : startShift();
+$("hintb").onclick = () => { $("hint").hidden = !$("hint").hidden; };
+$("peek").onclick = () => {
+  const d = D();
+  if (!save.peeked[d.id]) {
+    const p = peekPrice(d.id);
+    if (save.money < p) return;
+    save.money -= p; save.peeked[d.id] = true; persist(); renderHud(); renderShop();
+  }
+  $("sol").innerHTML = `<p><b>One fast way.</b> Read it, then try typing it yourself rather than pasting it.</p><pre><code>${esc(d.solution)}</code></pre>`;
+  $("sol").hidden = !$("sol").hidden;
+  renderPeek();
+};
+$("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d); });
+$("shop").addEventListener("click", e => { const b = e.target.closest("button[data-buy]"); if (b) buy(b.dataset.buy); });
+$("tries").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { $("scr").value = TRIES[save.cur][+b.dataset.i]; scratch(); } });
+$("scrrun").onclick = scratch;
+$("scrclear").onclick = () => {
+  $("log").innerHTML = "";
+  if (py) { try { py.globals.get("scratch")(save.cur, save.day + 1, save.book, "None", tools(), true); } catch (e) {} }
+  logEntry("", "Fresh start: today's inbox is reloaded and your variables are gone.");
+};
+$("scr").addEventListener("keydown", e => { if (e.key === "Enter" && (e.shiftKey || e.ctrlKey || e.metaKey)) { e.preventDefault(); scratch(); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => floor.draw());
+new MutationObserver(() => floor.draw()).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+
+(async () => {
+  bootPython();
+  try { await bootEditor(); } catch (e) {}
+  try {
+    renderHud(); renderDesk(); renderShop(); floor.layout();
+    if (save.won) $("win").hidden = false;
+    if (save.day === 0 && !save.staffed.billing) say("Welcome to the back office", "<p>Your first desk is Billing, and its starter script already works. Press <b>Test on today's inbox</b> to put it on the floor, then <b>Start the shift</b> to earn.</p><p>Every tick a clerk spends costs wages, so once you can afford numpy, make the script faster and watch the profit climb.</p>");
+  } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
+})();
+}
+</script>
+</body>
+</html>
