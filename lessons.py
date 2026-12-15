@@ -1327,3 +1327,65 @@ REFERENCE += [
   ("a = np.array([40, 10, 90, 30])\nnp.argsort(np.argsort(a))", "argsort twice gives every value's rank (0 for the smallest)."),
  ]),
 ]
+
+LESSONS.update({
+"fstrcodes": [
+ step("Zeros, signs and percentages",
+  "<p>More format codes after the colon in an f-string: <code>:06d</code> pads a whole number with zeros to 6 digits, "
+  "<code>:+.1%</code> shows a fraction as a percentage with 1 decimal and always a sign, and <code>:,.2f</code> is commas and 2 decimals, as before.</p>",
+  "print(f\"POL-{42:06d}\")\nprint(f\"{0.06:+.1%}  {-0.05:+.1%}  {0.0:+.1%}\")\nprint(f\"R{1250:,.2f}\")\n",
+  "<p>Make <code>first_code</code>: <code>POL-</code> and the first policy number, padded with zeros to 6 digits.</p>",
+  "first_code == f'POL-{policy_no[0]:06d}'",
+  "first_code = f\"POL-{policy_no[0]:06d}\""),
+],
+"sortkey": [
+ step("Sorting by a rule: key=",
+  "<p><code>sorted</code> puts things in their natural order: numbers small to big, text A to Z with capitals first. "
+  "<code>key=</code> hands it a function, and it sorts by what that function gives back for each item instead. "
+  "<code>key=str.lower</code> sorts text ignoring capitals; <code>key=len</code> sorts by length.</p>",
+  "names = [\"Botha\", \"du Toit\", \"Ali\", \"Ndlovu\"]\nprint(sorted(names))\nprint(sorted(names, key=str.lower))\nsorted(names, key=len)\n"),
+ step("lambda: a function in one line",
+  "<p>Often the rule is too small to be worth a <code>def</code>. <code>lambda r: r[1]</code> is a function with no name: it takes <code>r</code> and gives back <code>r[1]</code>. "
+  "So <code>sorted(rows, key=lambda r: r[1])</code> sorts rows by their second item.</p>",
+  "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nprint(sorted(rows, key=lambda r: r[1]))\nsorted(rows, key=lambda r: r[2], reverse=True)\n",
+  "<p>Make <code>latest3</code>: the three rows of <code>list(zip(policy_ids, days_late, premium))</code> that are the most days late, most late first.</p>",
+  "[r[1] for r in latest3] == sorted(days_late, reverse=True)[:3]",
+  "latest3 = sorted(list(zip(policy_ids, days_late, premium)), key=lambda r: r[1], reverse=True)[:3]"),
+ step("Ties, and max or min by a rule",
+  "<p>When the key gives back a tuple, Python compares the first values and only looks at the second when the first ones tie. "
+  "<code>max</code> and <code>min</code> take <code>key=</code> too, and give back the whole item that wins.</p>",
+  "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nprint(sorted(rows, key=lambda r: (r[1], r[2]), reverse=True))\nmax(rows, key=lambda r: r[2]), min(rows, key=lambda r: r[2])\n",
+  "<p>Make <code>priciest</code>: the policy number with the biggest premium.</p>",
+  "priciest == policy_ids[premium.index(max(premium))]",
+  "priciest = max(list(zip(policy_ids, days_late, premium)), key=lambda r: r[2])[0]"),
+],
+"sortbroker": [
+ step("Sorting a dictionary by its values",
+  "<p><code>d.items()</code> gives (key, value) pairs. Sort those pairs with <code>key=lambda kv: kv[1]</code> and you get the dictionary in order of its values, "
+  "with each name still next to its total.</p>",
+  "totals = {\"Botha\": 5200.0, \"Naidoo\": 9100.0, \"Smith\": 3300.0}\nprint(list(totals.items()))\nsorted(totals.items(), key=lambda kv: kv[1], reverse=True)\n"),
+],
+})
+
+for _s in REFERENCE:
+    if _s["id"] == "fstr":
+        _s["items"] += [
+            ("f\"POL-{42:06d}\"", "Pad a whole number with zeros to 6 digits."),
+            ("f\"{0.06:+.1%}\", f\"{-0.05:+.1%}\"", "A sign in front, always."),
+            ("f\"[{'Rate':>8}]\", f\"[{0.161:>8.1%}]\", f\"[{'Total':^9}]\"", "Text and numbers take the same widths; ^ centres."),
+            ("n = 1234\nf\"{n:>8,}\"", "Commas on a whole number, right-aligned in 8."),
+        ]
+
+REFERENCE += [
+ _sec("sortkey", "Sorting with key= and lambda", "sortkey", "Sort, or find the biggest or smallest, by any rule you write.", [
+  ("names = [\"Botha\", \"du Toit\", \"Ali\"]\nsorted(names), sorted(names, key=str.lower)", "Capitals sort before small letters; key=str.lower ignores that."),
+  ("names = [\"Botha\", \"du Toit\", \"Ali\"]\nsorted(names, key=len)", "Sort by what a function gives back for each item."),
+  ("rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0)]\nsorted(rows, key=lambda r: r[1], reverse=True)", "lambda r: r[1] is a one-line function: sort rows by their second item."),
+  ("rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nsorted(rows, key=lambda r: (r[1], r[2]))", "A tuple key: ties on the first value are settled by the second."),
+  ("rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nsorted(rows, key=lambda r: (-r[1], r[0]))", "A minus sign flips one number, so days run biggest first while names run A to Z."),
+  ("rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0)]\nmax(rows, key=lambda r: r[2]), min(rows, key=lambda r: r[2])", "The whole item with the biggest or smallest value."),
+  ("totals = {\"Botha\": 5200.0, \"Naidoo\": 9100.0}\nsorted(totals.items(), key=lambda kv: kv[1], reverse=True)", "A dictionary's pairs, sorted by value."),
+  ("def surname(name):\n    return name.split(\" \", 1)[1].lower()\nsorted([\"Ann van Wyk\", \"Ben Botha\"], key=surname)", "key= takes a function you wrote with def too. split(\" \", 1) splits at the first space only."),
+  ("xs = [5, 3, 8]\nxs.sort(reverse=True)\nxs", "list.sort() sorts the list itself and gives back nothing; sorted() makes a new one."),
+ ]),
+]

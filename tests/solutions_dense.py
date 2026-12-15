@@ -450,3 +450,162 @@ running_share = np.cumsum(big) / big.sum()
 n_half = (running_share < 0.5).sum() + 1
 share_of_claims = n_half / len(claims)
 """)
+
+# ---- stage 4: f-strings and sorting
+_add("fstrcodes",
+loop="""lines = []
+n_up = 0
+for p, o, n in zip(policy_no, old, new):
+    change = (n - o) / o
+    lines.append(f"POL-{p:06d}  R{n:,.2f}  {change:+.1%}")
+    if n > o:
+        n_up = n_up + 1
+notices = "\\n".join(lines)
+""",
+fast="""notices = "\\n".join([f"POL-{p:06d}  R{n:,.2f}  {(n - o) / o:+.1%}" for p, o, n in zip(policy_no, old, new)])
+n_up = len([1 for o, n in zip(old, new) if n > o])
+""",
+wrong="""notices = "\\n".join([f"POL-{p:6d}  R{n:,.2f}  {(n - o) / o:+.1%}" for p, o, n in zip(policy_no, old, new)])
+n_up = len([1 for o, n in zip(old, new) if n > o])
+""")
+
+_add("fstrtable",
+loop="""policies = {}
+lapses = {}
+for p, l in zip(product, lapsed):
+    if p in policies:
+        policies[p] = policies[p] + 1
+    else:
+        policies[p] = 1
+        lapses[p] = 0
+    if l:
+        lapses[p] = lapses[p] + 1
+rows = [f"{'Product':<14}{'Policies':>10}{'Lapsed':>8}{'Rate':>8}"]
+worst = ""
+best_rate = -1
+for p in sorted(policies):
+    rate = lapses[p] / policies[p]
+    rows.append(f"{p:<14}{policies[p]:>10,}{lapses[p]:>8,}{rate:>8.1%}")
+    if rate > best_rate:
+        best_rate = rate
+        worst = p
+n = len(product)
+l = sum(lapses.values())
+rows.append(f"{'All':<14}{n:>10,}{l:>8,}{l / n:>8.1%}")
+table = "\\n".join(rows)
+""",
+fast="""policies = {}
+lapses = {}
+for p, l in zip(product, lapsed):
+    policies[p] = policies.get(p, 0) + 1
+    lapses[p] = lapses.get(p, 0) + l
+rows = [f"{'Product':<14}{'Policies':>10}{'Lapsed':>8}{'Rate':>8}"]
+rows += [f"{p:<14}{policies[p]:>10,}{lapses[p]:>8,}{lapses[p] / policies[p]:>8.1%}" for p in sorted(policies)]
+n, l = len(product), sum(lapses.values())
+rows.append(f"{'All':<14}{n:>10,}{l:>8,}{l / n:>8.1%}")
+table = "\\n".join(rows)
+worst = max(policies, key=lambda p: lapses[p] / policies[p])
+""",
+wrong="""policies = {}
+lapses = {}
+for p, l in zip(product, lapsed):
+    policies[p] = policies.get(p, 0) + 1
+    lapses[p] = lapses.get(p, 0) + l
+rows = [f"{'Product':<14}{'Policies':>10}{'Lapsed':>8}{'Rate':>8}"]
+rows += [f"{p:<14}{policies[p]:>10,}{lapses[p]:>8,}{lapses[p] / policies[p]:>8.1%}" for p in policies]
+n, l = len(product), sum(lapses.values())
+rows.append(f"{'All':<14}{n:>10,}{l:>8,}{l / n:>8.1%}")
+table = "\\n".join(rows)
+worst = max(policies, key=lambda p: lapses[p])
+""")
+
+_add("sortkey",
+loop="""rows = []
+for i in range(len(policy_ids)):
+    rows.append((days_late[i], premium[i], policy_ids[i]))
+rows = sorted(rows, reverse=True)
+queue = []
+for r in rows:
+    queue.append(r[2])
+cheapest_late = ""
+low = None
+for p, d, m in zip(policy_ids, days_late, premium):
+    if d > 30 and (low is None or m < low):
+        low = m
+        cheapest_late = p
+top_value = 0
+for r in rows[:10]:
+    top_value = top_value + r[1]
+""",
+fast="""rows = list(zip(policy_ids, days_late, premium))
+q = sorted(rows, key=lambda r: (r[1], r[2]), reverse=True)
+queue = [r[0] for r in q]
+cheapest_late = min([r for r in rows if r[1] > 30], key=lambda r: r[2])[0]
+top_value = sum([r[2] for r in q[:10]])
+""",
+wrong="""rows = list(zip(policy_ids, days_late, premium))
+q = sorted(rows, key=lambda r: r[1], reverse=True)
+queue = [r[0] for r in q]
+cheapest_late = min([r for r in rows if r[1] > 30], key=lambda r: r[2])[0]
+top_value = sum([r[2] for r in q[:10]])
+""")
+
+_add("sortbroker",
+loop="""totals = {}
+for b, p in zip(broker, premium):
+    if b in totals:
+        totals[b] = totals[b] + p
+    else:
+        totals[b] = p
+pairs = []
+for b in totals:
+    pairs.append((totals[b], b))
+pairs = sorted(pairs, reverse=True)
+top3 = [pairs[0][1], pairs[1][1], pairs[2][1]]
+gap = pairs[0][0] - pairs[1][0]
+quietest = pairs[-1][1]
+""",
+fast="""totals = {}
+for b, p in zip(broker, premium):
+    totals[b] = totals.get(b, 0) + p
+league = sorted(totals.items(), key=lambda kv: kv[1], reverse=True)
+top3 = [k for k, v in league[:3]]
+gap = league[0][1] - league[1][1]
+quietest = league[-1][0]
+""",
+wrong="""totals = {}
+for b, p in zip(broker, premium):
+    totals[b] = totals.get(b, 0) + p
+league = sorted(totals.items(), key=lambda kv: kv[0], reverse=True)
+top3 = [k for k, v in league[:3]]
+gap = league[0][1] - league[1][1]
+quietest = league[-1][0]
+""")
+
+_add("sortnames",
+loop="""keyed = []
+for name in clients:
+    first, last = name.split(" ", 1)
+    keyed.append((last.lower(), first.lower(), name))
+keyed = sorted(keyed)
+ordered = []
+index = []
+for k in keyed:
+    ordered.append(k[2])
+    first, last = k[2].split(" ", 1)
+    index.append(last + ", " + first)
+""",
+fast="""def index_key(name):
+    first, last = name.split(" ", 1)
+    return (last.lower(), first.lower())
+
+ordered = sorted(clients, key=index_key)
+index = [f"{n.split(' ', 1)[1]}, {n.split(' ', 1)[0]}" for n in ordered]
+""",
+wrong="""def index_key(name):
+    first, last = name.split(" ", 1)
+    return (last, first)
+
+ordered = sorted(clients, key=index_key)
+index = [f"{n.split(' ', 1)[1]}, {n.split(' ', 1)[0]}" for n in ordered]
+""")

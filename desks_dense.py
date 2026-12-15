@@ -259,3 +259,72 @@ DENSE_NEEDS.update({
     "topclaims": ["describe"], "brokercodes": ["topclaims"], "paretoclaims": ["topclaims"],
 })
 DENSE_HARDER.update({"brokercodes", "taxfn"})
+
+# ---------------------------------------------------------------- stage 4: f-strings and sorting
+desk("fstrcodes", "Renewal notices", 0.8, "f-strings: zero padding, signs and percentages",
+ "<p>Every client whose policy renews this month gets a one-line notice with their new premium and how much it moved. Each line looks like this:</p>"
+ "<pre>POL-004211  R1,250.00  +6.0%</pre>"
+ "<ul><li>the policy number after <code>POL-</code>, padded with zeros to 6 digits;</li>"
+ "<li>two spaces, then the new premium after an R, with thousands commas and 2 decimals;</li>"
+ "<li>two spaces, then the change from the old premium as a percentage with its sign and 1 decimal (no change shows as <code>+0.0%</code>).</li></ul>"
+ "<p><code>notices</code> is every line joined with line breaks, in the order the policies came. <code>n_up</code> is how many premiums went up.</p>",
+ [["policy_no", "a list of policy numbers, as whole numbers"], ["old", "a list of last year's premiums"], ["new", "a list of this year's premiums"]],
+ [["notices", "one string, a line per policy"], ["n_up", "how many premiums went up"]],
+ "lines = []\nfor p, o, n in zip(policy_no, old, new):\n    ...\nnotices = ...\nn_up = ...\n",
+ "<p><code>{p:06d}</code> pads a whole number with zeros to 6 digits. <code>{x:+.1%}</code> shows a fraction as a percentage with 1 decimal and always puts a sign in front.</p>"
+ "<p>The change is <code>(n - o) / o</code>: the percent format multiplies by 100 for you.</p>")
+DENSE_GOLD["fstrcodes"] = ["One f-string per policy does all the formatting.", "f\"POL-{p:06d}  R{n:,.2f}  {(n - o) / o:+.1%}\" in a comprehension, joined with \"\\n\"."]
+DENSE_NEEDS["fstrcodes"] = ["fstring"]
+
+desk("fstrtable", "Lapse table", 1.0, "Practice: count with a dictionary, then print a lined-up table",
+ "<p>The retention team wants today's lapses as a small table, one row per product in alphabetical order, with a header row and an <code>All</code> row at the bottom:</p>"
+ "<pre>Product         Policies  Lapsed    Rate\nCredit life           31       5   16.1%\nDisability            66       3    4.5%\n...\nAll                  300      34   11.3%</pre>"
+ "<ul><li>the product name left-aligned in 14 characters;</li>"
+ "<li>the number of policies right-aligned in 10, with thousands commas;</li>"
+ "<li>the number lapsed right-aligned in 8, with commas;</li>"
+ "<li>lapsed over policies as a percentage with 1 decimal, right-aligned in 8.</li></ul>"
+ "<p>The header row uses the same widths. Put the whole table in <code>table</code>, and the product with the highest lapse rate in <code>worst</code>.</p>",
+ [["product", "a list: each policy's product"], ["lapsed", "a list of True or False: did that policy lapse"]],
+ [["table", "the table, one string with a line per row"], ["worst", "the product with the highest lapse rate"]],
+ "policies = {}\nlapses = {}\n...\nrows = []\n...\ntable = \"\\n\".join(rows)\nworst = ...\n",
+ "<p>Count first, in one pass: two dictionaries keyed by product. <code>sorted(policies)</code> gives the products in alphabetical order.</p>"
+ "<p>Text and numbers take the same width codes: <code>{'Rate':&gt;8}</code> and <code>{0.161:&gt;8.1%}</code> both fill 8 characters on the right.</p>")
+DENSE_GOLD["fstrtable"] = ["One counting pass, then one f-string per product.", "Count into two dicts in one loop, then f\"{p:<14}{n:>10,}{l:>8,}{l / n:>8.1%}\" for each sorted product."]
+DENSE_NEEDS["fstrtable"] = ["fstring"]
+DENSE_HARDER.add("fstrtable")
+
+desk("sortkey", "Arrears queue", 0.8, "Sorting by anything: key= and lambda",
+ "<p>The collections team phones the policies that are behind on their premiums, worst first. A policy is worse the more days late it is; when two are equally late, the bigger premium goes first.</p>"
+ "<ul><li><code>queue</code>: every policy number, in the order the team should phone them.</li>"
+ "<li><code>cheapest_late</code>: of the policies more than 30 days late, the one with the smallest premium.</li>"
+ "<li><code>top_value</code>: the premiums of the first 10 policies in the queue, added up.</li></ul>",
+ [["policy_ids", "a list of policy numbers"], ["days_late", "a list: how many days late each one is"], ["premium", "a list: each one's monthly premium"]],
+ [["queue", "policy numbers, worst first"], ["cheapest_late", "the smallest premium among those over 30 days late"], ["top_value", "total premium of the first 10"]],
+ "rows = list(zip(policy_ids, days_late, premium))\nqueue = ...\ncheapest_late = ...\ntop_value = ...\n",
+ "<p><code>sorted(rows, key=lambda r: r[1])</code> sorts the rows by their second item. A key that gives back a tuple, like <code>(r[1], r[2])</code>, sorts by the first value and settles ties with the second.</p>"
+ "<p><code>reverse=True</code> puts the biggest first, and <code>min(..., key=...)</code> picks the smallest by the same kind of rule.</p>")
+DENSE_GOLD["sortkey"] = ["One sort with a tuple key, one min with a key.", "q = sorted(rows, key=lambda r: (r[1], r[2]), reverse=True); min([r for r in rows if r[1] > 30], key=lambda r: r[2])."]
+
+desk("sortbroker", "Broker league table", 0.8, "Practice: sorting a dictionary's items by their values",
+ "<p>Every month the brokers are ranked by the premium they brought in. Each sale today is one row: who sold it, and its premium.</p>"
+ "<ul><li><code>top3</code>: the names of the three brokers with the most premium, biggest first.</li>"
+ "<li><code>gap</code>: how much more premium the top broker brought in than the second.</li>"
+ "<li><code>quietest</code>: the broker with the least premium.</li></ul>",
+ [["broker", "a list: who sold each policy"], ["premium", "a list: each sale's premium"]],
+ [["top3", "three broker names, biggest first"], ["gap", "top total minus second total"], ["quietest", "the broker with the least premium"]],
+ "totals = {}\n...\ntop3 = ...\ngap = ...\nquietest = ...\n",
+ "<p>Add up a total per broker in a dictionary first. <code>totals.items()</code> gives (name, total) pairs, so <code>key=lambda kv: kv[1]</code> sorts them by the total.</p>")
+DENSE_GOLD["sortbroker"] = ["Total in one pass, then one sort of the items.", "league = sorted(totals.items(), key=lambda kv: kv[1], reverse=True); top3 from its first three names."]
+DENSE_NEEDS["sortbroker"] = ["sortkey"]
+
+desk("sortnames", "Client index", 0.8, "Practice: sorting text by a key you build",
+ "<p>The printed client index is sorted by surname, then by first name, ignoring capitals, so <code>de Villiers</code> sits among the D's. Every name is a first name, a space, then the surname, and a surname can have spaces in it (<code>van der Merwe</code>).</p>"
+ "<ul><li><code>ordered</code>: the names, sorted that way.</li>"
+ "<li><code>index</code>: the same names in the same order, written surname first: <code>van der Merwe, Pieter</code>.</li></ul>",
+ [["clients", "a list of names, like \"Pieter van der Merwe\""]],
+ [["ordered", "the names sorted by surname, then first name"], ["index", "each name as \"Surname, First\", in that order"]],
+ "def index_key(name):\n    ...\n\nordered = ...\nindex = ...\n",
+ "<p><code>name.split(\" \", 1)</code> splits at the first space only, so you get the first name and the whole surname. A key function can give back a tuple: <code>(surname.lower(), first.lower())</code>.</p>"
+ "<p>You can hand <code>key=</code> a function you wrote with <code>def</code>, not just a lambda.</p>")
+DENSE_GOLD["sortnames"] = ["One sort with a key function, one comprehension for the index.", "key=lambda n: (n.split(' ', 1)[1].lower(), n.split(' ', 1)[0].lower()), then f\"{last}, {first}\" for each."]
+DENSE_NEEDS["sortnames"] = ["sortkey"]

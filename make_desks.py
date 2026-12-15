@@ -1328,7 +1328,8 @@ STAGES = [
  {"id": "toolkit", "name": "Files, dates, text and errors", "need": 3, "tools": ["numpy", "toolkit"], "boss": "bankclose",
   "groups": [["Errors: try, except and raise", ["safeparse", "raisefn", "fixscript"]],
              ["Comprehensions", ["compfilter", "dictcomp", "compnest"]],
-             ["Reports with f-strings", ["fstring"]],
+             ["Reports with f-strings", ["fstring", "fstrcodes", "fstrtable"]],
+             ["Sorting with key= and lambda", ["sortkey", "sortbroker", "sortnames"]],
              ["Reading and writing files", ["csvread", "jsonread", "writecsv"]],
              ["Dates", ["datesdue", "agecalc", "graceperiod", "statement"]],
              ["Finding text with regex", ["regexids", "regexphone", "monthclose"]]],
@@ -1362,6 +1363,7 @@ SUPERS = {"python": "superpy", "numpy": "supernumpy", "lookups": "superlookup", 
 # Tasks whose work is one row at a time by nature (parsing text, a ledger in order): their Efficient bar grows with the rows.
 SEQ = {"superpy", "safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "agecalc", "graceperiod",
        "regexids", "regexphone", "statement", "monthclose", "bankclose", "supertoolkit",
+       "fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames",
        "policyclass", "typed2", "modules1", "modules2", "superoop"}
 for st in STAGES:
     if st["id"] in SUPERS:

@@ -97,7 +97,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital",
          "bandfees", "loyaltyidx", "sexrates", "claimgrid", "ratereview", "discgrid", "coveropts", "nearest",
          "survcurve", "paygrid", "annuityval",
-         "minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims"]
+         "minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims",
+         "fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames"]
 DENSE_FIRST = "bandfees"
 PENDING_DESKS = []
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
@@ -124,6 +125,7 @@ ROWS_CAP = ROWS_CAP + ("safeparse", "raisefn", "fixscript", "csvread", "jsonread
 ROWS_CAP = ROWS_CAP + ("policyclass", "typed2", "modules1", "modules2", "superoop",
                        "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "chisq", "supersim")
 ROWS_CAP = ROWS_CAP + ("bankclose", "capital")
+ROWS_CAP = ROWS_CAP + ("fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames")
 ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -2100,7 +2102,7 @@ DENSE_DESKS = set(DESKS[DESKS.index(DENSE_FIRST):]) | set(PENDING_DESKS)
 
 
 def _make_dense(desk, day, n, event, rng, erng, m, q, qs):
-    for f in (_dense_lookups, _dense_numpy):
+    for f in (_dense_lookups, _dense_numpy, _dense_toolkit):
         r = f(desk, rng, m, q)
         if r is not None:
             return r
@@ -2593,6 +2595,11 @@ SPEC = {
     "bookobject": [("portfolio_tools", "modfile"), ("Portfolio", "portfolio"), ("loss_ratio", "typed"), ("tests", "tests"),
                    ("income_by_region", "series"), ("stressed_income", "num"), ("loss_ratios", "series"), ("fig", "fig")],
     "minprem": [("charged", "arr"), ("n_floored", "int"), ("uplift", "num")],
+    "fstrcodes": [("notices", "text"), ("n_up", "int")],
+    "fstrtable": [("table", "text"), ("worst", "str")],
+    "sortkey": [("queue", "strs"), ("cheapest_late", "str"), ("top_value", "num")],
+    "sortbroker": [("top3", "strs"), ("gap", "num"), ("quietest", "str")],
+    "sortnames": [("ordered", "strs"), ("index", "strs")],
     "referrals": [("refer", "arr"), ("n_refer", "int"), ("refer_cover", "num")],
     "riskclass": [("n_preferred", "int"), ("n_standard", "int"), ("n_rated", "int"), ("rated_share", "num")],
     "outliers": [("limit", "num"), ("n_outliers", "int"), ("typical_mean", "num"), ("outlier_share", "num")],
@@ -4065,3 +4072,88 @@ def shorter_for(desk, day, book, code, opened):
     except Exception:
         arrays = []
     return shorter(code, opened, arrays)
+
+
+# ---------------------------------------------------------------- stage 4 extras: f-strings and sorting
+LAST_LONG = ["van Wyk", "du Plessis", "van der Merwe", "de Villiers", "le Roux"]
+
+
+def check_strs(ns, name, exp):
+    """A list of names or codes, in the right order."""
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    v, w = ns[name], exp[name]
+    if isinstance(v, str) or not hasattr(v, "__len__"):
+        return False, f"`{name}` should be a list of text, but it's a {type(v).__name__}."
+    v = [str(x) for x in v]
+    if len(v) != len(w):
+        return False, f"`{name}` should have {num(len(w))} items, but it has {num(len(v))}."
+    for i, (a, b) in enumerate(zip(v, w)):
+        if a != b:
+            return False, f"`{name}` item {i} should be {b!r}, but it's {a!r}." + (" The same items are there, in another order." if sorted(v) == sorted(w) else "")
+    return True, f"`{name}`: all {num(len(w))} items in the right order."
+
+
+CUSTOM["strs"] = check_strs
+
+
+def _sort_key_parts(name):
+    first, last = name.split(" ", 1)
+    return (last.lower(), first.lower())
+
+
+def _dense_toolkit(desk, rng, m, q):
+    if desk == "fstrcodes":
+        pol = [int(x) for x in rng.choice(np.arange(1, 1_000_000), m, replace=False)]
+        old = np.round(rng.lognormal(np.log(450), 0.7, m) + 60, 2)
+        chg = rng.choice([-0.05, 0.0, 0.04, 0.06, 0.08, 0.12, 0.15], m, p=[0.08, 0.12, 0.2, 0.25, 0.2, 0.1, 0.05])
+        new = np.round(old * (1 + chg), 2)
+        old, new = [float(x) for x in old], [float(x) for x in new]
+        lines = [f"POL-{p:06d}  R{n:,.2f}  {(n - o) / o:+.1%}" for p, o, n in zip(pol, old, new)]
+        return ({"policy_no": pol, "old": old, "new": new},
+                {"notices": "\n".join(lines), "n_up": sum(1 for o, n in zip(old, new) if n > o)})
+    if desk == "fstrtable":
+        names = PRODUCTS + ["Credit life"]
+        w = rng.dirichlet(np.ones(len(names)) * 3)
+        prod = [names[int(i)] for i in rng.choice(len(names), m, p=w)]
+        base = {nm: float(rng.uniform(0.04, 0.22)) for nm in names}
+        lap = [bool(rng.random() < base[p]) for p in prod]
+        cnt, lc = {}, {}
+        for p, l in zip(prod, lap):
+            cnt[p] = cnt.get(p, 0) + 1
+            lc[p] = lc.get(p, 0) + (1 if l else 0)
+        rows = [f"{'Product':<14}{'Policies':>10}{'Lapsed':>8}{'Rate':>8}"]
+        for p in sorted(cnt):
+            rows.append(f"{p:<14}{cnt[p]:>10,}{lc[p]:>8,}{lc[p] / cnt[p]:>8.1%}")
+        n, l = len(prod), sum(lc.values())
+        rows.append(f"{'All':<14}{n:>10,}{l:>8,}{l / n:>8.1%}")
+        worst = max(sorted(cnt), key=lambda p: lc[p] / cnt[p])
+        return {"product": prod, "lapsed": lap}, {"table": "\n".join(rows), "worst": worst}
+    if desk == "sortkey":
+        ids = [f"P{int(x):05d}" for x in rng.choice(np.arange(10_000, 100_000), m, replace=False)]
+        late = [int(x) for x in rng.choice(np.arange(0, 121), m)]
+        prem = [float(x) / 100 for x in rng.choice(np.arange(5_000, 2_000_000), m, replace=False)]
+        rows = list(zip(ids, late, prem))
+        queue = sorted(rows, key=lambda r: (r[1], r[2]), reverse=True)
+        cheap = min([r for r in rows if r[1] > 30], key=lambda r: r[2])
+        return ({"policy_ids": ids, "days_late": late, "premium": prem},
+                {"queue": [r[0] for r in queue], "cheapest_late": cheap[0], "top_value": float(sum(r[2] for r in queue[:10]))})
+    if desk == "sortbroker":
+        w = rng.dirichlet(np.ones(len(BROKERS)) * 2)
+        br = [BROKERS[int(i)] for i in rng.choice(len(BROKERS), m, p=w)]
+        prem = [float(x) for x in np.round(rng.lognormal(np.log(3500), 0.8, m), 2)]
+        tot = {}
+        for b, p in zip(br, prem):
+            tot[b] = tot.get(b, 0) + p
+        league = sorted(tot.items(), key=lambda kv: kv[1], reverse=True)
+        return ({"broker": br, "premium": prem},
+                {"top3": [k for k, _ in league[:3]], "gap": float(league[0][1] - league[1][1]),
+                 "quietest": min(tot.items(), key=lambda kv: kv[1])[0]})
+    if desk == "sortnames":
+        lasts = LAST + LAST_LONG
+        names = [f"{FIRST[int(i)]} {lasts[int(j)]}" for i, j in zip(rng.integers(0, len(FIRST), m), rng.integers(0, len(lasts), m))]
+        ordered = sorted(names, key=_sort_key_parts)
+        index = [f"{nm.split(' ', 1)[1]}, {nm.split(' ', 1)[0]}" for nm in ordered]
+        return {"clients": names}, {"ordered": ordered, "index": index}
+    return None

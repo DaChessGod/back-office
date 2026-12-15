@@ -3835,6 +3835,224 @@
    "stage": 3
   },
   {
+   "id": "fstrcodes",
+   "name": "Renewal notices",
+   "rate": 0.8,
+   "teaches": "f-strings: zero padding, signs and percentages",
+   "brief": "<p>Every client whose policy renews this month gets a one-line notice with their new premium and how much it moved. Each line looks like this:</p><pre>POL-004211  R1,250.00  +6.0%</pre><ul><li>the policy number after <code>POL-</code>, padded with zeros to 6 digits;</li><li>two spaces, then the new premium after an R, with thousands commas and 2 decimals;</li><li>two spaces, then the change from the old premium as a percentage with its sign and 1 decimal (no change shows as <code>+0.0%</code>).</li></ul><p><code>notices</code> is every line joined with line breaks, in the order the policies came. <code>n_up</code> is how many premiums went up.</p>",
+   "inbox": [
+    [
+     "policy_no",
+     "a list of policy numbers, as whole numbers"
+    ],
+    [
+     "old",
+     "a list of last year's premiums"
+    ],
+    [
+     "new",
+     "a list of this year's premiums"
+    ]
+   ],
+   "produce": [
+    [
+     "notices",
+     "one string, a line per policy"
+    ],
+    [
+     "n_up",
+     "how many premiums went up"
+    ]
+   ],
+   "starter": "notices = ...\nn_up = ...\n",
+   "hint": "<p><code>{p:06d}</code> pads a whole number with zeros to 6 digits. <code>{x:+.1%}</code> shows a fraction as a percentage with 1 decimal and always puts a sign in front.</p><p>The change is <code>(n - o) / o</code>: the percent format multiplies by 100 for you.</p>",
+   "solution": "notices = \"\\n\".join([f\"POL-{p:06d}  R{n:,.2f}  {(n - o) / o:+.1%}\" for p, o, n in zip(policy_no, old, new)])\nn_up = len([1 for o, n in zip(old, new) if n > o])\n",
+   "gold": 903,
+   "gold_hints": [
+    "One f-string per policy does all the formatting.",
+    "f\"POL-{p:06d}  R{n:,.2f}  {(n - o) / o:+.1%}\" in a comprehension, joined with \"\\n\"."
+   ],
+   "eff_lin": [
+    2.0,
+    2.0
+   ],
+   "rows_kind": "cap",
+   "stage": 3
+  },
+  {
+   "id": "fstrtable",
+   "name": "Lapse table",
+   "rate": 1.1,
+   "teaches": "Practice: count with a dictionary, then print a lined-up table",
+   "brief": "<p>The retention team wants today's lapses as a small table, one row per product in alphabetical order, with a header row and an <code>All</code> row at the bottom:</p><pre>Product         Policies  Lapsed    Rate\nCredit life           31       5   16.1%\nDisability            66       3    4.5%\n...\nAll                  300      34   11.3%</pre><ul><li>the product name left-aligned in 14 characters;</li><li>the number of policies right-aligned in 10, with thousands commas;</li><li>the number lapsed right-aligned in 8, with commas;</li><li>lapsed over policies as a percentage with 1 decimal, right-aligned in 8.</li></ul><p>The header row uses the same widths. Put the whole table in <code>table</code>, and the product with the highest lapse rate in <code>worst</code>.</p>",
+   "inbox": [
+    [
+     "product",
+     "a list: each policy's product"
+    ],
+    [
+     "lapsed",
+     "a list of True or False: did that policy lapse"
+    ]
+   ],
+   "produce": [
+    [
+     "table",
+     "the table, one string with a line per row"
+    ],
+    [
+     "worst",
+     "the product with the highest lapse rate"
+    ]
+   ],
+   "starter": "table = ...\nworst = ...\n",
+   "hint": "<p>Count first, in one pass: two dictionaries keyed by product. <code>sorted(policies)</code> gives the products in alphabetical order.</p><p>Text and numbers take the same width codes: <code>{'Rate':&gt;8}</code> and <code>{0.161:&gt;8.1%}</code> both fill 8 characters on the right.</p>",
+   "solution": "policies = {}\nlapses = {}\nfor p, l in zip(product, lapsed):\n    policies[p] = policies.get(p, 0) + 1\n    lapses[p] = lapses.get(p, 0) + l\nrows = [f\"{'Product':<14}{'Policies':>10}{'Lapsed':>8}{'Rate':>8}\"]\nrows += [f\"{p:<14}{policies[p]:>10,}{lapses[p]:>8,}{lapses[p] / policies[p]:>8.1%}\" for p in sorted(policies)]\nn, l = len(product), sum(lapses.values())\nrows.append(f\"{'All':<14}{n:>10,}{l:>8,}{l / n:>8.1%}\")\ntable = \"\\n\".join(rows)\nworst = max(policies, key=lambda p: lapses[p] / policies[p])\n",
+   "gold": 1401,
+   "gold_hints": [
+    "One counting pass, then one f-string per product.",
+    "Count into two dicts in one loop, then f\"{p:<14}{n:>10,}{l:>8,}{l / n:>8.1%}\" for each sorted product."
+   ],
+   "eff_lin": [
+    34.0,
+    3.0
+   ],
+   "rows_kind": "cap",
+   "stage": 3,
+   "harder": true
+  },
+  {
+   "id": "sortkey",
+   "name": "Arrears queue",
+   "rate": 2.2,
+   "teaches": "Sorting by anything: key= and lambda",
+   "brief": "<p>The collections team phones the policies that are behind on their premiums, worst first. A policy is worse the more days late it is; when two are equally late, the bigger premium goes first.</p><ul><li><code>queue</code>: every policy number, in the order the team should phone them.</li><li><code>cheapest_late</code>: of the policies more than 30 days late, the one with the smallest premium.</li><li><code>top_value</code>: the premiums of the first 10 policies in the queue, added up.</li></ul>",
+   "inbox": [
+    [
+     "policy_ids",
+     "a list of policy numbers"
+    ],
+    [
+     "days_late",
+     "a list: how many days late each one is"
+    ],
+    [
+     "premium",
+     "a list: each one's monthly premium"
+    ]
+   ],
+   "produce": [
+    [
+     "queue",
+     "policy numbers, worst first"
+    ],
+    [
+     "cheapest_late",
+     "the smallest premium among those over 30 days late"
+    ],
+    [
+     "top_value",
+     "total premium of the first 10"
+    ]
+   ],
+   "starter": "queue = ...\ncheapest_late = ...\ntop_value = ...\n",
+   "hint": "<p><code>sorted(rows, key=lambda r: r[1])</code> sorts the rows by their second item. A key that gives back a tuple, like <code>(r[1], r[2])</code>, sorts by the first value and settles ties with the second.</p><p><code>reverse=True</code> puts the biggest first, and <code>min(..., key=...)</code> picks the smallest by the same kind of rule.</p>",
+   "solution": "rows = list(zip(policy_ids, days_late, premium))\nq = sorted(rows, key=lambda r: (r[1], r[2]), reverse=True)\nqueue = [r[0] for r in q]\ncheapest_late = min([r for r in rows if r[1] > 30], key=lambda r: r[2])[0]\ntop_value = sum([r[2] for r in q[:10]])\n",
+   "gold": 2945,
+   "gold_hints": [
+    "One sort with a tuple key, one min with a key.",
+    "q = sorted(rows, key=lambda r: (r[1], r[2]), reverse=True); min([r for r in rows if r[1] > 30], key=lambda r: r[2])."
+   ],
+   "eff_lin": [
+    7.24,
+    6.4659
+   ],
+   "rows_kind": "cap",
+   "stage": 3
+  },
+  {
+   "id": "sortbroker",
+   "name": "Broker league table",
+   "rate": 0.8,
+   "teaches": "Practice: sorting a dictionary's items by their values",
+   "brief": "<p>Every month the brokers are ranked by the premium they brought in. Each sale today is one row: who sold it, and its premium.</p><ul><li><code>top3</code>: the names of the three brokers with the most premium, biggest first.</li><li><code>gap</code>: how much more premium the top broker brought in than the second.</li><li><code>quietest</code>: the broker with the least premium.</li></ul>",
+   "inbox": [
+    [
+     "broker",
+     "a list: who sold each policy"
+    ],
+    [
+     "premium",
+     "a list: each sale's premium"
+    ]
+   ],
+   "produce": [
+    [
+     "top3",
+     "three broker names, biggest first"
+    ],
+    [
+     "gap",
+     "top total minus second total"
+    ],
+    [
+     "quietest",
+     "the broker with the least premium"
+    ]
+   ],
+   "starter": "top3 = ...\ngap = ...\nquietest = ...\n",
+   "hint": "<p>Add up a total per broker in a dictionary first. <code>totals.items()</code> gives (name, total) pairs, so <code>key=lambda kv: kv[1]</code> sorts them by the total.</p>",
+   "solution": "totals = {}\nfor b, p in zip(broker, premium):\n    totals[b] = totals.get(b, 0) + p\nleague = sorted(totals.items(), key=lambda kv: kv[1], reverse=True)\ntop3 = [k for k, v in league[:3]]\ngap = league[0][1] - league[1][1]\nquietest = league[-1][0]\n",
+   "gold": 938,
+   "gold_hints": [
+    "Total in one pass, then one sort of the items.",
+    "league = sorted(totals.items(), key=lambda kv: kv[1], reverse=True); top3 from its first three names."
+   ],
+   "eff_lin": [
+    25.0,
+    2.0
+   ],
+   "rows_kind": "cap",
+   "stage": 3
+  },
+  {
+   "id": "sortnames",
+   "name": "Client index",
+   "rate": 1.4,
+   "teaches": "Practice: sorting text by a key you build",
+   "brief": "<p>The printed client index is sorted by surname, then by first name, ignoring capitals, so <code>de Villiers</code> sits among the D's. Every name is a first name, a space, then the surname, and a surname can have spaces in it (<code>van der Merwe</code>).</p><ul><li><code>ordered</code>: the names, sorted that way.</li><li><code>index</code>: the same names in the same order, written surname first: <code>van der Merwe, Pieter</code>.</li></ul>",
+   "inbox": [
+    [
+     "clients",
+     "a list of names, like \"Pieter van der Merwe\""
+    ]
+   ],
+   "produce": [
+    [
+     "ordered",
+     "the names sorted by surname, then first name"
+    ],
+    [
+     "index",
+     "each name as \"Surname, First\", in that order"
+    ]
+   ],
+   "starter": "def index_key(name):\n    ...\n\nordered = ...\nindex = ...\n",
+   "hint": "<p><code>name.split(\" \", 1)</code> splits at the first space only, so you get the first name and the whole surname. A key function can give back a tuple: <code>(surname.lower(), first.lower())</code>.</p><p>You can hand <code>key=</code> a function you wrote with <code>def</code>, not just a lambda.</p>",
+   "solution": "def index_key(name):\n    first, last = name.split(\" \", 1)\n    return (last.lower(), first.lower())\n\nordered = sorted(clients, key=index_key)\nindex = [f\"{n.split(' ', 1)[1]}, {n.split(' ', 1)[0]}\" for n in ordered]\n",
+   "gold": 1805,
+   "gold_hints": [
+    "One sort with a key function, one comprehension for the index.",
+    "key=lambda n: (n.split(' ', 1)[1].lower(), n.split(' ', 1)[0].lower()), then f\"{last}, {first}\" for each."
+   ],
+   "eff_lin": [
+    3.0,
+    4.0
+   ],
+   "rows_kind": "cap",
+   "stage": 3
+  },
+  {
    "id": "csvread",
    "name": "Debit order file",
    "rate": 1.0,
@@ -6929,7 +7147,17 @@
     [
      "Reports with f-strings",
      [
-      "fstring"
+      "fstring",
+      "fstrcodes",
+      "fstrtable"
+     ]
+    ],
+    [
+     "Sorting with key= and lambda",
+     [
+      "sortkey",
+      "sortbroker",
+      "sortnames"
      ]
     ],
     [
@@ -6968,6 +7196,11 @@
     "dictcomp",
     "compnest",
     "fstring",
+    "fstrcodes",
+    "fstrtable",
+    "sortkey",
+    "sortbroker",
+    "sortnames",
     "csvread",
     "jsonread",
     "writecsv",
@@ -6983,6 +7216,7 @@
     "safeparse",
     "compfilter",
     "fstring",
+    "sortkey",
     "csvread",
     "datesdue",
     "regexids"
@@ -6999,6 +7233,18 @@
     ],
     "compnest": [
      "compfilter"
+    ],
+    "fstrcodes": [
+     "fstring"
+    ],
+    "fstrtable": [
+     "fstring"
+    ],
+    "sortbroker": [
+     "sortkey"
+    ],
+    "sortnames": [
+     "sortkey"
     ],
     "jsonread": [
      "csvread"
@@ -9033,6 +9279,46 @@
     "body": "<p>To rank brokers or regions by their total, first number the groups: <code>np.unique(x, return_inverse=True)</code> gives each code once, and for every row the position of its code. <code>np.bincount(positions, weights=values)</code> then adds up the values for each position, and argsort ranks the totals.</p>",
     "example": "codes, where = np.unique(np.array([7, 3, 7, 9]), return_inverse=True)\ntotals = np.bincount(where, weights=np.array([10.0, 5.0, 20.0, 1.0]))\ncodes, where, totals, codes[np.argsort(totals)[::-1]]\n"
    }
+  ],
+  "fstrcodes": [
+   {
+    "title": "Zeros, signs and percentages",
+    "body": "<p>More format codes after the colon in an f-string: <code>:06d</code> pads a whole number with zeros to 6 digits, <code>:+.1%</code> shows a fraction as a percentage with 1 decimal and always a sign, and <code>:,.2f</code> is commas and 2 decimals, as before.</p>",
+    "example": "print(f\"POL-{42:06d}\")\nprint(f\"{0.06:+.1%}  {-0.05:+.1%}  {0.0:+.1%}\")\nprint(f\"R{1250:,.2f}\")\n",
+    "task": "<p>Make <code>first_code</code>: <code>POL-</code> and the first policy number, padded with zeros to 6 digits.</p>",
+    "check": "first_code == f'POL-{policy_no[0]:06d}'",
+    "answer": "first_code = f\"POL-{policy_no[0]:06d}\""
+   }
+  ],
+  "sortkey": [
+   {
+    "title": "Sorting by a rule: key=",
+    "body": "<p><code>sorted</code> puts things in their natural order: numbers small to big, text A to Z with capitals first. <code>key=</code> hands it a function, and it sorts by what that function gives back for each item instead. <code>key=str.lower</code> sorts text ignoring capitals; <code>key=len</code> sorts by length.</p>",
+    "example": "names = [\"Botha\", \"du Toit\", \"Ali\", \"Ndlovu\"]\nprint(sorted(names))\nprint(sorted(names, key=str.lower))\nsorted(names, key=len)\n"
+   },
+   {
+    "title": "lambda: a function in one line",
+    "body": "<p>Often the rule is too small to be worth a <code>def</code>. <code>lambda r: r[1]</code> is a function with no name: it takes <code>r</code> and gives back <code>r[1]</code>. So <code>sorted(rows, key=lambda r: r[1])</code> sorts rows by their second item.</p>",
+    "example": "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nprint(sorted(rows, key=lambda r: r[1]))\nsorted(rows, key=lambda r: r[2], reverse=True)\n",
+    "task": "<p>Make <code>latest3</code>: the three rows of <code>list(zip(policy_ids, days_late, premium))</code> that are the most days late, most late first.</p>",
+    "check": "[r[1] for r in latest3] == sorted(days_late, reverse=True)[:3]",
+    "answer": "latest3 = sorted(list(zip(policy_ids, days_late, premium)), key=lambda r: r[1], reverse=True)[:3]"
+   },
+   {
+    "title": "Ties, and max or min by a rule",
+    "body": "<p>When the key gives back a tuple, Python compares the first values and only looks at the second when the first ones tie. <code>max</code> and <code>min</code> take <code>key=</code> too, and give back the whole item that wins.</p>",
+    "example": "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nprint(sorted(rows, key=lambda r: (r[1], r[2]), reverse=True))\nmax(rows, key=lambda r: r[2]), min(rows, key=lambda r: r[2])\n",
+    "task": "<p>Make <code>priciest</code>: the policy number with the biggest premium.</p>",
+    "check": "priciest == policy_ids[premium.index(max(premium))]",
+    "answer": "priciest = max(list(zip(policy_ids, days_late, premium)), key=lambda r: r[2])[0]"
+   }
+  ],
+  "sortbroker": [
+   {
+    "title": "Sorting a dictionary by its values",
+    "body": "<p><code>d.items()</code> gives (key, value) pairs. Sort those pairs with <code>key=lambda kv: kv[1]</code> and you get the dictionary in order of its values, with each name still next to its total.</p>",
+    "example": "totals = {\"Botha\": 5200.0, \"Naidoo\": 9100.0, \"Smith\": 3300.0}\nprint(list(totals.items()))\nsorted(totals.items(), key=lambda kv: kv[1], reverse=True)\n"
+   }
   ]
  },
  "intros": {
@@ -9913,6 +10199,66 @@
     [
      "lines = [f\"{n:<8}{v:>8,.0f}\" for n, v in [(\"GP\", 12000), (\"WC\", 950)]]\nprint(\"\\n\".join(lines))",
      "Lined-up report rows, joined with newlines."
+    ],
+    [
+     "f\"POL-{42:06d}\"",
+     "Pad a whole number with zeros to 6 digits."
+    ],
+    [
+     "f\"{0.06:+.1%}\", f\"{-0.05:+.1%}\"",
+     "A sign in front, always."
+    ],
+    [
+     "f\"[{'Rate':>8}]\", f\"[{0.161:>8.1%}]\", f\"[{'Total':^9}]\"",
+     "Text and numbers take the same widths; ^ centres."
+    ],
+    [
+     "n = 1234\nf\"{n:>8,}\"",
+     "Commas on a whole number, right-aligned in 8."
+    ]
+   ]
+  },
+  {
+   "id": "sortkey",
+   "name": "Sorting with key= and lambda",
+   "after": "sortkey",
+   "intro": "Sort, or find the biggest or smallest, by any rule you write.",
+   "items": [
+    [
+     "names = [\"Botha\", \"du Toit\", \"Ali\"]\nsorted(names), sorted(names, key=str.lower)",
+     "Capitals sort before small letters; key=str.lower ignores that."
+    ],
+    [
+     "names = [\"Botha\", \"du Toit\", \"Ali\"]\nsorted(names, key=len)",
+     "Sort by what a function gives back for each item."
+    ],
+    [
+     "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0)]\nsorted(rows, key=lambda r: r[1], reverse=True)",
+     "lambda r: r[1] is a one-line function: sort rows by their second item."
+    ],
+    [
+     "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nsorted(rows, key=lambda r: (r[1], r[2]))",
+     "A tuple key: ties on the first value are settled by the second."
+    ],
+    [
+     "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0), (\"P3\", 12, 950.0)]\nsorted(rows, key=lambda r: (-r[1], r[0]))",
+     "A minus sign flips one number, so days run biggest first while names run A to Z."
+    ],
+    [
+     "rows = [(\"P1\", 12, 300.0), (\"P2\", 40, 120.0)]\nmax(rows, key=lambda r: r[2]), min(rows, key=lambda r: r[2])",
+     "The whole item with the biggest or smallest value."
+    ],
+    [
+     "totals = {\"Botha\": 5200.0, \"Naidoo\": 9100.0}\nsorted(totals.items(), key=lambda kv: kv[1], reverse=True)",
+     "A dictionary's pairs, sorted by value."
+    ],
+    [
+     "def surname(name):\n    return name.split(\" \", 1)[1].lower()\nsorted([\"Ann van Wyk\", \"Ben Botha\"], key=surname)",
+     "key= takes a function you wrote with def too. split(\" \", 1) splits at the first space only."
+    ],
+    [
+     "xs = [5, 3, 8]\nxs.sort(reverse=True)\nxs",
+     "list.sort() sorts the list itself and gives back nothing; sorted() makes a new one."
     ]
    ]
   },
