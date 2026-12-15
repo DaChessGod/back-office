@@ -8,3 +8,5 @@ Python runs in the browser via [Pyodide](https://pyodide.org), so there's nothin
 The policyholders, premiums and mortality table are made up.
 
 Play it at https://dachessgod.github.io/back-office/
+
+Everything runs in your browser. Python loads the first time you open the page, which can take a few seconds.
