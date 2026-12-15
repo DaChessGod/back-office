@@ -948,7 +948,13 @@ function hqPerformance() {
   }).join("");
   const tot = h.reduce((a, x) => a + x.n, 0), jd = h.filter(x => x.j).length;
   return `<svg class="perf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Takings per shift day, days ${num(h[0].d)} to ${num(h[h.length - 1].d)}"><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="zero"/>${bars}</svg>
-  <p class="small">Days ${num(h[0].d)} to ${num(h[h.length - 1].d)}: ${tot < 0 ? "−" : "+"}${rand(Math.abs(tot))} in all, best day +${rand(Math.max(0, hi))}. ${jd ? `Something jammed on ${num(jd)} of them (red dots).` : "Nothing jammed."}</p>`;
+  <p class="small">Days ${num(h[0].d)} to ${num(h[h.length - 1].d)}: ${tot < 0 ? "−" : "+"}${rand(Math.abs(tot))} in all, best day +${rand(Math.max(0, hi))}. ${jd ? `Something jammed on ${num(jd)} of them (red dots).` : "Nothing new jammed."}${hqStillJammed()}</p>`;
+}
+function hqStillJammed() {
+  const ids = ORDER.filter(id => save.jam[id] && owns(id));
+  if (!ids.length) return "";
+  const names = ids.map(id => DESKS[id].name.replace(/^(Super boss|Boss): /, ""));
+  return ` ${esc(names.length > 3 ? names.slice(0, 3).join(", ") + ` and ${names.length - 3} more` : names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0])} ${ids.length > 1 ? "are" : "is"} still jammed and off the floor.`;
 }
 function hqArchive() {
   const tiers = [E.start_book].concat(SHOP.filter(it => it.kind === "book").map(it => it.book)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
