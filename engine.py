@@ -99,7 +99,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "survcurve", "paygrid", "annuityval",
          "minprem", "referrals", "riskclass", "outliers", "taxfn", "topclaims", "brokercodes", "paretoclaims",
          "fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames",
-         "pdquery", "pdcut", "gbtransform", "pdconcat", "fillgroup", "crosstab", "rolling", "resample", "fundpeak"]
+         "pdquery", "pdcut", "gbtransform", "pdconcat", "fillgroup", "crosstab", "rolling", "resample", "fundpeak",
+         "propclass", "dunders", "classfactory", "typed3", "dataclass1", "dataclass2", "dcfield", "testparam"]
 DENSE_FIRST = "bandfees"
 PENDING_DESKS = []
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
@@ -128,6 +129,7 @@ ROWS_CAP = ROWS_CAP + ("policyclass", "typed2", "modules1", "modules2", "superoo
 ROWS_CAP = ROWS_CAP + ("bankclose", "capital")
 ROWS_CAP = ROWS_CAP + ("fstrcodes", "fstrtable", "sortkey", "sortbroker", "sortnames")
 ROWS_CAP = ROWS_CAP + ("rolling", "resample", "fundpeak")
+ROWS_CAP = ROWS_CAP + ("propclass", "dunders", "classfactory", "typed3", "dataclass1", "dataclass2", "dcfield", "testparam")
 ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -2104,7 +2106,7 @@ DENSE_DESKS = set(DESKS[DESKS.index(DENSE_FIRST):]) | set(PENDING_DESKS)
 
 
 def _make_dense(desk, day, n, event, rng, erng, m, q, qs):
-    for f in (_dense_lookups, _dense_numpy, _dense_toolkit, _dense_pandas):
+    for f in (_dense_lookups, _dense_numpy, _dense_toolkit, _dense_pandas, _dense_oop):
         r = f(desk, rng, m, q)
         if r is not None:
             return r
@@ -2611,6 +2613,14 @@ SPEC = {
     "rolling": [("trend", "arr"), ("best_day", "str"), ("n_above", "int")],
     "resample": [("monthly", "arr"), ("busiest_month", "str"), ("n_months", "int")],
     "fundpeak": [("peak", "arr"), ("drawdown", "arr"), ("worst_drawdown", "num"), ("worst_day", "str")],
+    "propclass": [("Policy", "obj"), ("n_high", "int"), ("total_annual", "num")],
+    "dunders": [("Claim", "obj"), ("n_unique", "int"), ("biggest", "str")],
+    "classfactory": [("Policy", "obj"), ("n_loaded", "int"), ("total", "num")],
+    "typed3": [("find_rate", "typedopt"), ("n_missing", "int"), ("total_premium", "num")],
+    "dataclass1": [("Quote", "obj"), ("total_premium", "num"), ("n_over", "int")],
+    "dataclass2": [("Band", "obj"), ("n_uncovered", "int"), ("total_rate", "num")],
+    "dcfield": [("ClaimFile", "obj"), ("n_files", "int"), ("biggest_file", "str")],
+    "testparam": [("tests", "tests")],
     "referrals": [("refer", "arr"), ("n_refer", "int"), ("refer_cover", "num")],
     "riskclass": [("n_preferred", "int"), ("n_standard", "int"), ("n_rated", "int"), ("rated_share", "num")],
     "outliers": [("limit", "num"), ("n_outliers", "int"), ("typical_mean", "num"), ("outlier_share", "num")],
@@ -2636,7 +2646,53 @@ SPEC = {
 
 # ---------------------------------------------------------------- checks for classes, charts and tests
 
-TEST_TARGETS = {"instalment": (instalment_spec, MUTANTS), "payout": (payout_spec, PAYOUT_MUTANTS),
+def commission_spec(premium, year):
+    """Broker commission on one year's premium: 50% in year 1, 10% in years 2 to 5, nothing after."""
+    if premium < 0:
+        raise ValueError("a premium can't be negative")
+    rate = 0.5 if year == 1 else 0.1 if 2 <= year <= 5 else 0.0
+    return round(premium * rate, 2)
+
+
+def _cm_year6(premium, year):
+    if premium < 0:
+        raise ValueError("a premium can't be negative")
+    rate = 0.5 if year == 1 else 0.1 if 2 <= year <= 6 else 0.0
+    return round(premium * rate, 2)
+
+
+def _cm_year5(premium, year):
+    if premium < 0:
+        raise ValueError("a premium can't be negative")
+    rate = 0.5 if year == 1 else 0.1 if 2 <= year < 5 else 0.0
+    return round(premium * rate, 2)
+
+
+def _cm_first(premium, year):
+    if premium < 0:
+        raise ValueError("a premium can't be negative")
+    rate = 0.1 if 1 <= year <= 5 else 0.0
+    return round(premium * rate, 2)
+
+
+def _cm_noraise(premium, year):
+    rate = 0.5 if year == 1 else 0.1 if 2 <= year <= 5 else 0.0
+    return round(premium * rate, 2)
+
+
+def _cm_noround(premium, year):
+    if premium < 0:
+        raise ValueError("a premium can't be negative")
+    rate = 0.5 if year == 1 else 0.1 if 2 <= year <= 5 else 0.0
+    return premium * rate
+
+
+COMMISSION_MUTANTS = [("still pays 10% in year 6", _cm_year6), ("pays nothing in year 5", _cm_year5),
+                      ("pays 10% in year 1 instead of 50%", _cm_first), ("accepts a negative premium", _cm_noraise),
+                      ("doesn't round to the cent", _cm_noround)]
+
+
+TEST_TARGETS = {"commission": (commission_spec, COMMISSION_MUTANTS), "instalment": (instalment_spec, MUTANTS), "payout": (payout_spec, PAYOUT_MUTANTS),
                 "loss_ratio": (lambda claims, premium: loss_ratio_spec(claims, premium), LR_MUTANTS)}
 
 def _guard(fn, *args, cap=200_000):
@@ -2799,7 +2855,7 @@ def check_tests(ns, name, exp):
         bad = []
         for k, t in tests:
             try:
-                _guard(t)
+                _call_test(t)
             except OutOfTicks:
                 bad.append((k, "ran for too long"))
             except AssertionError as e:
@@ -3128,7 +3184,7 @@ def check_text(ns, name, exp):
     return True, f"`{name}`: all {len(w)} lines exactly right."
 
 
-CUSTOM = {"frame": check_frame, "cls": check_cls, "family": check_family, "text": check_text, "func": check_func, "typed": check_typed, "modfile": check_modfile, "file": check_file, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
+CUSTOM = {"obj": None, "typedopt": None, "frame": check_frame, "cls": check_cls, "family": check_family, "text": check_text, "func": check_func, "typed": check_typed, "modfile": check_modfile, "file": check_file, "portfolio": check_portfolio, "product": check_product, "products": check_products, "office": check_office,
           "fig": check_fig, "tests": check_tests}
 
 
@@ -3269,12 +3325,44 @@ class _Approx:
         return f"approx({self.x})"
 
 
+def _parametrize(names, values):
+    """@pytest.mark.parametrize("a, b", [(1, 2), (3, 4)]): run one test once per row of values."""
+    keys = [k.strip() for k in names.split(",")] if isinstance(names, str) else list(names)
+
+    def wrap(fn):
+        fn._params = getattr(fn, "_params", []) + [(keys, list(values))]
+        return fn
+    return wrap
+
+
+def _call_test(t):
+    """Run one test function, once per parametrize row if it has any."""
+    rows = [{}]
+    for keys, values in getattr(t, "_params", []):
+        new = []
+        for r in rows:
+            for v in values:
+                vals = v if len(keys) > 1 else (v,)
+                if len(vals) != len(keys):
+                    raise TypeError(f"parametrize gives {len(keys)} names but a row has {len(vals)} values: {v!r}")
+                new.append({**r, **dict(zip(keys, vals))})
+        rows = new
+    for r in rows:
+        try:
+            _guard(lambda: t(**r)) if r else _guard(t)
+        except AssertionError as e:
+            if r:
+                raise AssertionError(f"with {', '.join(f'{k}={v!r}' for k, v in r.items())}{': ' + str(e) if str(e) else ''}")
+            raise
+
+
 def _make_pytest():
     import types
     m = types.ModuleType("pytest")
-    m.__doc__ = "A small stand-in for pytest: raises() and approx()."
+    m.__doc__ = "A small stand-in for pytest: raises(), approx() and mark.parametrize()."
     m.raises = _Raises
     m.approx = _Approx
+    m.mark = types.SimpleNamespace(parametrize=_parametrize)
     return m
 
 
@@ -4302,3 +4390,295 @@ def _dense_pandas(desk, rng, m, q):
                 {"peak": peak.to_numpy(), "drawdown": dd.to_numpy(), "worst_drawdown": float(dd.min()),
                  "worst_day": str(df.loc[dd.idxmin(), "date"])})
     return None
+
+
+# ---------------------------------------------------------------- stage 6 extras: properties, dunders, dataclasses
+OOP_DENSE = ("propclass", "dunders", "classfactory", "typed3", "dataclass1", "dataclass2", "dcfield", "testparam")
+DC_RATES = {20: 1.1, 30: 1.6, 40: 2.9, 50: 5.6, 60: 10.8}
+
+
+def quote_premium_spec(code, age, cover, smoker=False):
+    band = min(max(int(age) // 10 * 10, 20), 60)
+    return DC_RATES[band] * cover / 1000 * (1.25 if smoker else 1.0)
+
+
+def _dense_oop(desk, rng, m, q):
+    if desk not in OOP_DENSE:
+        return None
+    import pandas as pd
+    if desk == "propclass":
+        mp = np.round(rng.lognormal(np.log(350), 0.6, m), 2)
+        sa = _sa(rng, m).astype(float)
+        book = pd.DataFrame({"policy_id": _ids(m), "monthly_premium": mp, "sum_assured": sa})
+        limit = float(rng.choice([6.0, 8.0, 10.0]))
+        rate = mp * 12 / sa * 1000
+        cases = [((450.0, 500000.0), [("prop", "annual", 5400.0), ("prop", "rate", 10.8)]),
+                 ((100.0, 1200000.0), [("prop", "annual", 1200.0), ("prop", "rate", 1.0)]),
+                 ((300.0, 360000.0), [("set", "monthly", 450.0), ("prop", "annual", 5400.0), ("prop", "rate", 15.0)]),
+                 ((250.0, 100000.0), [("raises", "monthly", -10.0, "ValueError"), ("prop", "annual", 3000.0)])]
+        return ({"book": book, "limit": limit},
+                {"Policy": cases, "n_high": int((rate > limit).sum()), "total_annual": float((mp * 12).sum())})
+    if desk == "dunders":
+        k = max(2, m // 8)
+        ids = [f"C{int(x):05d}" for x in rng.choice(np.arange(1, 100_000), m - k, replace=False)]
+        amt = list(_unique_cents(rng.lognormal(np.log(20_000), 1.0, m - k)))
+        resend = rng.choice(m - k, k)                    # the feed resends some claims, same id and amount
+        ids += [ids[i] for i in resend]
+        amt += [amt[i] for i in resend]
+        order = rng.permutation(m)
+        ids = [ids[i] for i in order]
+        amt = [float(amt[i]) for i in order]
+        top = int(np.argmax(amt))
+        cases = [(("C00001", 1250.0), [("repr", "Claim('C00001', 1250.00)"), ("eq", ("C00001", 99.0), True), ("eq", ("C00002", 1250.0), False),
+                                        ("lt", ("C00009", 2000.0), True), ("lt", ("C00009", 300.5), False)]),
+                 (("C00042", 80000.5), [("repr", "Claim('C00042', 80000.50)"),
+                                        ("setlen", [("C00042", 80000.5), ("C00007", 10.0), ("C00007", 10.0)], 2),
+                                        ("max", [("C00007", 10.0), ("C00008", 90000.0)], "Claim('C00008', 90000.00)")])]
+        return ({"claim_ids": ids, "amounts": amt},
+                {"Claim": cases, "n_unique": len(set(ids)), "biggest": f"Claim('{ids[top]}', {amt[top]:.2f})"})
+    if desk == "classfactory":
+        lines, nl, tot = [], 0, 0.0
+        for _ in range(m):
+            pid = f"POL-{int(rng.integers(0, 1_000_000)):06d}"
+            r = rng.random()
+            if r < 0.04:
+                pid = pid.replace("POL-", "POL")
+            elif r < 0.07:
+                pid = pid[:-1]
+            elif r < 0.1:
+                pid = "pol" + pid[3:]
+            elif r < 0.13:
+                pid = pid + str(int(rng.integers(0, 10)))
+            elif r < 0.15:
+                pid = "X" + pid
+            prod = str(rng.choice(PRODUCTS))
+            prem = float(np.round(rng.lognormal(np.log(320), 0.6), 2))
+            lines.append(f"{pid};{prod};{prem:.2f}")
+            if valid_policy_code(pid):
+                nl += 1
+                tot += prem
+        cases = [({"via": "from_line", "args": ["POL-000123;Life;350.50"]},
+                  [("attr", "policy_id", "POL-000123"), ("attr", "product", "Life"), ("attr", "premium", 350.5), ("kind", "from_line", "classmethod")]),
+                 ({"via": "from_line", "args": ["POL-999999;Dread disease;1200"]}, [("attr", "product", "Dread disease"), ("attr", "premium", 1200.0)]),
+                 (("POL-000001", "Funeral", 99.0), [("attr", "premium", 99.0), ("static", "valid_code", ["POL-123456"], True),
+                                                    ("static", "valid_code", ["POL-12345"], False), ("static", "valid_code", ["pol-123456"], False),
+                                                    ("static", "valid_code", ["POL123456"], False), ("kind", "valid_code", "staticmethod")])]
+        return {"lines": lines}, {"Policy": cases, "n_loaded": nl, "total": tot}
+    if desk == "typed3":
+        codes_all = ["LIF", "FUN", "DIS", "DRD", "CRL", "EDU"]
+        table = {c: float(np.round(rng.uniform(0.8, 6.0), 2)) for c in codes_all[:4]}
+        codes = [str(c) for c in rng.choice(codes_all, m, p=[0.3, 0.25, 0.2, 0.15, 0.06, 0.04])]
+        cover = [float(c) for c in _sa(rng, m)]
+        tot = sum(table[c] * v / 1000 for c, v in zip(codes, cover) if c in table)
+        cases = [([{"LIF": 1.6, "FUN": 4.0}, "LIF"], 1.6), ([{"LIF": 1.6, "FUN": 4.0}, "FUN"], 4.0),
+                 ([{"LIF": 1.6}, "XYZ"], None), ([{}, "LIF"], None)]
+        return ({"table": table, "codes": codes, "cover": cover},
+                {"find_rate": cases, "n_missing": sum(c not in table for c in codes), "total_premium": float(tot)})
+    if desk == "dataclass1":
+        code = rng.choice(["LIF", "DIS", "FUN"], m)
+        age = rng.integers(20, 70, m)
+        cover = _sa(rng, m).astype(float)
+        smoker = rng.random(m) < 0.2
+        apps = pd.DataFrame({"code": code, "age": age, "cover": cover, "smoker": smoker})
+        prem = np.array([quote_premium_spec(c, a, v, s) for c, a, v, s in zip(code, age, cover, smoker)])
+        cases = [(("LIF", 35, 500000.0), [("dataclass", ["code", "age", "cover", "smoker"], False, False), ("attr", "smoker", False),
+                                          ("call", "premium", [], 800.0), ("eq", ("LIF", 35, 500000.0), True),
+                                          ("repr", "Quote(code='LIF', age=35, cover=500000.0, smoker=False)")]),
+                 (("DIS", 62, 1000000.0, True), [("call", "premium", [], 13500.0), ("eq", ("DIS", 62, 1000000.0), False)]),
+                 (("FUN", 19, 50000.0), [("call", "premium", [], 55.0)])]
+        return ({"applications": apps, "rates": dict(DC_RATES)},
+                {"Quote": cases, "total_premium": float(prem.sum()), "n_over": int((prem > 1000).sum())})
+    if desk == "dataclass2":
+        cuts = [18, 30, 40, 50, 60, 66]
+        bands = [(cuts[i], cuts[i + 1], float(np.round(rng.uniform(0.8, 12.0), 2))) for i in range(len(cuts) - 1)]
+        drop = int(rng.integers(1, len(bands) - 1))      # one band is missing from today's table
+        bands = [b for i, b in enumerate(bands) if i != drop]
+        bands = [bands[i] for i in rng.permutation(len(bands))]
+        ages = [int(a) for a in rng.integers(16, 72, m)]
+        cov = [next((b[2] for b in bands if b[0] <= a < b[1]), None) for a in ages]
+        cases = [((20, 30, 1.1), [("dataclass", ["lo", "hi", "rate"], True, True), ("call", "covers", [20], True), ("call", "covers", [30], False),
+                                  ("call", "covers", [29], True), ("lt", (30, 40, 0.5), True), ("raises", "rate", 2.0, "FrozenInstanceError")]),
+                 ((40, 50, 2.9), [("lt", (40, 60, 1.0), True), ("lt", (20, 30, 9.0), False), ("call", "covers", [55], False)])]
+        return ({"bands": bands, "ages": ages},
+                {"Band": cases, "n_uncovered": sum(c is None for c in cov), "total_rate": float(sum(c for c in cov if c is not None))})
+    if desk == "dcfield":
+        k = max(3, m // 6)
+        ids = [f"C{int(x):05d}" for x in rng.choice(np.arange(1, 100_000), k, replace=False)]
+        pay_ids = [str(x) for x in rng.choice(ids, m)]
+        pay_amt = [float(x) for x in np.round(rng.lognormal(np.log(4000), 0.9, m), 2)]
+        tot = {}
+        for c, a in zip(pay_ids, pay_amt):
+            tot[c] = tot.get(c, 0.0) + a
+        best = max(tot, key=lambda c: (tot[c], c))
+        cases = [(("C00001",), [("dataclass", ["claim_id", "payments"], False, False), ("attr", "payments", []), ("call", "total", [], 0.0),
+                                ("call", "add", [500.0], None), ("call", "add", [250.5], None), ("call", "total", [], 750.5)]),
+                 (("C00002",), [("attr", "payments", []), ("call", "total", [], 0.0)]),
+                 (("C00003", [100.0, 50.0]), [("call", "total", [], 150.0)]),
+                 (("",), [("init_raises", "ValueError")])]
+        return ({"pay_ids": pay_ids, "pay_amounts": pay_amt},
+                {"ClaimFile": cases, "n_files": len(tot), "biggest_file": best})
+    if desk == "testparam":
+        k = int(rng.integers(0, len(COMMISSION_MUTANTS)))
+        return ({"commission": COMMISSION_MUTANTS[k][1]}, {"today_bug": COMMISSION_MUTANTS[k][0], "target": "commission"})
+    return None
+
+
+def valid_policy_code(code):
+    import re as _re
+    return bool(_re.fullmatch(r"POL-\d{6}", code))
+
+
+def _obj_args(a):
+    return a if isinstance(a, (tuple, list)) else (a,)
+
+
+def check_obj(ns, name, exp):
+    """A class tried on made-up records: properties, dunder methods, class and static methods, dataclasses."""
+    import dataclasses
+    m = _missing(ns, name)
+    if m:
+        return False, m
+    C = ns[name]
+    if not isinstance(C, type):
+        return False, f"`{name}` should be a class (made with `class {name}:`), but it's a {type(C).__name__}."
+    n_ops = 0
+    for args, ops in exp[name]:
+        if isinstance(args, dict):
+            make = f"{name}.{args['via']}({', '.join(_short(a) for a in args['args'])})"
+            maker = getattr(C, args["via"], None)
+            if not callable(maker):
+                return False, f"`{name}` has no `{args['via']}`."
+            margs = args["args"]
+        else:
+            make = f"{name}({', '.join(_short(a) for a in args)})"
+            maker, margs = C, list(args)
+        if ops and ops[0][0] == "init_raises":
+            want = ops[0][1]
+            try:
+                _guard(maker, *margs)
+            except OutOfTicks:
+                return False, f"`{make}` ran too long."
+            except Exception as e:
+                if type(e).__name__ != want:
+                    return False, f"`{make}` should raise {want}, but it raised {type(e).__name__}: {e}."
+                n_ops += 1
+                continue
+            return False, f"`{make}` should raise {want}, but it made a {name} without complaint."
+        try:
+            obj = _guard(maker, *margs)
+        except OutOfTicks:
+            return False, f"`{make}` ran too long."
+        except Exception as e:
+            return False, f"`{make}` failed: {type(e).__name__}: {e}."
+        if not isinstance(obj, C):
+            return False, f"`{make}` should give back a {name}, but it gave {_fmt(obj)}."
+        for op in ops:
+            n_ops += 1
+            kind = op[0]
+            try:
+                if kind == "dataclass":
+                    fields, frozen, order = op[1], op[2], op[3]
+                    if not dataclasses.is_dataclass(C):
+                        return False, f"`{name}` works like a class, but it should be a dataclass: put `@dataclass` on the line above `class {name}`."
+                    got = [f.name for f in dataclasses.fields(C)]
+                    if got != fields:
+                        return False, f"`{name}`'s fields should be {', '.join(fields)}, in that order, but they are {', '.join(got) or 'none'}."
+                    params = getattr(C, "__dataclass_params__", None)
+                    if frozen and not getattr(params, "frozen", False):
+                        return False, f"`{name}` should be frozen, so nobody can change a band after it's made: `@dataclass(frozen=True, ...)`."
+                    if order and not getattr(params, "order", False):
+                        return False, f"`{name}` should sort by its fields: add `order=True` to `@dataclass(...)`."
+                elif kind == "prop":
+                    if not isinstance(getattr(C, op[1], None), property):
+                        return False, f"`{name}.{op[1]}` should be a property: put `@property` above `def {op[1]}(self):`, so it's read as `p.{op[1]}` with no brackets."
+                    got = _guard(lambda: getattr(obj, op[1]))
+                    if not _same(got, op[2]):
+                        return False, f"`{make}.{op[1]}` gave {_fmt(got)}, but it should be {_fmt(op[2])}."
+                elif kind == "attr":
+                    if not hasattr(obj, op[1]):
+                        return False, f"`{make}` has no `{op[1]}`."
+                    got = getattr(obj, op[1])
+                    ok = got == op[2] if isinstance(op[2], list) else _same(got, op[2])
+                    if not ok:
+                        return False, f"`{make}.{op[1]}` is {_fmt(got)}, but it should be {op[2]!r}."
+                elif kind == "set":
+                    _guard(lambda: setattr(obj, op[1], op[2]))
+                    make = f"{make} (after .{op[1]} = {_short(op[2])})"
+                elif kind == "raises":
+                    try:
+                        _guard(lambda: setattr(obj, op[1], op[2]))
+                    except OutOfTicks:
+                        raise
+                    except Exception as e:
+                        if type(e).__name__ != op[3]:
+                            return False, f"`{make}.{op[1]} = {_short(op[2])}` should raise {op[3]}, but it raised {type(e).__name__}: {e}."
+                        continue
+                    return False, f"`{make}.{op[1]} = {_short(op[2])}` should raise {op[3]}, but it went through."
+                elif kind == "call":
+                    fn = getattr(obj, op[1], None)
+                    if not callable(fn):
+                        return False, f"`{name}` has no method `{op[1]}`."
+                    got = _guard(fn, *op[2])
+                    call = f"{make}.{op[1]}({', '.join(_short(a) for a in op[2])})"
+                    if op[3] is None:
+                        continue
+                    if not _same(got, op[3]):
+                        return False, f"`{call}` gave {_fmt(got)}, but it should be {op[3]!r}." if isinstance(op[3], bool) else f"`{call}` gave {_fmt(got)}, but it should be {_fmt(op[3])}."
+                elif kind == "static":
+                    fn = getattr(C, op[1], None)
+                    if not callable(fn):
+                        return False, f"`{name}` has no `{op[1]}`."
+                    got = _guard(fn, *op[2])
+                    if not _same(got, op[3]):
+                        return False, f"`{name}.{op[1]}({', '.join(_short(a) for a in op[2])})` gave {_fmt(got)}, but it should be {op[3]!r}."
+                elif kind == "kind":
+                    raw = C.__dict__.get(op[1])
+                    want = {"classmethod": classmethod, "staticmethod": staticmethod}[op[2]]
+                    if not isinstance(raw, want):
+                        return False, f"`{name}.{op[1]}` works, but it should be a {op[2]}: put `@{op[2]}` on the line above its `def`."
+                elif kind == "repr":
+                    got = _guard(lambda: repr(obj))
+                    if got != op[1]:
+                        return False, f"`repr({make})` gave {got!r}, but it should be {op[1]!r}."
+                elif kind == "eq":
+                    other = _guard(C, *op[1])
+                    got = _guard(lambda: obj == other)
+                    if bool(got) != op[2]:
+                        return False, f"`{make} == {name}({', '.join(_short(a) for a in op[1])})` gave {got!r}, but it should be {op[2]!r}."
+                elif kind == "lt":
+                    other = _guard(C, *op[1])
+                    got = _guard(lambda: obj < other)
+                    if bool(got) != op[2]:
+                        return False, f"`{make} < {name}({', '.join(_short(a) for a in op[1])})` gave {got!r}, but it should be {op[2]!r}."
+                elif kind == "setlen":
+                    objs = [_guard(C, *a) for a in op[1]]
+                    got = _guard(lambda: len(set(objs)))
+                    if got != op[2]:
+                        return False, f"A set of {len(objs)} claims where two share an id should hold {op[2]}, but it held {got}. A set needs `__hash__` as well as `__eq__`."
+                elif kind == "max":
+                    objs = [obj] + [_guard(C, *a) for a in op[1]]
+                    got = _guard(lambda: repr(max(objs)))
+                    if got != op[2]:
+                        return False, f"`max()` of {len(objs)} claims gave {got}, but it should be {op[2]}."
+            except OutOfTicks:
+                return False, f"`{make}` ran too long."
+            except TypeError as e:
+                return False, f"Trying `{make}` with `{kind}` failed: TypeError: {e}."
+            except Exception as e:
+                return False, f"Trying `{make}` failed: {type(e).__name__}: {e}."
+    return True, f"`{name}` passes all {n_ops} checks on {len(exp[name])} test records."
+
+
+def check_typedopt(ns, name, exp):
+    """A typed function that may give back None: the return hint has to say so."""
+    ok, msg = check_typed(ns, name, exp)
+    if not ok:
+        return ok, msg
+    ret = ns[name].__annotations__.get("return")
+    if "None" not in str(ret) and "Optional" not in str(ret):
+        return False, f"`{name}` works, but it can give back None, and its return hint doesn't say so. Write `-> float | None`."
+    return True, f"`{name}` works, is fully hinted (None included) and has a docstring."
+
+
+CUSTOM["obj"] = check_obj
+CUSTOM["typedopt"] = check_typedopt

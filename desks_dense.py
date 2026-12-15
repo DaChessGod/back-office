@@ -447,3 +447,105 @@ desk("fundpeak", "Fund peaks", 1.2, "Practice: running maximums and drawdowns",
 DENSE_GOLD["fundpeak"] = ["One cummax, one division.", "peak = fund['unit_price'].cummax(); dd = fund['unit_price'] / peak - 1; dd.min(); fund.loc[dd.idxmin(), 'date']."]
 DENSE_NEEDS["fundpeak"] = ["rolling"]
 DENSE_HARDER.update({"fillgroup", "pdconcat", "resample"})
+
+# ---------------------------------------------------------------- stage 6 extras: classes, hints, dataclasses, tests
+desk("propclass", "Premium properties", 3.0, "Practice: @property and a setter that checks its value",
+ "<p>Underwriting keeps asking the same two questions about every policy: what's its annual premium, and what's its rate per R1 000 of cover? Build a class that answers both without anyone calling a method.</p>"
+ "<ul><li><code>Policy(monthly, sum_assured)</code> keeps both.</li>"
+ "<li><code>p.annual</code> is the monthly premium times 12, and <code>p.rate</code> is the annual premium per R1 000 of sum assured. Both are <b>properties</b>: read with no brackets, and always up to date if the premium changes.</li>"
+ "<li>Setting <code>p.monthly</code> to a negative number raises <code>ValueError</code>; any other value is stored.</li></ul>"
+ "<p>Then, for today's <code>book</code>: <code>n_high</code>, how many policies have a rate above <code>limit</code>, and <code>total_annual</code>, the annual premium of the whole book.</p>",
+ [["book", "DataFrame: policy_id, monthly_premium, sum_assured"], ["limit", "the highest rate per R1 000 before a review"]],
+ [["Policy", "the class"], ["n_high", "policies with a rate above the limit"], ["total_annual", "annual premium of the book"]],
+ "class Policy:\n    def __init__(self, monthly, sum_assured):\n        ...\n\nn_high = ...\ntotal_annual = ...\n",
+ "<p><code>@property</code> on the line above <code>def annual(self):</code> lets you write <code>p.annual</code>. A setter is a second method with the same name under <code>@monthly.setter</code>; keep the real value in <code>self._monthly</code>.</p>")
+DENSE_GOLD["propclass"] = ["Two properties and a setter; the book's answers are whole-column sums.", "@property def annual(self): return self.monthly * 12; @monthly.setter checks the sign and stores self._monthly."]
+DENSE_NEEDS["propclass"] = ["policyclass"]
+
+desk("dunders", "Claim register", 3.0, "Practice: __repr__, __eq__, __hash__ and __lt__",
+ "<p>The claims feed resends some claims, and the register should treat a resent claim as the same one. Build <code>Claim(claim_id, amount)</code> so Python's own tools just work on it:</p>"
+ "<ul><li><code>repr(c)</code> is <code>Claim('C00001', 1250.00)</code>: the id in quotes and the amount with 2 decimals;</li>"
+ "<li>two claims are equal (<code>==</code>) when they have the same id, and a <code>set</code> of claims keeps one per id;</li>"
+ "<li><code>a &lt; b</code> compares amounts, so <code>max</code> and <code>sorted</code> work.</li></ul>"
+ "<p>Then make a Claim for every row: <code>n_unique</code>, how many different claims there are, and <code>biggest</code>, the repr of the biggest one.</p>",
+ [["claim_ids", "a list of claim ids (some repeat)"], ["amounts", "a list of amounts"]],
+ [["Claim", "the class"], ["n_unique", "different claims"], ["biggest", "repr of the biggest claim"]],
+ "class Claim:\n    def __init__(self, claim_id, amount):\n        ...\n\nclaims = [...]\nn_unique = ...\nbiggest = ...\n",
+ "<p>Methods with double underscores are hooks Python calls for you: <code>repr()</code> calls <code>__repr__</code>, <code>==</code> calls <code>__eq__</code>, <code>&lt;</code> calls <code>__lt__</code>, and a set calls <code>__hash__</code>.</p>"
+ "<p>If you write <code>__eq__</code>, write <code>__hash__</code> too, hashing the same thing you compare: <code>hash(self.claim_id)</code>.</p>")
+DENSE_GOLD["dunders"] = ["Four short dunders, then len(set(...)) and max(...).", "__eq__ and __hash__ both use claim_id, __lt__ uses amount; n_unique = len(set(claims)); biggest = repr(max(claims))."]
+DENSE_NEEDS["dunders"] = ["policyclass"]
+DENSE_HARDER.add("dunders")
+
+desk("classfactory", "Upload loader", 3.0, "Practice: @classmethod constructors and @staticmethod helpers",
+ "<p>Branches send policies as text lines like <code>POL-000123;Life;350.50</code>. Build a <code>Policy</code> class that can make itself from a line:</p>"
+ "<ul><li><code>Policy(policy_id, product, premium)</code> keeps all three;</li>"
+ "<li><code>Policy.from_line(line)</code> is a <b>classmethod</b> that splits the line and gives back a Policy, with the premium as a number;</li>"
+ "<li><code>Policy.valid_code(code)</code> is a <b>staticmethod</b>: True when the code is exactly <code>POL-</code> and six digits.</li></ul>"
+ "<p>Then, for today's <code>lines</code>: <code>n_loaded</code>, how many have a valid code, and <code>total</code>, their premium added up.</p>",
+ [["lines", "a list of text lines: id;product;premium"]],
+ [["Policy", "the class"], ["n_loaded", "lines with a valid code"], ["total", "their premium"]],
+ "class Policy:\n    def __init__(self, policy_id, product, premium):\n        ...\n\nn_loaded = ...\ntotal = ...\n",
+ "<p><code>@classmethod</code> gets the class itself as its first argument, called <code>cls</code>, so <code>return cls(pid, product, float(prem))</code> makes a new one.</p>"
+ "<p><code>@staticmethod</code> gets no <code>self</code> or <code>cls</code>: it's a plain function that lives on the class. <code>re.fullmatch(r\"POL-\\d{6}\", code)</code> checks the whole code.</p>")
+DENSE_GOLD["classfactory"] = ["Build every Policy with from_line, then filter with valid_code.", "ps = [Policy.from_line(l) for l in lines]; ok = [p for p in ps if Policy.valid_code(p.policy_id)]; len(ok), sum(p.premium for p in ok)."]
+DENSE_NEEDS["classfactory"] = ["policyclass", "regexids"]
+
+desk("typed3", "Rate lookup", 2.0, "Practice: type hints for dictionaries and for 'maybe None'",
+ "<p>Not every product code is in today's rate table. Write <code>find_rate(table, code)</code>: the rate for that code, or <code>None</code> when the table doesn't have it. Give it full type hints, including the dictionary's key and value types and the fact that it can give back None, and a docstring.</p>"
+ "<p>Then use it on today's applications: <code>n_missing</code>, how many have a code with no rate, and <code>total_premium</code>, rate times cover over 1 000 for the rest.</p>",
+ [["table", "a dict: product code to rate per R1 000"], ["codes", "each application's product code"], ["cover", "each application's cover"]],
+ [["find_rate", "your typed function"], ["n_missing", "applications with no rate"], ["total_premium", "premium of the ones that have a rate"]],
+ "def find_rate(table, code):\n    ...\n\nn_missing = ...\ntotal_premium = ...\n",
+ "<p><code>dict[str, float]</code> says what a dictionary holds. <code>float | None</code> says \"a float, or None\"; older code writes it as <code>Optional[float]</code>.</p>"
+ "<p>Check a None with <code>is None</code>, not <code>== None</code>.</p>")
+DENSE_GOLD["typed3"] = ["One .get in the function; one pass over the applications.", "def find_rate(table: dict[str, float], code: str) -> float | None: return table.get(code); then skip the Nones."]
+DENSE_NEEDS["typed3"] = ["typed1"]
+
+desk("dataclass1", "Quote cards", 3.0, "Dataclasses: classes that write their own __init__",
+ "<p>The quoting team wants a tidy record for every quote. Make <code>Quote</code> a <b>dataclass</b> with four fields, in this order: <code>code</code> (text), <code>age</code> (whole number), <code>cover</code> (number) and <code>smoker</code> (True or False, <code>False</code> if not given).</p>"
+ "<p>Give it a method <code>premium()</code>: the rate for the age's 10-year band times cover over 1 000, with 25% more for smokers. The rates are in <code>rates</code>; an age under 20 uses the 20 band and 60 or over uses the 60 band.</p>"
+ "<p>Then make a Quote for every application: <code>total_premium</code>, their premiums added up, and <code>n_over</code>, how many come to more than R1 000.</p>",
+ [["applications", "DataFrame: code, age, cover, smoker"], ["rates", "a dict: band (20, 30, ... 60) to rate per R1 000"]],
+ [["Quote", "the dataclass"], ["total_premium", "every quote's premium added up"], ["n_over", "quotes over R1 000"]],
+ "from dataclasses import dataclass\n\n@dataclass\nclass Quote:\n    ...\n\ntotal_premium = ...\nn_over = ...\n",
+ "<p>Under <code>@dataclass</code>, each field is a line like <code>age: int</code>, and <code>smoker: bool = False</code> gives a default. Python writes <code>__init__</code>, <code>__repr__</code> and <code>__eq__</code> for you.</p>"
+ "<p>A band is <code>min(max(age // 10 * 10, 20), 60)</code>.</p>")
+DENSE_GOLD["dataclass1"] = ["Four field lines and one method; one comprehension for the quotes.", "@dataclass class Quote: code: str; age: int; cover: float; smoker: bool = False, then premium() looks up the band."]
+DENSE_NEEDS["dataclass1"] = ["policyclass", "typed1"]
+
+desk("dataclass2", "Rate bands", 3.0, "Practice: frozen and ordered dataclasses",
+ "<p>The age bands of the rate table must never change once they're loaded, and the table should print in order. Make <code>Band</code> a dataclass with fields <code>lo</code>, <code>hi</code> and <code>rate</code>, that is <b>frozen</b> (changing a field raises an error) and <b>ordered</b> (bands compare by <code>lo</code>, then <code>hi</code>, then <code>rate</code>). Give it <code>covers(age)</code>: True when <code>lo &lt;= age &lt; hi</code>.</p>"
+ "<p>Today's table has a band missing. For today's ages: <code>n_uncovered</code>, how many ages no band covers, and <code>total_rate</code>, the covering band's rate added up over the rest.</p>",
+ [["bands", "a list of (lo, hi, rate) tuples, in no order"], ["ages", "a list of ages"]],
+ [["Band", "the dataclass"], ["n_uncovered", "ages with no band"], ["total_rate", "rates of the covering bands, added up"]],
+ "from dataclasses import dataclass\n\n@dataclass(...)\nclass Band:\n    ...\n\ntable = sorted(Band(*b) for b in bands)\nn_uncovered = ...\ntotal_rate = ...\n",
+ "<p><code>@dataclass(frozen=True, order=True)</code> switches both on. With <code>order=True</code>, <code>sorted</code> works on Bands with no key.</p>")
+DENSE_GOLD["dataclass2"] = ["Sort the bands once, then one search per age.", "For each age, next((b.rate for b in table if b.covers(a)), None), then count the Nones and add up the rest."]
+DENSE_NEEDS["dataclass2"] = ["dataclass1"]
+
+desk("dcfield", "Claim files", 3.0, "Practice: field(default_factory=list) and __post_init__",
+ "<p>Every claim gets a file that collects its payments. Make <code>ClaimFile</code> a dataclass with a <code>claim_id</code> and a list of <code>payments</code> that starts empty for every new file. Give it <code>add(amount)</code>, which adds a payment, and <code>total()</code>, the payments added up. A file with an empty claim id raises <code>ValueError</code> as soon as it's made.</p>"
+ "<p>Then put today's payments into files, one per claim: <code>n_files</code>, how many files, and <code>biggest_file</code>, the claim id of the file with the biggest total.</p>",
+ [["pay_ids", "a list: each payment's claim id"], ["pay_amounts", "a list: each payment's amount"]],
+ [["ClaimFile", "the dataclass"], ["n_files", "how many claim files"], ["biggest_file", "claim id with the biggest total"]],
+ "from dataclasses import dataclass, field\n\n@dataclass\nclass ClaimFile:\n    ...\n\nfiles = {}\nn_files = ...\nbiggest_file = ...\n",
+ "<p>Never write <code>payments: list = []</code>: every file would share one list. <code>payments: list[float] = field(default_factory=list)</code> gives each its own.</p>"
+ "<p>A dataclass calls <code>__post_init__(self)</code> straight after its own <code>__init__</code>: the place to check values and raise.</p>")
+DENSE_GOLD["dcfield"] = ["One dict of files, one add per payment, one max.", "files.setdefault(c, ClaimFile(c)).add(a) for each payment; max(files.values(), key=lambda f: f.total()).claim_id."]
+DENSE_NEEDS["dcfield"] = ["dataclass1"]
+DENSE_HARDER.add("dcfield")
+
+desk("testparam", "Commission tests", 2.0, "Practice: one test for many cases with @pytest.mark.parametrize",
+ "<p>The broker system's <code>commission(premium, year)</code> is rebuilt every day, and some builds are broken. The spec:</p>"
+ "<ul><li>50% of the premium in year 1, 10% in years 2 to 5, and nothing from year 6 on;</li>"
+ "<li>rounded to the cent: <code>commission(333.33, 2)</code> is <code>33.33</code>;</li>"
+ "<li>a negative premium raises <code>ValueError</code>.</li></ul>"
+ "<p>Write tests that pass on a correct build and catch every broken one. The reviewer runs them against a correct build and five broken ones.</p>",
+ [["commission", "today's build (often broken)"], ["pytest", "pytest.raises and pytest.mark.parametrize"]],
+ [["test_...", "your test functions"]],
+ "import pytest\n\n@pytest.mark.parametrize(\"year, rate\", [(1, 0.5)])\ndef test_rates(year, rate):\n    assert commission(1000, year) == 1000 * rate\n",
+ "<p>The edges are where builds break: year 1, year 5 and year 6. One parametrized test covers all of them in a few lines.</p>"
+ "<p>A rounding test needs a premium whose commission has more than 2 decimals before rounding.</p>")
+DENSE_NEEDS["testparam"] = ["testfix"]
+DENSE_GOLD["testparam"] = ["One parametrized test for the year edges, plus one each for rounding and the error.", "@pytest.mark.parametrize(\"year, rate\", [(1, 0.5), (5, 0.1), (6, 0.0)]); commission(333.33, 2) == 33.33; pytest.raises(ValueError)."]

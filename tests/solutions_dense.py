@@ -849,3 +849,274 @@ drawdown = dd.to_numpy()
 worst_drawdown = dd.min()
 worst_day = fund.loc[dd.idxmin(), "date"]
 """)
+
+# ---------------------------------------------------------------- classes, hints, dataclasses, tests
+_PROP = """class Policy:
+    def __init__(self, monthly, sum_assured):
+        self.monthly = monthly
+        self.sum_assured = sum_assured
+
+    @property
+    def monthly(self):
+        return self._monthly
+
+    @monthly.setter
+    def monthly(self, value):
+        if value < 0:
+            raise ValueError("a premium can't be negative")
+        self._monthly = value
+
+    @property
+    def annual(self):
+        return self.monthly * 12
+
+    @property
+    def rate(self):
+        return self.annual / self.sum_assured * 1000
+
+"""
+_add("propclass",
+loop=_PROP + """ps = [Policy(m, s) for m, s in zip(book["monthly_premium"], book["sum_assured"])]
+n_high = 0
+total_annual = 0
+for p in ps:
+    total_annual += p.annual
+    if p.rate > limit:
+        n_high += 1
+""",
+fast=_PROP + """rate = book["monthly_premium"] * 12 / book["sum_assured"] * 1000
+n_high = (rate > limit).sum()
+total_annual = book["monthly_premium"].sum() * 12
+""",
+wrong=_PROP.replace("        if value < 0:\n            raise ValueError(\"a premium can't be negative\")\n", "") + """rate = book["monthly_premium"] * 12 / book["sum_assured"] * 1000
+n_high = (rate > limit).sum()
+total_annual = book["monthly_premium"].sum() * 12
+""")
+
+_CLM = """class Claim:
+    def __init__(self, claim_id, amount):
+        self.claim_id = claim_id
+        self.amount = amount
+
+    def __repr__(self):
+        return f"Claim({self.claim_id!r}, {self.amount:.2f})"
+
+    def __eq__(self, other):
+        return self.claim_id == other.claim_id
+
+    def __hash__(self):
+        return hash(self.claim_id)
+
+    def __lt__(self, other):
+        return self.amount < other.amount
+
+"""
+_add("dunders",
+loop=_CLM + """claims = []
+for c, a in zip(claim_ids, amounts):
+    claims.append(Claim(c, a))
+seen = []
+for c in claims:
+    if c.claim_id not in seen:
+        seen.append(c.claim_id)
+n_unique = len(seen)
+best = claims[0]
+for c in claims:
+    if best < c:
+        best = c
+biggest = repr(best)
+""",
+fast=_CLM + """claims = [Claim(c, a) for c, a in zip(claim_ids, amounts)]
+n_unique = len(set(claims))
+biggest = repr(max(claims))
+""",
+wrong=_CLM.replace("    def __hash__(self):\n        return hash(self.claim_id)\n\n", "") + """claims = [Claim(c, a) for c, a in zip(claim_ids, amounts)]
+n_unique = len(set(claim_ids))
+biggest = repr(max(claims))
+""")
+
+_FAC = """import re
+
+class Policy:
+    def __init__(self, policy_id, product, premium):
+        self.policy_id = policy_id
+        self.product = product
+        self.premium = premium
+
+    @classmethod
+    def from_line(cls, line):
+        pid, product, premium = line.split(";")
+        return cls(pid, product, float(premium))
+
+    @staticmethod
+    def valid_code(code):
+        return re.fullmatch(r"POL-\\d{6}", code) is not None
+
+"""
+_add("classfactory",
+loop=_FAC + """n_loaded = 0
+total = 0
+for line in lines:
+    p = Policy.from_line(line)
+    if Policy.valid_code(p.policy_id):
+        n_loaded += 1
+        total += p.premium
+""",
+fast=_FAC + """ok = [p for p in map(Policy.from_line, lines) if Policy.valid_code(p.policy_id)]
+n_loaded = len(ok)
+total = sum(p.premium for p in ok)
+""",
+wrong=_FAC.replace("re.fullmatch", "re.search") + """ok = [p for p in map(Policy.from_line, lines) if Policy.valid_code(p.policy_id)]
+n_loaded = len(ok)
+total = sum(p.premium for p in ok)
+""")
+
+_FR = '''def find_rate(table: dict[str, float], code: str) -> float | None:
+    """The rate per R1 000 for a product code, or None if the table doesn't have it."""
+    return table.get(code)
+
+'''
+_add("typed3",
+loop=_FR + """n_missing = 0
+total_premium = 0
+for c, v in zip(codes, cover):
+    r = find_rate(table, c)
+    if r is None:
+        n_missing += 1
+    else:
+        total_premium += r * v / 1000
+""",
+fast=_FR + """rates = [find_rate(table, c) for c in codes]
+n_missing = rates.count(None)
+total_premium = sum(r * v for r, v in zip(rates, cover) if r is not None) / 1000
+""",
+wrong=_FR.replace("-> float | None:", "-> float:") + """rates = [find_rate(table, c) for c in codes]
+n_missing = rates.count(None)
+total_premium = sum(r * v for r, v in zip(rates, cover) if r is not None) / 1000
+""")
+
+_QT = """from dataclasses import dataclass
+
+@dataclass
+class Quote:
+    code: str
+    age: int
+    cover: float
+    smoker: bool = False
+
+    def premium(self):
+        band = min(max(self.age // 10 * 10, 20), 60)
+        return rates[band] * self.cover / 1000 * (1.25 if self.smoker else 1.0)
+
+"""
+_add("dataclass1",
+loop=_QT + """total_premium = 0
+n_over = 0
+for r in applications.itertuples():
+    p = Quote(r.code, r.age, r.cover, r.smoker).premium()
+    total_premium += p
+    if p > 1000:
+        n_over += 1
+""",
+fast=_QT + """prem = [Quote(*r).premium() for r in applications.itertuples(index=False)]
+total_premium = sum(prem)
+n_over = len([p for p in prem if p > 1000])
+""",
+wrong=_QT.replace("    smoker: bool = False\n", "    smoker: bool = True\n") + """prem = [Quote(*r).premium() for r in applications.itertuples(index=False)]
+total_premium = sum(prem)
+n_over = len([p for p in prem if p > 1000])
+""")
+
+_BD = """from dataclasses import dataclass
+
+@dataclass(frozen=True, order=True)
+class Band:
+    lo: int
+    hi: int
+    rate: float
+
+    def covers(self, age):
+        return self.lo <= age < self.hi
+
+table = sorted(Band(*b) for b in bands)
+"""
+_add("dataclass2",
+loop=_BD + """n_uncovered = 0
+total_rate = 0
+for a in ages:
+    found = None
+    for b in table:
+        if b.covers(a):
+            found = b
+    if found is None:
+        n_uncovered += 1
+    else:
+        total_rate += found.rate
+""",
+fast=_BD + """hits = [next((b.rate for b in table if b.covers(a)), None) for a in ages]
+n_uncovered = hits.count(None)
+total_rate = sum(h for h in hits if h is not None)
+""",
+wrong=_BD.replace("frozen=True, order=True", "order=True") + """hits = [next((b.rate for b in table if b.covers(a)), None) for a in ages]
+n_uncovered = hits.count(None)
+total_rate = sum(h for h in hits if h is not None)
+""")
+
+_CF = """from dataclasses import dataclass, field
+
+@dataclass
+class ClaimFile:
+    claim_id: str
+    payments: list[float] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.claim_id:
+            raise ValueError("a claim file needs a claim id")
+
+    def add(self, amount):
+        self.payments.append(amount)
+
+    def total(self):
+        return sum(self.payments)
+
+"""
+_add("dcfield",
+loop=_CF + """files = {}
+for c, a in zip(pay_ids, pay_amounts):
+    if c not in files:
+        files[c] = ClaimFile(c)
+    files[c].add(a)
+n_files = len(files)
+best = None
+for f in files.values():
+    if best is None or f.total() > best.total():
+        best = f
+biggest_file = best.claim_id
+""",
+fast=_CF + """files = {}
+for c, a in zip(pay_ids, pay_amounts):
+    files.setdefault(c, ClaimFile(c)).add(a)
+n_files = len(files)
+biggest_file = max(files.values(), key=lambda f: f.total()).claim_id
+""",
+wrong=_CF.replace("    def __post_init__(self):\n        if not self.claim_id:\n            raise ValueError(\"a claim file needs a claim id\")\n\n", "") + """files = {}
+for c, a in zip(pay_ids, pay_amounts):
+    files.setdefault(c, ClaimFile(c)).add(a)
+n_files = len(files)
+biggest_file = max(files.values(), key=lambda f: f.total()).claim_id
+""")
+
+_TP = """import pytest
+
+@pytest.mark.parametrize("year, rate", [(1, 0.5), (2, 0.1), (5, 0.1), (6, 0.0), (10, 0.0)])
+def test_rates(year, rate):
+    assert commission(1000, year) == 1000 * rate
+
+def test_rounds_to_the_cent():
+    assert commission(333.33, 2) == 33.33
+
+def test_negative():
+    with pytest.raises(ValueError):
+        commission(-1, 1)
+"""
+_add("testparam", loop=_TP, fast=_TP, wrong=_TP.replace("(5, 0.1), ", ""))

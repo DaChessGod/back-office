@@ -5675,6 +5675,134 @@
    "line": "collections"
   },
   {
+   "id": "propclass",
+   "name": "Premium properties",
+   "rate": 3.0,
+   "teaches": "Practice: @property and a setter that checks its value",
+   "brief": "<p>Underwriting keeps asking the same two questions about every policy: what's its annual premium, and what's its rate per R1 000 of cover? Build a class that answers both without anyone calling a method.</p><ul><li><code>Policy(monthly, sum_assured)</code> keeps both.</li><li><code>p.annual</code> is the monthly premium times 12, and <code>p.rate</code> is the annual premium per R1 000 of sum assured. Both are <b>properties</b>: read with no brackets, and always up to date if the premium changes.</li><li>Setting <code>p.monthly</code> to a negative number raises <code>ValueError</code>; any other value is stored.</li></ul><p>Then, for today's <code>book</code>: <code>n_high</code>, how many policies have a rate above <code>limit</code>, and <code>total_annual</code>, the annual premium of the whole book.</p>",
+   "inbox": [
+    [
+     "book",
+     "DataFrame: policy_id, monthly_premium, sum_assured"
+    ],
+    [
+     "limit",
+     "the highest rate per R1 000 before a review"
+    ]
+   ],
+   "produce": [
+    [
+     "Policy",
+     "the class"
+    ],
+    [
+     "n_high",
+     "policies with a rate above the limit"
+    ],
+    [
+     "total_annual",
+     "annual premium of the book"
+    ]
+   ],
+   "starter": "class Policy:\n    ...\n\nn_high = ...\ntotal_annual = ...\n",
+   "hint": "<p><code>@property</code> on the line above <code>def annual(self):</code> lets you write <code>p.annual</code>. A setter is a second method with the same name under <code>@monthly.setter</code>; keep the real value in <code>self._monthly</code>.</p>",
+   "solution": "class Policy:\n    def __init__(self, monthly, sum_assured):\n        self.monthly = monthly\n        self.sum_assured = sum_assured\n\n    @property\n    def monthly(self):\n        return self._monthly\n\n    @monthly.setter\n    def monthly(self, value):\n        if value < 0:\n            raise ValueError(\"a premium can't be negative\")\n        self._monthly = value\n\n    @property\n    def annual(self):\n        return self.monthly * 12\n\n    @property\n    def rate(self):\n        return self.annual / self.sum_assured * 1000\n\nrate = book[\"monthly_premium\"] * 12 / book[\"sum_assured\"] * 1000\nn_high = (rate > limit).sum()\ntotal_annual = book[\"monthly_premium\"].sum() * 12\n",
+   "gold": 33,
+   "gold_hints": [
+    "Two properties and a setter; the book's answers are whole-column sums.",
+    "@property def annual(self): return self.monthly * 12; @monthly.setter checks the sign and stores self._monthly."
+   ],
+   "rows_kind": "cap",
+   "stage": 5
+  },
+  {
+   "id": "dunders",
+   "name": "Claim register",
+   "rate": 3.0,
+   "teaches": "Practice: __repr__, __eq__, __hash__ and __lt__",
+   "brief": "<p>The claims feed resends some claims, and the register should treat a resent claim as the same one. Build <code>Claim(claim_id, amount)</code> so Python's own tools just work on it:</p><ul><li><code>repr(c)</code> is <code>Claim('C00001', 1250.00)</code>: the id in quotes and the amount with 2 decimals;</li><li>two claims are equal (<code>==</code>) when they have the same id, and a <code>set</code> of claims keeps one per id;</li><li><code>a &lt; b</code> compares amounts, so <code>max</code> and <code>sorted</code> work.</li></ul><p>Then make a Claim for every row: <code>n_unique</code>, how many different claims there are, and <code>biggest</code>, the repr of the biggest one.</p>",
+   "inbox": [
+    [
+     "claim_ids",
+     "a list of claim ids (some repeat)"
+    ],
+    [
+     "amounts",
+     "a list of amounts"
+    ]
+   ],
+   "produce": [
+    [
+     "Claim",
+     "the class"
+    ],
+    [
+     "n_unique",
+     "different claims"
+    ],
+    [
+     "biggest",
+     "repr of the biggest claim"
+    ]
+   ],
+   "starter": "class Claim:\n    ...\n\nn_unique = ...\nbiggest = ...\n",
+   "hint": "<p>Methods with double underscores are hooks Python calls for you: <code>repr()</code> calls <code>__repr__</code>, <code>==</code> calls <code>__eq__</code>, <code>&lt;</code> calls <code>__lt__</code>, and a set calls <code>__hash__</code>.</p><p>If you write <code>__eq__</code>, write <code>__hash__</code> too, hashing the same thing you compare: <code>hash(self.claim_id)</code>.</p>",
+   "solution": "class Claim:\n    def __init__(self, claim_id, amount):\n        self.claim_id = claim_id\n        self.amount = amount\n\n    def __repr__(self):\n        return f\"Claim({self.claim_id!r}, {self.amount:.2f})\"\n\n    def __eq__(self, other):\n        return self.claim_id == other.claim_id\n\n    def __hash__(self):\n        return hash(self.claim_id)\n\n    def __lt__(self, other):\n        return self.amount < other.amount\n\nclaims = [Claim(c, a) for c, a in zip(claim_ids, amounts)]\nn_unique = len(set(claims))\nbiggest = repr(max(claims))\n",
+   "gold": 3221,
+   "gold_hints": [
+    "Four short dunders, then len(set(...)) and max(...).",
+    "__eq__ and __hash__ both use claim_id, __lt__ uses amount; n_unique = len(set(claims)); biggest = repr(max(claims))."
+   ],
+   "eff_lin": [
+    9.41,
+    7.1253
+   ],
+   "rows_kind": "cap",
+   "stage": 5,
+   "harder": true
+  },
+  {
+   "id": "classfactory",
+   "name": "Upload loader",
+   "rate": 3.0,
+   "teaches": "Practice: @classmethod constructors and @staticmethod helpers",
+   "brief": "<p>Branches send policies as text lines like <code>POL-000123;Life;350.50</code>. Build a <code>Policy</code> class that can make itself from a line:</p><ul><li><code>Policy(policy_id, product, premium)</code> keeps all three;</li><li><code>Policy.from_line(line)</code> is a <b>classmethod</b> that splits the line and gives back a Policy, with the premium as a number;</li><li><code>Policy.valid_code(code)</code> is a <b>staticmethod</b>: True when the code is exactly <code>POL-</code> and six digits.</li></ul><p>Then, for today's <code>lines</code>: <code>n_loaded</code>, how many have a valid code, and <code>total</code>, their premium added up.</p>",
+   "inbox": [
+    [
+     "lines",
+     "a list of text lines: id;product;premium"
+    ]
+   ],
+   "produce": [
+    [
+     "Policy",
+     "the class"
+    ],
+    [
+     "n_loaded",
+     "lines with a valid code"
+    ],
+    [
+     "total",
+     "their premium"
+    ]
+   ],
+   "starter": "class Policy:\n    ...\n\nn_loaded = ...\ntotal = ...\n",
+   "hint": "<p><code>@classmethod</code> gets the class itself as its first argument, called <code>cls</code>, so <code>return cls(pid, product, float(prem))</code> makes a new one.</p><p><code>@staticmethod</code> gets no <code>self</code> or <code>cls</code>: it's a plain function that lives on the class. <code>re.fullmatch(r\"POL-\\d{6}\", code)</code> checks the whole code.</p>",
+   "solution": "import re\n\nclass Policy:\n    def __init__(self, policy_id, product, premium):\n        self.policy_id = policy_id\n        self.product = product\n        self.premium = premium\n\n    @classmethod\n    def from_line(cls, line):\n        pid, product, premium = line.split(\";\")\n        return cls(pid, product, float(premium))\n\n    @staticmethod\n    def valid_code(code):\n        return re.fullmatch(r\"POL-\\d{6}\", code) is not None\n\nok = [p for p in map(Policy.from_line, lines) if Policy.valid_code(p.policy_id)]\nn_loaded = len(ok)\ntotal = sum(p.premium for p in ok)\n",
+   "gold": 3963,
+   "gold_hints": [
+    "Build every Policy with from_line, then filter with valid_code.",
+    "ps = [Policy.from_line(l) for l in lines]; ok = [p for p in ps if Policy.valid_code(p.policy_id)]; len(ok), sum(p.premium for p in ok)."
+   ],
+   "eff_lin": [
+    51.76,
+    8.6741
+   ],
+   "rows_kind": "cap",
+   "stage": 5
+  },
+  {
    "id": "typed1",
    "name": "House style",
    "rate": 1.5,
@@ -5761,6 +5889,55 @@
    "rows_kind": "cap",
    "stage": 5,
    "harder": true
+  },
+  {
+   "id": "typed3",
+   "name": "Rate lookup",
+   "rate": 2.0,
+   "teaches": "Practice: type hints for dictionaries and for 'maybe None'",
+   "brief": "<p>Not every product code is in today's rate table. Write <code>find_rate(table, code)</code>: the rate for that code, or <code>None</code> when the table doesn't have it. Give it full type hints, including the dictionary's key and value types and the fact that it can give back None, and a docstring.</p><p>Then use it on today's applications: <code>n_missing</code>, how many have a code with no rate, and <code>total_premium</code>, rate times cover over 1 000 for the rest.</p>",
+   "inbox": [
+    [
+     "table",
+     "a dict: product code to rate per R1 000"
+    ],
+    [
+     "codes",
+     "each application's product code"
+    ],
+    [
+     "cover",
+     "each application's cover"
+    ]
+   ],
+   "produce": [
+    [
+     "find_rate",
+     "your typed function"
+    ],
+    [
+     "n_missing",
+     "applications with no rate"
+    ],
+    [
+     "total_premium",
+     "premium of the ones that have a rate"
+    ]
+   ],
+   "starter": "def find_rate(table, code):\n    ...\n\nn_missing = ...\ntotal_premium = ...\n",
+   "hint": "<p><code>dict[str, float]</code> says what a dictionary holds. <code>float | None</code> says \"a float, or None\"; older code writes it as <code>Optional[float]</code>.</p><p>Check a None with <code>is None</code>, not <code>== None</code>.</p>",
+   "solution": "def find_rate(table: dict[str, float], code: str) -> float | None:\n    \"\"\"The rate per R1 000 for a product code, or None if the table doesn't have it.\"\"\"\n    return table.get(code)\n\nrates = [find_rate(table, c) for c in codes]\nn_missing = rates.count(None)\ntotal_premium = sum(r * v for r, v in zip(rates, cover) if r is not None) / 1000\n",
+   "gold": 1761,
+   "gold_hints": [
+    "One .get in the function; one pass over the applications.",
+    "def find_rate(table: dict[str, float], code: str) -> float | None: return table.get(code); then skip the Nones."
+   ],
+   "eff_lin": [
+    9.71,
+    3.8976
+   ],
+   "rows_kind": "cap",
+   "stage": 5
   },
   {
    "id": "modules1",
@@ -6093,6 +6270,175 @@
    ],
    "rows_kind": "all",
    "stage": 5
+  },
+  {
+   "id": "testparam",
+   "name": "Commission tests",
+   "rate": 2.0,
+   "teaches": "Practice: one test for many cases with @pytest.mark.parametrize",
+   "brief": "<p>The broker system's <code>commission(premium, year)</code> is rebuilt every day, and some builds are broken. The spec:</p><ul><li>50% of the premium in year 1, 10% in years 2 to 5, and nothing from year 6 on;</li><li>rounded to the cent: <code>commission(333.33, 2)</code> is <code>33.33</code>;</li><li>a negative premium raises <code>ValueError</code>.</li></ul><p>Write tests that pass on a correct build and catch every broken one. The reviewer runs them against a correct build and five broken ones.</p>",
+   "inbox": [
+    [
+     "commission",
+     "today's build (often broken)"
+    ],
+    [
+     "pytest",
+     "pytest.raises and pytest.mark.parametrize"
+    ]
+   ],
+   "produce": [
+    [
+     "test_...",
+     "your test functions"
+    ]
+   ],
+   "starter": "# write your test_ functions here\n",
+   "hint": "<p>The edges are where builds break: year 1, year 5 and year 6. One parametrized test covers all of them in a few lines.</p><p>A rounding test needs a premium whose commission has more than 2 decimals before rounding.</p>",
+   "solution": "import pytest\n\n@pytest.mark.parametrize(\"year, rate\", [(1, 0.5), (2, 0.1), (5, 0.1), (6, 0.0), (10, 0.0)])\ndef test_rates(year, rate):\n    assert commission(1000, year) == 1000 * rate\n\ndef test_rounds_to_the_cent():\n    assert commission(333.33, 2) == 33.33\n\ndef test_negative():\n    with pytest.raises(ValueError):\n        commission(-1, 1)\n",
+   "gold": 11,
+   "gold_hints": [
+    "One parametrized test for the year edges, plus one each for rounding and the error.",
+    "@pytest.mark.parametrize(\"year, rate\", [(1, 0.5), (5, 0.1), (6, 0.0)]); commission(333.33, 2) == 33.33; pytest.raises(ValueError)."
+   ],
+   "rows_kind": "cap",
+   "stage": 5
+  },
+  {
+   "id": "dataclass1",
+   "name": "Quote cards",
+   "rate": 3.0,
+   "teaches": "Dataclasses: classes that write their own __init__",
+   "brief": "<p>The quoting team wants a tidy record for every quote. Make <code>Quote</code> a <b>dataclass</b> with four fields, in this order: <code>code</code> (text), <code>age</code> (whole number), <code>cover</code> (number) and <code>smoker</code> (True or False, <code>False</code> if not given).</p><p>Give it a method <code>premium()</code>: the rate for the age's 10-year band times cover over 1 000, with 25% more for smokers. The rates are in <code>rates</code>; an age under 20 uses the 20 band and 60 or over uses the 60 band.</p><p>Then make a Quote for every application: <code>total_premium</code>, their premiums added up, and <code>n_over</code>, how many come to more than R1 000.</p>",
+   "inbox": [
+    [
+     "applications",
+     "DataFrame: code, age, cover, smoker"
+    ],
+    [
+     "rates",
+     "a dict: band (20, 30, ... 60) to rate per R1 000"
+    ]
+   ],
+   "produce": [
+    [
+     "Quote",
+     "the dataclass"
+    ],
+    [
+     "total_premium",
+     "every quote's premium added up"
+    ],
+    [
+     "n_over",
+     "quotes over R1 000"
+    ]
+   ],
+   "starter": "class Quote:\n    ...\n\ntotal_premium = ...\nn_over = ...\n",
+   "hint": "<p>Under <code>@dataclass</code>, each field is a line like <code>age: int</code>, and <code>smoker: bool = False</code> gives a default. Python writes <code>__init__</code>, <code>__repr__</code> and <code>__eq__</code> for you.</p><p>A band is <code>min(max(age // 10 * 10, 20), 60)</code>.</p>",
+   "solution": "from dataclasses import dataclass\n\n@dataclass\nclass Quote:\n    code: str\n    age: int\n    cover: float\n    smoker: bool = False\n\n    def premium(self):\n        band = min(max(self.age // 10 * 10, 20), 60)\n        return rates[band] * self.cover / 1000 * (1.25 if self.smoker else 1.0)\n\nprem = [Quote(*r).premium() for r in applications.itertuples(index=False)]\ntotal_premium = sum(prem)\nn_over = len([p for p in prem if p > 1000])\n",
+   "gold": 2271,
+   "gold_hints": [
+    "Four field lines and one method; one comprehension for the quotes.",
+    "@dataclass class Quote: code: str; age: int; cover: float; smoker: bool = False, then premium() looks up the band."
+   ],
+   "eff_lin": [
+    14.0,
+    5.0
+   ],
+   "rows_kind": "cap",
+   "stage": 5
+  },
+  {
+   "id": "dataclass2",
+   "name": "Rate bands",
+   "rate": 3.0,
+   "teaches": "Practice: frozen and ordered dataclasses",
+   "brief": "<p>The age bands of the rate table must never change once they're loaded, and the table should print in order. Make <code>Band</code> a dataclass with fields <code>lo</code>, <code>hi</code> and <code>rate</code>, that is <b>frozen</b> (changing a field raises an error) and <b>ordered</b> (bands compare by <code>lo</code>, then <code>hi</code>, then <code>rate</code>). Give it <code>covers(age)</code>: True when <code>lo &lt;= age &lt; hi</code>.</p><p>Today's table has a band missing. For today's ages: <code>n_uncovered</code>, how many ages no band covers, and <code>total_rate</code>, the covering band's rate added up over the rest.</p>",
+   "inbox": [
+    [
+     "bands",
+     "a list of (lo, hi, rate) tuples, in no order"
+    ],
+    [
+     "ages",
+     "a list of ages"
+    ]
+   ],
+   "produce": [
+    [
+     "Band",
+     "the dataclass"
+    ],
+    [
+     "n_uncovered",
+     "ages with no band"
+    ],
+    [
+     "total_rate",
+     "rates of the covering bands, added up"
+    ]
+   ],
+   "starter": "class Band:\n    ...\n\nn_uncovered = ...\ntotal_rate = ...\n",
+   "hint": "<p><code>@dataclass(frozen=True, order=True)</code> switches both on. With <code>order=True</code>, <code>sorted</code> works on Bands with no key.</p>",
+   "solution": "from dataclasses import dataclass\n\n@dataclass(frozen=True, order=True)\nclass Band:\n    lo: int\n    hi: int\n    rate: float\n\n    def covers(self, age):\n        return self.lo <= age < self.hi\n\ntable = sorted(Band(*b) for b in bands)\nhits = [next((b.rate for b in table if b.covers(a)), None) for a in ages]\nn_uncovered = hits.count(None)\ntotal_rate = sum(h for h in hits if h is not None)\n",
+   "gold": 3909,
+   "gold_hints": [
+    "Sort the bands once, then one search per age.",
+    "For each age, next((b.rate for b in table if b.covers(a)), None), then count the Nones and add up the rest."
+   ],
+   "eff_lin": [
+    10.94,
+    8.7235
+   ],
+   "rows_kind": "cap",
+   "stage": 5
+  },
+  {
+   "id": "dcfield",
+   "name": "Claim files",
+   "rate": 3.0,
+   "teaches": "Practice: field(default_factory=list) and __post_init__",
+   "brief": "<p>Every claim gets a file that collects its payments. Make <code>ClaimFile</code> a dataclass with a <code>claim_id</code> and a list of <code>payments</code> that starts empty for every new file. Give it <code>add(amount)</code>, which adds a payment, and <code>total()</code>, the payments added up. A file with an empty claim id raises <code>ValueError</code> as soon as it's made.</p><p>Then put today's payments into files, one per claim: <code>n_files</code>, how many files, and <code>biggest_file</code>, the claim id of the file with the biggest total.</p>",
+   "inbox": [
+    [
+     "pay_ids",
+     "a list: each payment's claim id"
+    ],
+    [
+     "pay_amounts",
+     "a list: each payment's amount"
+    ]
+   ],
+   "produce": [
+    [
+     "ClaimFile",
+     "the dataclass"
+    ],
+    [
+     "n_files",
+     "how many claim files"
+    ],
+    [
+     "biggest_file",
+     "claim id with the biggest total"
+    ]
+   ],
+   "starter": "class ClaimFile:\n    ...\n\nn_files = ...\nbiggest_file = ...\n",
+   "hint": "<p>Never write <code>payments: list = []</code>: every file would share one list. <code>payments: list[float] = field(default_factory=list)</code> gives each its own.</p><p>A dataclass calls <code>__post_init__(self)</code> straight after its own <code>__init__</code>: the place to check values and raise.</p>",
+   "solution": "from dataclasses import dataclass, field\n\n@dataclass\nclass ClaimFile:\n    claim_id: str\n    payments: list[float] = field(default_factory=list)\n\n    def __post_init__(self):\n        if not self.claim_id:\n            raise ValueError(\"a claim file needs a claim id\")\n\n    def add(self, amount):\n        self.payments.append(amount)\n\n    def total(self):\n        return sum(self.payments)\n\nfiles = {}\nfor c, a in zip(pay_ids, pay_amounts):\n    files.setdefault(c, ClaimFile(c)).add(a)\nn_files = len(files)\nbiggest_file = max(files.values(), key=lambda f: f.total()).claim_id\n",
+   "gold": 2498,
+   "gold_hints": [
+    "One dict of files, one add per payment, one max.",
+    "files.setdefault(c, ClaimFile(c)).add(a) for each payment; max(files.values(), key=lambda f: f.total()).claim_id."
+   ],
+   "eff_lin": [
+    15.18,
+    5.4994
+   ],
+   "rows_kind": "cap",
+   "stage": 5,
+   "harder": true
   },
   {
    "id": "bookobject",
@@ -7810,14 +8156,18 @@
      [
       "products",
       "office",
-      "policyclass"
+      "policyclass",
+      "propclass",
+      "dunders",
+      "classfactory"
      ]
     ],
     [
      "Type hints and docstrings",
      [
       "typed1",
-      "typed2"
+      "typed2",
+      "typed3"
      ]
     ],
     [
@@ -7840,18 +8190,31 @@
      "Tests",
      [
       "codereview",
-      "testfix"
+      "testfix",
+      "testparam"
+     ]
+    ],
+    [
+     "Dataclasses",
+     [
+      "dataclass1",
+      "dataclass2",
+      "dcfield"
      ]
     ]
    ],
-   "blurb": "Your own classes, type hints and docstrings, module files you import, matplotlib charts and tests that catch bugs.",
+   "blurb": "Your own classes with properties and dunder methods, type hints and docstrings, module files you import, matplotlib charts, tests that catch bugs, and dataclasses.",
    "super": "superoop",
    "tasks": [
     "products",
     "office",
     "policyclass",
+    "propclass",
+    "dunders",
+    "classfactory",
     "typed1",
     "typed2",
+    "typed3",
     "modules1",
     "modules2",
     "wallchart",
@@ -7859,14 +8222,19 @@
     "launch",
     "portfolio",
     "codereview",
-    "testfix"
+    "testfix",
+    "testparam",
+    "dataclass1",
+    "dataclass2",
+    "dcfield"
    ],
    "core": [
     "products",
     "typed1",
     "modules1",
     "wallchart",
-    "codereview"
+    "codereview",
+    "dataclass1"
    ],
    "needs": {
     "office": [
@@ -7875,7 +8243,20 @@
     "policyclass": [
      "products"
     ],
+    "propclass": [
+     "policyclass"
+    ],
+    "dunders": [
+     "policyclass"
+    ],
+    "classfactory": [
+     "policyclass",
+     "regexids"
+    ],
     "typed2": [
+     "typed1"
+    ],
+    "typed3": [
      "typed1"
     ],
     "modules2": [
@@ -7894,6 +8275,19 @@
     ],
     "testfix": [
      "codereview"
+    ],
+    "testparam": [
+     "testfix"
+    ],
+    "dataclass1": [
+     "policyclass",
+     "typed1"
+    ],
+    "dataclass2": [
+     "dataclass1"
+    ],
+    "dcfield": [
+     "dataclass1"
     ]
    }
   },
@@ -9832,6 +10226,111 @@
     "body": "<p><code>.cumsum()</code> runs a total down a column. Its cousins <code>.cummax()</code> and <code>.cummin()</code> keep the biggest or smallest value so far. <code>.expanding()</code> is a window that starts at the top and grows, so <code>.expanding().mean()</code> is the average so far.</p>",
     "example": "s = pd.Series([100.0, 104.0, 98.0, 107.0, 101.0])\nprint(s.cummax().tolist())\nprint((s / s.cummax() - 1).round(3).tolist())\ns.expanding().mean().tolist()\n"
    }
+  ],
+  "propclass": [
+   {
+    "title": "@property: a method you read like a field",
+    "body": "<p>Put <code>@property</code> on the line above a method and you read it with no brackets: <code>p.annual</code>, not <code>p.annual()</code>. It's worked out fresh every time, so it can never go stale when the premium changes.</p>",
+    "example": "class Policy:\n    def __init__(self, monthly):\n        self.monthly = monthly\n\n    @property\n    def annual(self):\n        return self.monthly * 12\n\np = Policy(450.0)\nprint(p.annual)\np.monthly = 500.0\np.annual\n",
+    "task": "<p>Make <code>first_annual</code>: the annual premium (monthly times 12) of the first policy in <code>book</code>.</p>",
+    "check": "abs(first_annual - float(book['monthly_premium'].iloc[0]) * 12) < 1e-6",
+    "answer": "first_annual = book[\"monthly_premium\"].iloc[0] * 12"
+   },
+   {
+    "title": "A setter that checks the value",
+    "body": "<p>A property can also control what gets stored. Write a second method with the same name under <code>@name.setter</code>. Keep the real value under a slightly different name, by habit with an underscore in front (<code>self._monthly</code>), so the property and the value don't call each other forever. Even <code>__init__</code> goes through the setter when it does <code>self.monthly = monthly</code>.</p>",
+    "example": "class Policy:\n    def __init__(self, monthly):\n        self.monthly = monthly\n\n    @property\n    def monthly(self):\n        return self._monthly\n\n    @monthly.setter\n    def monthly(self, value):\n        if value < 0:\n            raise ValueError(\"a premium can't be negative\")\n        self._monthly = value\n\np = Policy(450.0)\ntry:\n    p.monthly = -5\nexcept ValueError as e:\n    print(\"refused:\", e)\np.monthly\n"
+   }
+  ],
+  "dunders": [
+   {
+    "title": "Dunder methods: hooks Python calls for you",
+    "body": "<p>Methods named with double underscores (\"dunders\") aren't called by name. Python calls them when you use its own tools on your object: <code>repr(c)</code> and the scratchpad call <code>__repr__</code>, <code>a == b</code> calls <code>__eq__</code>, <code>a &lt; b</code> calls <code>__lt__</code>, <code>len(x)</code> calls <code>__len__</code>.</p>",
+    "example": "class Claim:\n    def __init__(self, claim_id, amount):\n        self.claim_id = claim_id\n        self.amount = amount\n\n    def __repr__(self):\n        return f\"Claim({self.claim_id!r}, {self.amount:.2f})\"\n\n    def __lt__(self, other):\n        return self.amount < other.amount\n\nclaims = [Claim(\"C1\", 500.0), Claim(\"C2\", 90.5)]\nprint(sorted(claims))\nmax(claims)\n",
+    "task": "<p>Make <code>n_rows</code>: how many claim rows came in today, repeats included.</p>",
+    "check": "n_rows == len(claim_ids)",
+    "answer": "n_rows = len(claim_ids)"
+   },
+   {
+    "title": "Equal, and hashable",
+    "body": "<p>Without <code>__eq__</code>, two objects are only equal if they're the very same object. Write <code>__eq__</code> to say what \"the same claim\" means. Sets and dictionary keys also need <code>__hash__</code>, and it has to agree with <code>__eq__</code>: hash the same thing you compare.</p>",
+    "example": "class Claim:\n    def __init__(self, claim_id, amount):\n        self.claim_id = claim_id\n        self.amount = amount\n\n    def __eq__(self, other):\n        return self.claim_id == other.claim_id\n\n    def __hash__(self):\n        return hash(self.claim_id)\n\nprint(Claim(\"C1\", 500.0) == Claim(\"C1\", 1.0))\nlen({Claim(\"C1\", 500.0), Claim(\"C1\", 500.0), Claim(\"C2\", 9.0)})\n"
+   }
+  ],
+  "classfactory": [
+   {
+    "title": "@classmethod: another way to make one",
+    "body": "<p>A <b>classmethod</b> gets the class itself as its first argument, by habit called <code>cls</code>, instead of an object. That makes it the natural place for a second way to build objects: <code>Policy.from_line(\"...\")</code> reads the text and calls <code>cls(...)</code>.</p>",
+    "example": "class Policy:\n    def __init__(self, policy_id, premium):\n        self.policy_id = policy_id\n        self.premium = premium\n\n    @classmethod\n    def from_line(cls, line):\n        pid, prem = line.split(\";\")\n        return cls(pid, float(prem))\n\np = Policy.from_line(\"POL-000123;350.50\")\np.policy_id, p.premium\n",
+    "task": "<p>Make <code>parts</code>: the first line of <code>lines</code>, split at the semicolons.</p>",
+    "check": "parts == lines[0].split(';')",
+    "answer": "parts = lines[0].split(\";\")"
+   },
+   {
+    "title": "@staticmethod: a helper that lives on the class",
+    "body": "<p>A <b>staticmethod</b> gets neither <code>self</code> nor <code>cls</code>. It's an ordinary function, kept on the class because it belongs with it, so you call it as <code>Policy.valid_code(code)</code> from anywhere.</p>",
+    "example": "import re\n\nclass Policy:\n    @staticmethod\n    def valid_code(code):\n        return re.fullmatch(r\"POL-\\d{6}\", code) is not None\n\nPolicy.valid_code(\"POL-123456\"), Policy.valid_code(\"POL-1234567\")\n"
+   }
+  ],
+  "typed3": [
+   {
+    "title": "Hints for containers and for None",
+    "body": "<p><code>dict[str, float]</code> says \"a dictionary from text to numbers\", <code>list[int]</code> a list of whole numbers, <code>tuple[str, float]</code> a pair. When a function can give back nothing, say so: <code>-&gt; float | None</code>. Python doesn't check hints when it runs; they're for the reader and for editors.</p>",
+    "example": "def find(table: dict[str, float], code: str) -> float | None:\n    \"\"\"The rate for a code, or None.\"\"\"\n    return table.get(code)\n\nprint(find({\"LIF\": 1.6}, \"LIF\"), find({\"LIF\": 1.6}, \"XYZ\"))\nfind.__annotations__\n",
+    "task": "<p>Make <code>n_codes</code>: how many different product codes appear in <code>codes</code>.</p>",
+    "check": "n_codes == len(set(codes))",
+    "answer": "n_codes = len(set(codes))"
+   }
+  ],
+  "dataclass1": [
+   {
+    "title": "A dataclass writes the dull parts for you",
+    "body": "<p>Most classes start with an <code>__init__</code> that copies each argument onto <code>self</code>. Put <code>@dataclass</code> above the class, list the fields with their types, and Python writes <code>__init__</code>, a readable <code>__repr__</code> and an <code>__eq__</code> that compares every field.</p>",
+    "example": "from dataclasses import dataclass\n\n@dataclass\nclass Quote:\n    code: str\n    age: int\n    cover: float\n\nq = Quote(\"LIF\", 35, 500000.0)\nprint(q)\nprint(q.age)\nq == Quote(\"LIF\", 35, 500000.0)\n",
+    "task": "<p>Make <code>n_apps</code>: how many applications came in today.</p>",
+    "check": "n_apps == len(applications)",
+    "answer": "n_apps = len(applications)"
+   },
+   {
+    "title": "Defaults and methods",
+    "body": "<p>A field can have a default: <code>smoker: bool = False</code>. Fields with defaults go after the ones without. A dataclass is still a class, so add methods as usual.</p>",
+    "example": "from dataclasses import dataclass\n\n@dataclass\nclass Quote:\n    code: str\n    cover: float\n    smoker: bool = False\n\n    def loading(self):\n        return 1.25 if self.smoker else 1.0\n\nprint(Quote(\"LIF\", 100000.0))\nQuote(\"LIF\", 100000.0, True).loading()\n"
+   }
+  ],
+  "dataclass2": [
+   {
+    "title": "Frozen and ordered",
+    "body": "<p><code>@dataclass(frozen=True)</code> makes objects that can't be changed after they're made: setting a field raises <code>FrozenInstanceError</code>. <code>order=True</code> adds <code>&lt;</code> and friends, comparing the fields in order like tuples, so <code>sorted</code> just works.</p>",
+    "example": "from dataclasses import dataclass, FrozenInstanceError\n\n@dataclass(frozen=True, order=True)\nclass Band:\n    lo: int\n    hi: int\n    rate: float\n\nprint(sorted([Band(40, 50, 2.9), Band(20, 30, 1.1)]))\ntry:\n    Band(20, 30, 1.1).rate = 9.9\nexcept FrozenInstanceError:\n    print(\"can't change a frozen band\")\n",
+    "task": "<p>Make <code>n_bands</code>: how many bands are in today's table.</p>",
+    "check": "n_bands == len(bands)",
+    "answer": "n_bands = len(bands)"
+   },
+   {
+    "title": "Copies with a change",
+    "body": "<p>You can't edit a frozen object, but <code>dataclasses.replace(b, rate=3.0)</code> gives a new one with that field changed. <code>asdict(b)</code> turns one into a dictionary, and <code>astuple(b)</code> into a tuple.</p>",
+    "example": "from dataclasses import dataclass, replace, asdict, astuple\n\n@dataclass(frozen=True)\nclass Band:\n    lo: int\n    hi: int\n    rate: float\n\nb = Band(20, 30, 1.1)\nprint(replace(b, rate=1.2))\nasdict(b), astuple(b)\n"
+   }
+  ],
+  "dcfield": [
+   {
+    "title": "A list field, and checks after __init__",
+    "body": "<p>A default like <code>payments: list = []</code> would be <i>one</i> list shared by every object, which is a classic bug; dataclasses refuse it. <code>field(default_factory=list)</code> makes a fresh list for each object. <code>__post_init__</code> runs straight after the written-for-you <code>__init__</code>, so that's where checks go.</p>",
+    "example": "from dataclasses import dataclass, field\n\n@dataclass\nclass ClaimFile:\n    claim_id: str\n    payments: list[float] = field(default_factory=list)\n\n    def __post_init__(self):\n        if not self.claim_id:\n            raise ValueError(\"a claim file needs a claim id\")\n\na, b = ClaimFile(\"C1\"), ClaimFile(\"C2\")\na.payments.append(500.0)\nprint(a, b)\ntry:\n    ClaimFile(\"\")\nexcept ValueError as e:\n    print(e)\n",
+    "task": "<p>Make <code>n_claims</code>: how many different claim ids the payments are for.</p>",
+    "check": "n_claims == len(set(pay_ids))",
+    "answer": "n_claims = len(set(pay_ids))"
+   }
+  ],
+  "testparam": [
+   {
+    "title": "One test, many cases",
+    "body": "<p>Writing a separate test for every year gets long. <code>@pytest.mark.parametrize(\"year, rate\", [(1, 0.5), (2, 0.1)])</code> runs the test below it once per row, passing the row's values in as the named arguments. A failure says which row broke.</p>",
+    "example": "def double(x):\n    return x * 2\n\n@pytest.mark.parametrize(\"x, want\", [(1, 2), (5, 10), (0, 0)])\ndef test_double(x, want):\n    assert double(x) == want\n\nfor x, want in [(1, 2), (5, 10), (0, 0)]:\n    test_double(x, want)\n\"all passed\"\n",
+    "task": "<p>Make <code>year1</code>: what today's build gives as commission on a R1 000 premium in year 1.</p>",
+    "check": "year1 == commission(1000, 1)",
+    "answer": "year1 = commission(1000, 1)"
+   }
   ]
  },
  "intros": {
@@ -11240,6 +11739,66 @@
     [
      "class Policy:\n    def __init__(self, premium):\n        self.premium = premium\nclass Funeral(Policy):\n    def cover(self):\n        return self.premium * 100\nFuneral(50).cover()",
      "A class can build on another and add to it."
+    ],
+    [
+     "class Policy:\n    def __init__(self, premium):\n        self.premium = premium\n    def raise_by(self, pct):\n        self.premium *= 1 + pct\n        return self\np = Policy(100.0)\np.raise_by(0.1).premium",
+     "A method can change the object it belongs to."
+    ],
+    [
+     "class Policy:\n    def __init__(self, premium):\n        self.premium = premium\nclass Life(Policy):\n    def __init__(self, premium, cover):\n        super().__init__(premium)\n        self.cover = cover\nl = Life(100.0, 500000.0)\nl.premium, l.cover, isinstance(l, Policy)",
+     "super() runs the parent's version, then you add to it."
+    ]
+   ]
+  },
+  {
+   "id": "clsmore",
+   "name": "Classes: properties, dunders, classmethods",
+   "after": "propclass",
+   "intro": "The extra powers a class can have: computed fields, Python's own operators, and other ways to build one.",
+   "items": [
+    [
+     "class P:\n    def __init__(self, m):\n        self.m = m\n    @property\n    def annual(self):\n        return self.m * 12\nP(450).annual",
+     "@property: read a method like a field, with no brackets."
+    ],
+    [
+     "class P:\n    def __init__(self, m):\n        self.m = m\n    @property\n    def m(self):\n        return self._m\n    @m.setter\n    def m(self, v):\n        if v < 0:\n            raise ValueError(\"negative\")\n        self._m = v\np = P(10)\np.m = 20\np.m",
+     "A setter checks a value before storing it in self._m."
+    ],
+    [
+     "class C:\n    def __init__(self, a):\n        self.a = a\n    def __repr__(self):\n        return f\"C({self.a!r})\"\n    def __str__(self):\n        return f\"claim of R{self.a:,.2f}\"\nrepr(C(1250.5)), str(C(1250.5))",
+     "__repr__ is for developers (and the scratchpad); __str__ is what print shows."
+    ],
+    [
+     "class C:\n    def __init__(self, i):\n        self.i = i\n    def __eq__(self, o):\n        return self.i == o.i\n    def __hash__(self):\n        return hash(self.i)\nC(1) == C(1), len({C(1), C(1), C(2)})",
+     "__eq__ says what equal means; __hash__ lets it live in a set or be a dict key."
+    ],
+    [
+     "class C:\n    def __init__(self, a):\n        self.a = a\n    def __lt__(self, o):\n        return self.a < o.a\n    def __repr__(self):\n        return f\"C({self.a})\"\nsorted([C(3), C(1), C(2)]), max([C(3), C(9)])",
+     "__lt__ makes sorted, max and min work."
+    ],
+    [
+     "class Book:\n    def __init__(self, ps):\n        self.ps = list(ps)\n    def __len__(self):\n        return len(self.ps)\n    def __getitem__(self, i):\n        return self.ps[i]\n    def __iter__(self):\n        return iter(self.ps)\nb = Book([5, 7, 9])\nlen(b), b[0], [x * 2 for x in b]",
+     "__len__, __getitem__ and __iter__ make an object act like a list."
+    ],
+    [
+     "class R:\n    def __init__(self, x):\n        self.x = x\n    def __add__(self, o):\n        return R(self.x + o.x)\n    def __repr__(self):\n        return f\"R({self.x})\"\nR(100) + R(50)",
+     "__add__ makes + work."
+    ],
+    [
+     "class P:\n    def __init__(self, pid, prem):\n        self.pid, self.prem = pid, prem\n    @classmethod\n    def from_line(cls, line):\n        a, b = line.split(\";\")\n        return cls(a, float(b))\nP.from_line(\"P1;99.5\").prem",
+     "@classmethod gets cls, so it can build and return a new object."
+    ],
+    [
+     "class P:\n    @staticmethod\n    def vat(x):\n        return round(x * 1.15, 2)\nP.vat(100)",
+     "@staticmethod: a plain function kept on the class."
+    ],
+    [
+     "class P:\n    count = 0\n    def __init__(self):\n        P.count += 1\nP(); P()\nP.count",
+     "A class attribute is shared by every object of the class."
+    ],
+    [
+     "class P:\n    def __init__(self, a):\n        self.a = a\np = P(5)\nisinstance(p, P), hasattr(p, \"a\"), getattr(p, \"a\"), vars(p)",
+     "Ask what an object is and what it holds."
     ]
    ]
   },
@@ -11256,6 +11815,26 @@
     [
      "def first(xs: list[float]) -> float | None:\n    return xs[0] if xs else None\nfirst([]), first([2.5])",
      "list[float] is a list of floats; | None means it may give back None."
+    ],
+    [
+     "def split(total: float, n: int = 12) -> list[float]:\n    return [round(total / n, 2)] * n\nsplit(1200.0)[:2]",
+     "A default value goes after the hint."
+    ],
+    [
+     "rates: dict[str, float] = {\"LIF\": 1.6}\npair: tuple[str, float] = (\"LIF\", 1.6)\nrates, pair",
+     "Hints on plain variables too: dict[key, value], tuple[...]."
+    ],
+    [
+     "from typing import Optional\ndef f(x: Optional[float]) -> float:\n    return 0.0 if x is None else x\nf(None), f(2.5)",
+     "Optional[float] is the older way to write float | None."
+    ],
+    [
+     "def f(x: int | str) -> str:\n    return str(x)\nf(5), f(\"a\")",
+     "| between types means either one."
+    ],
+    [
+     "def f(a: int) -> int:\n    \"\"\"Double a.\"\"\"\n    return a * 2\nf.__annotations__, f.__doc__",
+     "Read a function's hints and docstring."
     ]
    ]
   },
@@ -11272,6 +11851,14 @@
     [
      "# file: tools.py\ndef vat(x):\n    return x * 1.15\n\n# file: main.py\nimport tools\ntools.vat(100)",
      "import the whole module and use its names with a dot."
+    ],
+    [
+     "# file: tools.py\ndef vat(x):\n    return x * 1.15\n\n# file: main.py\nimport tools as t\nfrom tools import vat as add_vat\nt.vat(100), add_vat(100)",
+     "import ... as gives a module or name a shorter name."
+    ],
+    [
+     "# file: tools.py\nRATE = 0.15\ndef _helper():\n    return 1\n\n# file: main.py\nimport tools\n[n for n in dir(tools) if not n.startswith(\"__\")]",
+     "dir lists what a module holds; a leading _ means 'for inside use'."
     ]
    ]
   },
@@ -11288,6 +11875,22 @@
     [
      "fig, ax = plt.subplots()\nax.plot([1, 2, 3], [5, 3, 8], marker=\"o\", label=\"2026\")\nax.set_xlabel(\"month\")\nax.set_ylabel(\"R\")\nax.legend()\nfig",
      "A line chart, with labels and a legend."
+    ],
+    [
+     "fig, ax = plt.subplots()\nax.barh([\"GP\", \"WC\"], [120, 80], color=\"tab:blue\")\nfig",
+     "Horizontal bars; color sets the colour."
+    ],
+    [
+     "fig, ax = plt.subplots()\nax.hist([1, 2, 2, 3, 3, 3, 8], bins=4)\nfig",
+     "A histogram: how values spread."
+    ],
+    [
+     "fig, ax = plt.subplots()\nax.scatter([30, 40, 50], [1.6, 2.9, 5.6])\nax.axhline(3, color=\"red\", linestyle=\"--\")\nfig",
+     "A scatter plot and a line across at 3."
+    ],
+    [
+     "fig, (a, b) = plt.subplots(1, 2, figsize=(8, 3))\na.plot([1, 2, 3])\nb.bar([1, 2], [3, 4])\nfig",
+     "Two charts side by side."
     ]
    ]
   },
@@ -11308,6 +11911,86 @@
     [
      "0.1 + 0.2 == 0.3, 0.1 + 0.2 == pytest.approx(0.3)",
      "Compare decimals with a little room for rounding."
+    ],
+    [
+     "def payout(c):\n    return max(c - 1000, 0)\ndef test_under_excess():\n    assert payout(500) == 0\ndef test_over():\n    assert payout(1500) == 500\ntest_under_excess(); test_over()\n\"passed\"",
+     "One test per rule, with numbers on both sides of an edge."
+    ],
+    [
+     "def test_type():\n    assert isinstance(round(2.5), int)\ntest_type()\n\"passed\"",
+     "Tests can check types as well as values."
+    ]
+   ]
+  },
+  {
+   "id": "testsmore",
+   "name": "Tests: parametrize",
+   "after": "testparam",
+   "intro": "Run one test over many cases.",
+   "items": [
+    [
+     "@pytest.mark.parametrize(\"x, want\", [(1, 2), (5, 10)])\ndef test_double(x, want):\n    assert x * 2 == want\n[test_double(1, 2), test_double(5, 10)]\n\"passed\"",
+     "One test, run once per row; each row fills the named arguments."
+    ],
+    [
+     "@pytest.mark.parametrize(\"code\", [\"POL-1\", \"pol-123456\", \"\"])\ndef test_rejects(code):\n    assert not code.startswith(\"POL-\") or len(code) != 10\ntest_rejects(\"POL-1\")\n\"passed\"",
+     "One name: each row is a single value."
+    ],
+    [
+     "def test_close():\n    assert 0.1 + 0.2 == pytest.approx(0.3)\n    assert 100.004 == pytest.approx(100, abs=0.01)\ntest_close()\n\"passed\"",
+     "approx with abs= sets how much room there is."
+    ],
+    [
+     "def test_msg():\n    x = 5\n    assert x > 0, f\"x should be positive, got {x}\"\ntest_msg()\n\"passed\"",
+     "A message after the comma explains a failure."
+    ],
+    [
+     "def test_err():\n    with pytest.raises(ValueError) as e:\n        int(\"ten\")\n    assert \"invalid literal\" in str(e.value)\ntest_err()\n\"passed\"",
+     "Check the error's message too."
+    ]
+   ]
+  },
+  {
+   "id": "dc",
+   "name": "Dataclasses",
+   "after": "dataclass1",
+   "intro": "@dataclass writes __init__, __repr__ and __eq__ from a list of fields.",
+   "items": [
+    [
+     "from dataclasses import dataclass\n@dataclass\nclass Q:\n    code: str\n    age: int\nQ(\"LIF\", 35)",
+     "Fields with types; the repr and == come for free."
+    ],
+    [
+     "from dataclasses import dataclass\n@dataclass\nclass Q:\n    code: str\n    smoker: bool = False\nQ(\"LIF\"), Q(\"LIF\", True)",
+     "A default value. Fields with defaults go last."
+    ],
+    [
+     "from dataclasses import dataclass\n@dataclass\nclass Q:\n    cover: float\n    def premium(self):\n        return self.cover * 1.6 / 1000\nQ(500000.0).premium()",
+     "Methods work as in any class."
+    ],
+    [
+     "from dataclasses import dataclass\n@dataclass(order=True)\nclass B:\n    lo: int\n    rate: float\nsorted([B(40, 2.9), B(20, 1.1)])",
+     "order=True compares field by field, so sorted works."
+    ],
+    [
+     "from dataclasses import dataclass, FrozenInstanceError\n@dataclass(frozen=True)\nclass B:\n    lo: int\ntry:\n    B(20).lo = 30\nexcept FrozenInstanceError:\n    print(\"frozen\")",
+     "frozen=True: no changes after it's made (and it can go in a set)."
+    ],
+    [
+     "from dataclasses import dataclass, field\n@dataclass\nclass F:\n    pays: list[float] = field(default_factory=list)\na, b = F(), F()\na.pays.append(1.0)\na, b",
+     "A fresh list for each object, never one shared list."
+    ],
+    [
+     "from dataclasses import dataclass\n@dataclass\nclass F:\n    cid: str\n    def __post_init__(self):\n        if not self.cid:\n            raise ValueError(\"empty id\")\nF(\"C1\")",
+     "__post_init__ runs after __init__: the place for checks."
+    ],
+    [
+     "from dataclasses import dataclass, field\n@dataclass\nclass F:\n    cid: str\n    total: float = field(init=False, default=0.0)\nF(\"C1\")",
+     "field(init=False) keeps a field out of the arguments."
+    ],
+    [
+     "from dataclasses import dataclass, replace, asdict, astuple, fields\n@dataclass(frozen=True)\nclass B:\n    lo: int\n    rate: float\nb = B(20, 1.1)\nreplace(b, rate=1.2), asdict(b), astuple(b), [f.name for f in fields(b)]",
+     "Copy with a change, to a dict or tuple, and list the fields."
     ]
    ]
   },
