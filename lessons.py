@@ -1702,6 +1702,10 @@ REFERENCE += [
   ("def test_close():\n    assert 0.1 + 0.2 == pytest.approx(0.3)\n    assert 100.004 == pytest.approx(100, abs=0.01)\ntest_close()\n\"passed\"", "approx with abs= sets how much room there is."),
   ("def test_msg():\n    x = 5\n    assert x > 0, f\"x should be positive, got {x}\"\ntest_msg()\n\"passed\"", "A message after the comma explains a failure."),
   ("def test_err():\n    with pytest.raises(ValueError) as e:\n        int(\"ten\")\n    assert \"invalid literal\" in str(e.value)\ntest_err()\n\"passed\"", "Check the error's message too."),
+  ("def test_match():\n    with pytest.raises(ValueError, match=\"invalid literal\"):\n        int(\"ten\")\ntest_match()\n\"passed\"", "match= checks the message against a pattern in one go."),
+  ("[0.1 * 3, 0.7] == pytest.approx([0.3, 0.7]), 10300 == pytest.approx(10000, rel=0.05)", "approx works on lists, dicts and arrays; rel= allows a share of the size."),
+  ("@pytest.fixture\ndef book():\n    return [350, 120]\ndef test_total(book):\n    assert sum(book) == 470\ntest_total(book.__wrapped__())\n\"passed\"", "A fixture builds shared set-up; the office hands it to any test that names it."),
+  ("@pytest.mark.xfail(reason=\"known bug\")\ndef test_round():\n    assert round(2.675, 2) == 2.68\n@pytest.mark.skip(reason=\"later\")\ndef test_later():\n    assert False\n\"marked\"", "xfail: a known failure that doesn't break the run. skip: left out."),
  ]),
 ]
 

@@ -3310,8 +3310,9 @@ def _vopen(files):
 
 
 class _Raises:
-    def __init__(self, exc):
-        self.exc, self.value = exc, None
+    """with pytest.raises(ValueError, match="age"): passes only if the block raises that error, and its message matches."""
+    def __init__(self, exc, match=None):
+        self.exc, self.match, self.value = exc, match, None
 
     def __enter__(self):
         return self
@@ -3321,19 +3322,46 @@ class _Raises:
             raise AssertionError(f"DID NOT RAISE {getattr(self.exc, '__name__', self.exc)}")
         if issubclass(t, self.exc):
             self.value = v
+            if self.match is not None:
+                import re as _re
+                if not _re.search(self.match, str(v)):
+                    raise AssertionError(f"Regex pattern did not match.\n  Regex: {self.match!r}\n  Input: {str(v)!r}")
             return True
         return False
 
 
 class _Approx:
-    def __init__(self, x, rel=1e-6, abs=1e-12):
+    """x == pytest.approx(y): equal up to rounding. Works on numbers, lists, tuples, dicts and numpy arrays."""
+    __array_ufunc__ = None
+    __array_priority__ = 100
+
+    def __init__(self, x, rel=None, abs=None):
         self.x, self.rel, self.abs = x, rel, abs
 
+    def _one(self, a, b):
+        rel = 1e-6 if self.rel is None else self.rel
+        ab = 1e-12 if self.abs is None else self.abs
+        if self.rel is None and self.abs is not None:
+            rel = 0
+        return _bi.abs(a - b) <= _bi.max(ab, rel * _bi.abs(b))
+
     def __eq__(self, other):
-        return _bi.abs(other - self.x) <= _bi.max(self.abs, self.rel * _bi.abs(self.x))
+        x = self.x
+        if isinstance(x, dict):
+            return isinstance(other, dict) and set(other) == set(x) and _bi.all(self._one(other[k], x[k]) for k in x)
+        if hasattr(x, "shape") or hasattr(other, "shape"):
+            import numpy as _np
+            a, b = _np.asarray(other, dtype=float), _np.asarray(x, dtype=float)
+            if a.shape != b.shape and b.shape != ():
+                return False
+            return bool(_np.all(_bi.abs(1) * _np.abs(a - b) <= _np.maximum(1e-12 if self.abs is None else self.abs,
+                        (0 if (self.rel is None and self.abs is not None) else (1e-6 if self.rel is None else self.rel)) * _np.abs(b))))
+        if isinstance(x, (list, tuple)):
+            return isinstance(other, (list, tuple)) and len(other) == len(x) and _bi.all(self._one(a, b) for a, b in zip(other, x))
+        return self._one(other, x)
 
     def __repr__(self):
-        return f"approx({self.x})"
+        return f"approx({self.x!r})"
 
 
 def _parametrize(names, values):
@@ -3346,8 +3374,52 @@ def _parametrize(names, values):
     return wrap
 
 
+def _skip(reason=""):
+    """@pytest.mark.skip(reason="..."): leave this test out."""
+    def wrap(fn):
+        fn._skip = reason or "skipped"
+        return fn
+    return wrap
+
+
+def _skipif(cond, reason=""):
+    """@pytest.mark.skipif(cond, reason="..."): leave this test out when cond is true."""
+    def wrap(fn):
+        if cond:
+            fn._skip = reason or "skipped"
+        return fn
+    return wrap
+
+
+def _xfail(reason="", raises=None):
+    """@pytest.mark.xfail(reason="..."): a known failure. It doesn't break the run while it still fails."""
+    def wrap(fn):
+        fn._xfail = (reason or "expected to fail", raises)
+        return fn
+    if callable(reason):
+        fn, reason = reason, ""
+        return wrap(fn)
+    return wrap
+
+
+def _fixture(fn=None, **kw):
+    """@pytest.fixture: a function that builds something tests need. A test that names it as an argument gets what it returns."""
+    def wrap(f):
+        def made(*a, **k):
+            raise TypeError(f"Fixture '{f.__name__}' is handed to tests by name. Don't call it yourself: "
+                            f"write def test_x({f.__name__}): and pytest passes it in.")
+        made._fixture = f
+        made.__name__ = f.__name__
+        made.__wrapped__ = f
+        made.__doc__ = f.__doc__
+        return made
+    return wrap(fn) if fn is not None else wrap
+
+
 def _call_test(t):
-    """Run one test function, once per parametrize row if it has any."""
+    """Run one test function, once per parametrize row if it has any, handing fixtures in by name."""
+    if getattr(t, "_skip", None):
+        return
     rows = [{}]
     for keys, values in getattr(t, "_params", []):
         new = []
@@ -3358,22 +3430,37 @@ def _call_test(t):
                     raise TypeError(f"parametrize gives {len(keys)} names but a row has {len(vals)} values: {v!r}")
                 new.append({**r, **dict(zip(keys, vals))})
         rows = new
+    code = getattr(t, "__code__", None)
+    wanted = code.co_varnames[:code.co_argcount] if code else ()
+    g = getattr(t, "__globals__", {})
+    for r in rows:
+        for name in wanted:
+            if name not in r and getattr(g.get(name), "_fixture", None):
+                r[name] = _guard(g[name]._fixture)
+    xf = getattr(t, "_xfail", None)
     for r in rows:
         try:
             _guard(lambda: t(**r)) if r else _guard(t)
         except AssertionError as e:
+            if xf:
+                continue
             if r:
                 raise AssertionError(f"with {', '.join(f'{k}={v!r}' for k, v in r.items())}{': ' + str(e) if str(e) else ''}")
+            raise
+        except Exception as e:
+            if xf and (xf[1] is None or isinstance(e, xf[1])):
+                continue
             raise
 
 
 def _make_pytest():
     import types
     m = types.ModuleType("pytest")
-    m.__doc__ = "A small stand-in for pytest: raises(), approx() and mark.parametrize()."
+    m.__doc__ = "A small stand-in for pytest: raises(), approx(), fixture and mark.parametrize / skip / skipif / xfail."
     m.raises = _Raises
     m.approx = _Approx
-    m.mark = types.SimpleNamespace(parametrize=_parametrize)
+    m.fixture = _fixture
+    m.mark = types.SimpleNamespace(parametrize=_parametrize, skip=_skip, skipif=_skipif, xfail=_xfail)
     return m
 
 
@@ -3611,7 +3698,7 @@ _SCRATCH = {}
 
 
 def scratch(desk, day, n, code, tools, fresh=False, slot="pad", event=""):
-    _VOL_ON[0] = slot != "lesson"    # lessons always use the plain sample inbox
+    _VOL_ON[0] = slot not in ("lesson", "course")    # lessons and training always use the plain sample inbox
     try:
         return _scratch(desk, day, n, code, tools, fresh, slot, event)
     finally:

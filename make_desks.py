@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tes
 from solutions import FAST, PLAIN, FIXED
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lessons import LESSONS, INTROS, REFERENCE
+from courses import COURSES
 import engine
 
 D = []
@@ -1500,7 +1501,7 @@ SHOP = [
 REFUND_PERKS = {"juniors": 15000, "overtime": 4000000, "express": 60000000, "legal": 250000, "drplan": 400000, "training": 3000, "goldclients": 8000000}
 SHOP_CATS = [["books", "Insurer takeovers"], ["acq", "Acquisitions"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
 
-ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
+ECON = {"wage": 0.10, "train_cut": 0.95, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
         "bonus_days": 5, "star_days": 1.5, "super_bonus_days": 40,
         # a first pass (and each star) pays at least this many real minutes of what the whole office already earns,
@@ -1814,6 +1815,13 @@ order = [t for st in STAGES for t in stage_ids(st)]
 assert sorted(order) == sorted(d["id"] for d in D), "every task in exactly one stage"
 D.sort(key=lambda d: order.index(d["id"]))
 REFERENCE.sort(key=lambda sec: order.index(sec["after"]))
+# Staff training: each Reference section has a course of worked examples, and finishing it trims the
+# wages on the tasks of the idea it belongs to (the group that holds the task that opens the section).
+assert set(COURSES) <= {sec["id"] for sec in REFERENCE}, set(COURSES) - {sec["id"] for sec in REFERENCE}
+for sec in REFERENCE:
+    st = next(st for st in STAGES if sec["after"] in stage_ids(st))
+    sec["covers"] = next((list(ts) for _, ts in st.get("groups", []) if sec["after"] in ts), [sec["after"]])
+    sec["course"] = COURSES.get(sec["id"], [])
 for d in D:
     d["stage"] = next(i for i, st in enumerate(STAGES) if d["id"] in stage_ids(st))
     if any(st.get("super") == d["id"] for st in STAGES):

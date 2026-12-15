@@ -185,6 +185,19 @@ li.CodeMirror-hint{color:var(--ink);padding:1px 8px}li.CodeMirror-hint-active{ba
 .refsec{border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:8px 10px}
 .refsec summary{cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .refsec.off{display:flex;justify-content:space-between;gap:8px;color:var(--soft)}
+.refsec .reftrain{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 2px;font-size:13px;color:var(--soft)}
+.clist{display:flex;flex-direction:column;gap:6px;margin:8px 0 0}
+.crow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel)}
+.crow.here{border-color:var(--accent)}
+.crow.off{color:var(--soft);background:transparent}
+.crow .cn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.crow .cn b{font-weight:600}
+.crow .cn span{font-size:12.5px;color:var(--soft)}
+.crow .cbar{width:70px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.crow .cbar i{display:block;height:100%;background:var(--accent)}
+.crow.done .cbar i{background:var(--good)}
+.crow .ctick{color:var(--good);font-weight:700;font-size:13px}
+.cperk{font-size:13px;margin:4px 0 10px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--good) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--good) 30%,var(--line))}
 .refit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:start;border-top:1px solid var(--line);padding:8px 0 2px;margin-top:8px}
 .refit pre{margin:0;white-space:pre-wrap;font-size:12.5px}
 .refw p{margin:0 0 6px;font-size:13px}
@@ -475,8 +488,8 @@ button.slim{min-height:36px}
 .seg button{border-radius:8px 8px 0 0}
 .seg button:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 5%,transparent)}
 .seg button[aria-selected=true]{background:color-mix(in srgb,var(--accent) 9%,transparent);border-bottom-width:3px}
-#p-lesson>pre,.brief pre,#p-task pre:not(.out){background:transparent;border:1px dashed var(--line);border-left:3px solid var(--tile);position:relative;padding-top:24px}
-#p-lesson>pre::before,.brief pre::before{content:"Example";position:absolute;top:5px;left:12px;font:600 11.5px/1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
+#p-lesson>pre,#cview>pre,.brief pre,#p-task pre:not(.out){background:transparent;border:1px dashed var(--line);border-left:3px solid var(--tile);position:relative;padding-top:24px}
+#p-lesson>pre::before,#cview>pre::before,.brief pre::before{content:"Example";position:absolute;top:5px;left:12px;font:600 11.5px/1 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
 .ed,.box{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
 .ed:focus-within,.box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .io>div{border-left-width:3px}
@@ -509,6 +522,7 @@ button.slim{min-height:36px}
    <button role="tab" id="t-task" aria-controls="p-task" data-tab="task">The task</button>
    <button role="tab" id="t-scratch" aria-controls="p-scratch" data-tab="scratch">Scratchpad</button>
    <button role="tab" id="t-ref" aria-controls="p-ref" data-tab="ref">Reference</button>
+   <button role="tab" id="t-train" aria-controls="p-train" data-tab="train" title="Staff training: a longer course of worked examples on one topic">Training<span class="bd" id="tbadge"></span></button>
   </div>
 
   <div role="tabpanel" id="p-lesson" aria-labelledby="t-lesson">
@@ -541,6 +555,27 @@ button.slim{min-height:36px}
    <div class="log" id="log" aria-live="polite"></div>
    <div class="box"><textarea class="code" id="scr" spellcheck="false" aria-label="Scratchpad code"></textarea></div>
    <div class="row"><button id="scrrun" class="slim">Run</button><button id="scrclear" class="slim">Start fresh</button></div>
+  </div>
+
+  <div role="tabpanel" id="p-train" aria-labelledby="t-train" hidden>
+   <div id="clistbox"></div>
+   <div id="cview" hidden>
+    <div class="row" style="margin:0 0 8px"><button class="slim" id="call">All courses</button><span class="grow"></span><span class="small" id="cprog"></span></div>
+    <ol class="lprog" id="cpills" aria-label="Course steps"></ol>
+    <p class="kicker" id="ckick"></p>
+    <h3 id="chead"></h3>
+    <div class="cperk" id="cperk"></div>
+    <div class="brief" id="cbody"></div>
+    <pre><code id="cex"></code></pre>
+    <div class="row"><button id="crun" class="slim">Run the example</button><span class="small">Free, and costs no ticks.</span></div>
+    <div class="log" id="clog" aria-live="polite"></div>
+    <div class="turn" id="cturn">
+     <div class="turnhead"><b>Checkpoint</b><span>The example runs first, then your answer.</span></div><div id="ctask"></div>
+     <div class="box"><textarea class="code" id="cin" spellcheck="false" aria-label="Your answer"></textarea></div>
+     <div class="row"><button class="go slim" id="ccheck">Check</button><button class="slim" id="cshow">Show me</button><span id="cmark" aria-live="polite"></span></div>
+    </div>
+    <div class="row"><button id="cback" class="slim">Back</button><button id="cnext" class="slim">Next</button><span class="grow"></span><span class="lnext-up" id="ccount"></span></div>
+   </div>
   </div>
 
   <div role="tabpanel" id="p-ref" aria-labelledby="t-ref" hidden><input id="refq" type="search" placeholder="Search the Reference, e.g. count, split, groupby" aria-label="Search the Reference" autocomplete="off" spellcheck="false"><div id="refbox"></div></div>
@@ -636,7 +671,7 @@ const ticksTxt = n => num(n) + (Math.round(n) === 1 ? " tick" : " ticks");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ------------------------------------------------------------ saved state */
-const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, lmax: {}, ldone: {}, lpass: {}, tab: "lesson",
+const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, lmax: {}, ldone: {}, lpass: {}, tab: "lesson", trained: {}, cpass: {}, cstep: {}, ctrain: null,
   medal: {}, event: null, lastEvent: 0, crisisDue: 0, dueDay: 0, lastCrisisAt: 0, eventLog: [], hintLv: {}, toured: false, chart: null, chartFrom: "", charts: [], hist: [], beat: {}, grand: {}, shut: {}});
 let save = fresh(), migrated = false, migrated3 = false;
 try {
@@ -840,6 +875,10 @@ const starsHtml = id => {
 const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
   .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
 const wage = () => E.wage * perk("wage", 1);
+// Staff training: finishing a topic's course cuts wages for good on the tasks in the groups that teach it.
+const TRAIN_CUT = E.train_cut || 0.95;
+const trainCut = id => (G.reference || []).reduce((m, sec) => save.trained[sec.id] && (sec.covers || []).includes(id) ? m * TRAIN_CUT : m, 1);
+const wageFor = id => wage() * trainCut(id);
 const dayBase = () => Math.round(E.day_ms * perk("day", 1) * mfx("day"));
 const closing = () => Math.round(perk("closing", 100000) * mfx("closing"));
 const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ? perk("gold_fee", 1) : 1));
@@ -866,7 +905,7 @@ function officePerMin(skip) {
   for (const id of staffedList()) {
     if (id === skip) continue;
     const d = DESKS[id], r = rowsFor(id, save.book), t = save.best[id] || 0;
-    net += fee(id, r) - t * wage();
+    net += fee(id, r) - t * wageFor(id);
     ticks += d.eff_lin ? Math.max(0, t - (d.eff_lin[0] + d.eff_lin[1] * r)) : t;
   }
   return Math.max(0, net) / (Math.min(E.max_day_ms, dayBase() + ticks * msTick()) / 60000);
@@ -1038,7 +1077,8 @@ function renderRef() {
     const items = sec.items.map((it, j) => [it, j]).filter(([[code, what]]) => !q || head || (code + " " + what).toLowerCase().includes(q));
     if (!items.length) return;
     hits += items.length;
-    h += `<details class="refsec" data-ri="${i}"${q || refShown.has(i) ? " open" : ""}><summary><b>${esc(sec.name)}</b><span class="small">${esc(sec.intro)}</span></summary>` +
+    const tr = (sec.course || []).length && !q ? `<div class="reftrain"><button class="slim" data-train="${esc(sec.id)}">${save.trained[sec.id] ? "Review the staff training" : cdone(sec) ? "Carry on with staff training" : "Staff training: learn it in depth"}</button><span>${cdone(sec)} of ${sec.course.length} checkpoints${save.trained[sec.id] ? " · trained" : ""}</span></div>` : "";
+    h += `<details class="refsec" data-ri="${i}"${q || refShown.has(i) ? " open" : ""}><summary><b>${esc(sec.name)}</b><span class="small">${esc(sec.intro)}</span></summary>` + tr +
       items.map(([[code, what], j]) => `<div class="refit"><pre><code>${esc(code)}</code></pre><div class="refw"><p>${esc(what)}</p><button class="slim" data-ref="${i}:${j}">Try it</button></div></div>`).join("") + `</details>`;
   });
   if (q && !hits) h = `<p class="small">Nothing you've opened so far matches "${esc(q)}". Later sections open as you reach their lessons.</p>`;
@@ -1046,8 +1086,10 @@ function renderRef() {
 }
 function showLeft(tab) {
   if (tab === "ref") renderRef();
+  if (tab === "train") { renderCourses(); if (!save.trainSeen) { save.trainSeen = true; $("tbadge").textContent = ""; } }
   if (tab === "shop" || tab === "events") { openOffice(tab); tab = "task"; }
   if (tab === "lesson" && !lsteps(save.cur).length) tab = "task";
+  if (tab === "train" && !COURSE.some(([sec]) => refOpen(sec))) tab = "task";
   save.tab = tab; persist();
   for (const b of document.querySelectorAll("[data-tab]")) {
     const on = b.dataset.tab === tab;
@@ -1249,7 +1291,7 @@ function renderDeskState() {
   renderEdBar();
   const d = D(), el = $("dstate"), st = taskState(d.id);
   const rows = rowsFor(d.id, save.book);
-  const base = `<div class="facts"><span><b>${num(rows)}</b> rows a day</span><span>earns <b>${rand(fee(d.id, rows))}</b> a day</span><span>wages <b>${rand2(wage())}</b> a tick</span></div>`;
+  const base = `<div class="facts"><span><b>${num(rows)}</b> rows a day</span><span>earns <b>${rand(fee(d.id, rows))}</b> a day</span><span>wages <b>${rand2(wageFor(d.id))}</b> a tick${trainCut(d.id) < 1 ? ` <span class="small">(training saves ${Math.round((1 - trainCut(d.id)) * 100)}%)</span>` : ""}</span></div>`;
   $("dpill").className = "pill " + st;
   $("dpill").textContent = st === "jam" ? "Jammed" : st === "on" ? "Working" : "Not working yet";
   if (st === "jam") { el.className = "deskstate jam"; el.innerHTML = `<b>Jammed and off the floor.</b> ${ticked(save.jam[d.id])} Fix the script and test it again to put it back. ${base}`; }
@@ -1389,7 +1431,8 @@ function renderDesk() {
   $("hint").hidden = true; $("hint").innerHTML = d.hint;
   $("sol").hidden = true;
   setCode(save.code[d.id] ?? d.starter);
-  renderPeek(); renderDeskState(); renderSide(); renderTries(); renderLesson(true);
+  renderPeek(); renderDeskState(); renderSide(); renderTries(); renderLesson(true); renderTrainBadge();
+  if (!$("p-train").hidden) renderCourses();
   $("scr").placeholder = "Try: " + ((TRIES[d.id] || [])[0] || (d.inbox[0] || ["premiums"])[0]);
   $("log").innerHTML = "";
   if (cm) for (let i = 0; i < cm.lineCount(); i++) { cm.removeLineClass(i, "background", "errline"); cm.removeLineClass(i, "background", "shortline"); }
@@ -1600,7 +1643,7 @@ function renderShop() {
   rows.push(...modelRows(next));
   if (later) rows.push(`<li class="soon">${later} more upgrade${later > 1 ? "s" : ""} open at later stages.</li>`);
   $("shop").innerHTML = rows.join("");
-  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages. A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.${curModelId() !== "standard" ? ` The office runs on the ${curModel().name.toLowerCase()} model.` : ""}`;
+  $("wagenote").textContent = `Money comes from working tasks: each one earns its fee every shift day, minus ${rand2(wage())} a tick in wages (less on tasks whose topics you've finished in Training). A shift day takes about ${(dayBase() / 1000).toFixed(0)} seconds, plus the time your scripts spend. Closing time is ${num(closing())} ticks.${curModelId() !== "standard" ? ` The office runs on the ${curModel().name.toLowerCase()} model.` : ""}`;
   $("omoney").textContent = rand(save.money);
   renderPeek();
 }
@@ -1608,7 +1651,7 @@ function renderShop() {
 // one stage earlier. Switching costs a few days of the office's takings and then locks for a while.
 const modelOpen = () => MODELS.length > 1 && stageOpen(E.model_stage - 1);
 const modelLockedTo = () => save.model && save.model.day != null ? save.model.day + E.model_lock : 0;
-const officeNetDay = () => staffedList().reduce((a, id) => a + fee(id, rowsFor(id, save.book)) - (save.best[id] || 0) * wage(), 0);
+const officeNetDay = () => staffedList().reduce((a, id) => a + fee(id, rowsFor(id, save.book)) - (save.best[id] || 0) * wageFor(id), 0);
 const modelPrice = () => Math.max(1000, Math.round(E.model_switch_days * Math.max(0, officeNetDay()) / 100) * 100);
 function modelRows(next) {
   if (!MODELS.length) return [];
@@ -1669,7 +1712,7 @@ async function tryModel(id) {
   const sum = (k) => {
     let net = 0, ticks = 0, jams = [], close = [];
     for (const r of both[k]) {
-      const dd = DESKS[r.d], f = fee(r.d, r.rows), w = r.ticks * wage();
+      const dd = DESKS[r.d], f = fee(r.d, r.rows), w = r.ticks * wageFor(r.d);
       ticks += dd.eff_lin ? Math.max(0, r.ticks - (dd.eff_lin[0] + dd.eff_lin[1] * r.rows)) : r.ticks;
       if (ok(r)) { net += f - w; if (r.ticks > 0.8 * look[k].close) close.push(dd.name); }
       else { net -= Math.round(Math.max(50, f) * perk("fine", 1)) + w; jams.push(dd.name); }
@@ -1736,7 +1779,7 @@ async function tryPortfolio(id) {
   } catch (e) {
     say("That didn't run", `<p>${esc(e.message || String(e))}</p>`, true); showRight("result"); return;
   } finally { volTry = null; syncPortfolio(); busy = false; }
-  const ok = r => !r.error && r.correct, net = r => ok(r) ? fee(r.d, r.rows) - r.ticks * wage() : 0;
+  const ok = r => !r.error && r.correct, net = r => ok(r) ? fee(r.d, r.rows) - r.ticks * wageFor(r.d) : 0;
   let gain = 0, jams = [], close = [];
   const rows = out.map(({d, now, after}) => {
     now.d = after.d = d;
@@ -2033,12 +2076,12 @@ function starHelp(d, res, sturdy) {
   return parts.length ? `<div class="hintbox" id="goldhelp">${parts.join("")}</div>` : "";
 }
 function resultTiles(d, res, earning) {
-  const rows = res.rows, lim = effLimit(d, rows), f = fee(d.id, rows), w = res.ticks * wage(), net = earning ? f - w : 0;
+  const rows = res.rows, lim = effLimit(d, rows), f = fee(d.id, rows), w = res.ticks * wageFor(d.id), net = earning ? f - w : 0;
   const tickOk = !res.error && res.ticks <= lim;
   return `<div class="rsum" role="group" aria-label="This run in numbers">`
     + `<div class="${res.error ? "bad" : tickOk ? "good" : ""}"><b>Ticks</b><strong>${res.capped ? "over " : ""}${num(res.ticks)}</strong><small>Efficient star: ${num(lim)} or fewer${plainTier(d) ? " in plain Python" : ""}</small></div>`
     + `<div><b>Fee a day</b><strong>${earning ? rand2(f) : "R0.00"}</strong><small>${earning ? `${num(rows)} rows at ${rand2(DESKS[d.id].rate)}` : "Only a passing script earns"}</small></div>`
-    + `<div><b>Wages a day</b><strong>${rand2(w)}</strong><small>${num(res.ticks)} ticks at ${rand2(wage())}</small></div>`
+    + `<div><b>Wages a day</b><strong>${rand2(w)}</strong><small>${num(res.ticks)} ticks at ${rand2(wageFor(d.id))}</small></div>`
     + `<div class="${!earning ? "" : net >= 0 ? "good" : "bad"}"><b>Net a day</b><strong>${earning ? rand2(net) : "Not earning"}</strong><small>${earning ? (net >= 0 ? "What this task adds each shift day" : "A loss: cut the lines that run once per row") : "The floor keeps the last passing version"}</small></div>`
     + `</div>`;
 }
@@ -2072,7 +2115,7 @@ function report(res, d, code) {
     if (res.capped) html += `<p>A clerk's day is ${num(res.closing)} ticks. That usually means a loop over every row, or a loop that never ends. ${owns("numpy") ? "Hand the whole column to numpy or pandas in one line." : ""}</p>`;
     html += `<p>${stays ? "The floor keeps running the last version that passed." : "Not on the floor yet."}</p>`;
   } else if (res.correct) {
-    const f = fee(d.id, res.rows), w = res.ticks * wage(), prev = save.best[d.id], first = !save.staffed[d.id];
+    const f = fee(d.id, res.rows), w = res.ticks * wageFor(d.id), prev = save.best[d.id], first = !save.staffed[d.id];
     const k = d.stage, s = STAGES[k], opensBefore = openCount(), bossBefore = bossOpen(k);
     const lockedBefore = Object.keys(NEEDS).filter(t => locked(t) && stageOpen(DESKS[t].stage));
     save.live[d.id] = code; save.staffed[d.id] = true; delete save.jam[d.id];
@@ -2137,7 +2180,7 @@ function report(res, d, code) {
   if (top.length && res.ticks > 0) {
     const mx = top[0][1];
     // Each line's cost, split into the times it ran (a tick each) and any built-in that walked a list on it.
-    const walks = Object.fromEntries(res.walk || []), lines = code.split("\n"), daily = fee(d.id, res.rows), wages = res.ticks * wage();
+    const walks = Object.fromEntries(res.walk || []), lines = code.split("\n"), daily = fee(d.id, res.rows), wages = res.ticks * wageFor(d.id);
     const why = (ln, c) => {
       const w = walks[ln] || 0, ran = c - w, bits = [];
       if (ran) bits.push(`ran ${num(ran)} time${ran === 1 ? "" : "s"}${ran >= res.rows * 0.9 && res.rows > 1 ? ", about once per row" : ""}`);
@@ -2198,7 +2241,7 @@ async function shiftLoop() {
     let net = 0, totalTicks = 0;
     const lines = [];
     for (const {id, res} of runs) {
-      const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * wage();
+      const d = DESKS[id], f = fee(id, res.rows), w = res.ticks * wageFor(id);
       // Row-by-row desks (no whole-array way exists) only slow the shift by ticks beyond a lean script's
       totalTicks += d.eff_lin ? Math.max(0, res.ticks - (d.eff_lin[0] + d.eff_lin[1] * res.rows)) : res.ticks;
       if (res.error || !res.correct) {
@@ -2367,6 +2410,123 @@ async function lessonCheck() {
   }
 }
 
+/* ------------------------------------------------------------ staff training */
+// One course per Reference section: worked examples through the topic, each with a checkpoint.
+// Finishing every checkpoint cuts wages for good on the tasks in the groups that teach the topic.
+const COURSE = REF.map((sec, i) => [sec, i]).filter(([sec]) => (sec.course || []).length);
+const csec = id => REF.find(sec => sec.id === id);
+const ckey = (id, i) => id + ":" + i;
+const cdone = sec => (sec.course || []).filter((x, i) => save.cpass[ckey(sec.id, i)]).length;
+const coursesFor = d => COURSE.filter(([sec]) => (sec.covers || []).includes(d) || sec.after === d).map(([sec]) => sec);
+const perkLine = sec => {
+  const names = (sec.covers || []).map(id => DESKS[id] && DESKS[id].name).filter(Boolean);
+  const list = names.length > 3 ? names.slice(0, 3).join(", ") + ` and ${names.length - 3} more` : names.join(", ");
+  return save.trained[sec.id] ? `Trained: wages on ${list} are ${Math.round((1 - TRAIN_CUT) * 100)}% lower for good.`
+    : `Finish all ${sec.course.length} checkpoints and wages drop ${Math.round((1 - TRAIN_CUT) * 100)}% for good on ${list}.`;
+};
+function renderTrainBadge() {
+  const open = COURSE.filter(([sec]) => refOpen(sec) && !save.trained[sec.id]).length;
+  $("tbadge").textContent = "";
+  $("t-train").hidden = !COURSE.some(([sec]) => refOpen(sec));
+  if (open && !$("t-train").hidden && !save.trainSeen) $("tbadge").textContent = "new";
+}
+function renderCourses() {
+  const sec = save.ctrain && csec(save.ctrain);
+  if (sec && refOpen(sec)) { $("clistbox").hidden = true; $("cview").hidden = false; renderCourse(true); return; }
+  save.ctrain = null;
+  $("clistbox").hidden = false; $("cview").hidden = true;
+  const here = new Set(coursesFor(save.cur).map(x => x.id));
+  const done = COURSE.filter(([x]) => save.trained[x.id]).length;
+  let h = `<p class="small" style="margin:0">Staff training goes through one topic in depth, the niche corners too, one worked example at a time. Each step has a checkpoint, and nothing here costs money or ticks. Finish a course and your staff work that topic faster: wages drop ${Math.round((1 - TRAIN_CUT) * 100)}% for good on the tasks that use it. ${done ? `You've finished ${done} of ${COURSE.length}.` : ""}</p><div class="clist">`;
+  const row = sec => {
+    const n = sec.course.length, k = cdone(sec), open = refOpen(sec), fin = !!save.trained[sec.id];
+    if (!open) return `<div class="crow off"><div class="cn"><b>${esc(sec.name)}</b><span>Opens with ${esc(DESKS[sec.after].name)}</span></div></div>`;
+    return `<div class="crow${here.has(sec.id) ? " here" : ""}${fin ? " done" : ""}"><div class="cn"><b>${esc(sec.name)}</b><span>${fin ? "Finished. " : ""}${k} of ${n} checkpoints${here.has(sec.id) ? " · used by this task" : ""}</span></div>` +
+      `<div class="cbar" aria-hidden="true"><i style="width:${Math.round(100 * k / n)}%"></i></div>${fin ? `<span class="ctick">&#10003;</span>` : ""}<button class="slim${here.has(sec.id) && !fin ? " go" : ""}" data-course="${esc(sec.id)}">${fin ? "Review" : k ? "Carry on" : "Start"}</button></div>`;
+  };
+  const mine = COURSE.filter(([x]) => here.has(x.id)).map(([x]) => x), rest = COURSE.filter(([x]) => !here.has(x.id)).map(([x]) => x);
+  if (mine.length) h += `<p class="kicker" style="margin:6px 0 0">For this task</p>` + mine.map(row).join("") + `<p class="kicker" style="margin:10px 0 0">Every course</p>`;
+  h += rest.map(row).join("") + `</div>`;
+  $("clistbox").innerHTML = h;
+}
+function openCourse(id) {
+  save.ctrain = id; persist();
+  showLeft("train");
+  { const pn = $("p-train").closest(".pane"); if (pn) pn.scrollTop = 0; }
+}
+function renderCourse(reset) {
+  const sec = csec(save.ctrain), st = sec.course, n = st.length;
+  const i = Math.min(Math.max(0, save.cstep[sec.id] || 0), n - 1), s = st[i];
+  $("cpills").innerHTML = st.map((x, j) => {
+    const ok = !!save.cpass[ckey(sec.id, j)], cls = j === i ? "c" : ok ? "d" : "";
+    const tip = `Step ${j + 1}: ${x.title}${ok ? " (checkpoint done)" : ""}`;
+    return `<li><button class="${cls}${!ok && j !== i ? " q" : ""}" data-cs="${j}" title="${esc(tip)}" aria-label="${esc(tip)}"${j === i ? ' aria-current="step"' : ""}>${ok && j !== i ? "&#10003;" : j + 1}<span class="nm">${esc(x.title)}</span></button></li>`;
+  }).join("");
+  $("cprog").textContent = `${cdone(sec)} of ${n} checkpoints done`;
+  $("ckick").textContent = `Staff training: ${sec.name}, step ${i + 1} of ${n}`;
+  $("chead").textContent = s.title;
+  $("cperk").textContent = perkLine(sec);
+  $("cbody").innerHTML = s.body;
+  $("cex").textContent = s.example.replace(/\n$/, "");
+  $("ctask").innerHTML = s.task;
+  if (reset) { $("clog").innerHTML = ""; $("cin").value = ""; $("cmark").textContent = ""; $("cmark").className = ""; }
+  const passed = !!save.cpass[ckey(sec.id, i)];
+  if (passed && reset) { $("cmark").textContent = "✓ Done before"; $("cmark").className = "y"; }
+  $("cback").disabled = i === 0;
+  const last = i === n - 1;
+  $("cnext").textContent = last ? "Back to all courses" : passed ? "Next" : "Skip this one";
+  $("cnext").className = "slim" + (passed ? " go" : "");
+  $("ccount").innerHTML = last ? "Last step." : `Next: <b>${esc(st[i + 1].title)}</b>`;
+}
+function courseGo(k) {
+  const sec = csec(save.ctrain), i = Math.min(save.cstep[sec.id] || 0, sec.course.length - 1);
+  if (i + k >= sec.course.length) { save.ctrain = null; persist(); renderCourses(); return; }
+  save.cstep[sec.id] = Math.max(0, i + k); persist(); renderCourse(true);
+  { const pn = $("p-train").closest(".pane"); if (pn) pn.scrollTop = 0; }
+}
+function pyCourse(sec, code, fresh) {
+  try { syncPortfolio(); py.globals.set("CLOSING", closing()); return JSON.parse(py.globals.get("scratch")(sec.after, 0, save.book, code, tools(), !!fresh, "course", "")); }
+  catch (e) { return {out: "", value: null, error: String(e.message || e)}; }
+}
+async function courseRun(withAnswer) {
+  const sec = csec(save.ctrain); if (!sec) return null;
+  const s = sec.course[Math.min(save.cstep[sec.id] || 0, sec.course.length - 1)];
+  if (!py) { logEntry(s.example, "", notReady(), $("clog")); return null; }
+  if (!(await ready())) return null;
+  // Each step starts clean: its example runs first, so the answer can use what it set up.
+  const ex = pyCourse(sec, s.example, true);
+  if (!withAnswer) { logEntry(s.example, (ex.out || "") + (ex.value != null ? ex.value : ""), ex.error, $("clog"), ex.image); return null; }
+  const code = $("cin").value;
+  const r = pyCourse(sec, code, false);
+  logEntry(code, (r.out || "") + (r.value != null ? r.value : ""), r.error, $("clog"), r.image);
+  if (r.error) return false;
+  const c = pyCourse(sec, "bool(" + s.check + ")", false);
+  return {ok: c.value === "True", error: c.error};
+}
+async function courseCheck() {
+  const sec = csec(save.ctrain); if (!sec) return;
+  const i = Math.min(save.cstep[sec.id] || 0, sec.course.length - 1);
+  if (!$("cin").value.trim()) { $("cmark").textContent = "Write your answer in the box first."; $("cmark").className = "n"; return; }
+  const res = await courseRun(true);
+  if (res == null) return;
+  const m = $("cmark");
+  if (res === false) { m.textContent = "Fix the error above and check again."; m.className = "n"; return; }
+  if (!res.ok) {
+    const nm = res.error && /NameError: name '(\w+)'/.exec(res.error);
+    m.textContent = nm ? `Not yet: there's no ${nm[1]} yet. Name your answer exactly that.` : "Not quite. Have another look, or press Show me.";
+    m.className = "n"; return;
+  }
+  save.cpass[ckey(sec.id, i)] = true;
+  m.textContent = "✓ Spot on"; m.className = "y";
+  if (!save.trained[sec.id] && cdone(sec) === sec.course.length) {
+    save.trained[sec.id] = true;
+    say(`Training done: ${sec.name}`, `<p>${esc(perkLine(sec))}</p><p class="small">You'll see the lower wage on those tasks' facts line and in every test result.</p>`);
+    stamp("Trained", true);
+    renderDeskState();
+  }
+  persist(); renderCourse(false);
+}
+
 function logEntry(code, out, err, target, img) {
   const div = document.createElement("div"); div.className = "entry";
   div.innerHTML = (code ? `<div class="in">${esc(code.split("\n").map((l, i) => (i ? "... " : ">>> ") + l).join("\n"))}</div>` : "") +
@@ -2378,9 +2538,9 @@ function logEntry(code, out, err, target, img) {
 
 /* ------------------------------------------------------------ tour */
 const TOUR = [
-  {t: "Welcome to the back office", b: "You run the admin of a small life insurer. Each task is a job your Python script does every day, on a fresh, random inbox, so it has to work on any day's data."},
+  {t: "Welcome to def insure():", b: "You run the admin of a small life insurer. Each task is a job your Python script does every day, on a fresh, random inbox, so it has to work on any day's data."},
   {t: "Stages, tasks and bosses", el: "#side", b: "Seven stages, each bringing new tools: plain Python, numpy, lookups, files and dates and text, pandas, classes and charts, then simulation. Get every task under Required to progress working to open the stage's boss, and beat the boss to open the next stage. Tasks come in the order you learn things, and one that mixes ideas stays locked until the tasks for each idea work."},
-  {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit. Reference lists the handy methods of each type you've met, with examples."},
+  {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit. Reference lists the handy methods of each type you've met, with examples. Training takes you through one topic in depth, and finishing a course lowers wages on the tasks that use it."},
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
   {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
@@ -2705,12 +2865,22 @@ $("scrrun").onclick = scratch;
 $("refq").addEventListener("input", renderRef);
 $("refbox").addEventListener("toggle", e => { const d = e.target.closest("details[data-ri]"); if (d) { const i = +d.dataset.ri; if (d.open) refShown.add(i); else refShown.delete(i); } }, true);
 $("refbox").addEventListener("click", e => {
+  const t = e.target.closest("button[data-train]"); if (t) { openCourse(t.dataset.train); return; }
   const b = e.target.closest("button[data-ref]"); if (!b) return;
   const [i, j] = b.dataset.ref.split(":").map(Number);
   $("scr").value = REF[i].items[j][0]; showLeft("scratch"); scratch();
 });
 $("lrun").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s) lessonRun(s.example, null); };
 $("lcheck").onclick = lessonCheck;
+$("ccheck").onclick = courseCheck;
+$("crun").onclick = () => courseRun(false);
+$("cshow").onclick = () => { const sec = csec(save.ctrain); if (sec) $("cin").value = sec.course[Math.min(save.cstep[sec.id] || 0, sec.course.length - 1)].answer; };
+$("cback").onclick = () => courseGo(-1);
+$("cnext").onclick = () => courseGo(1);
+$("call").onclick = () => { save.ctrain = null; persist(); renderCourses(); };
+$("cpills").addEventListener("click", e => { const b = e.target.closest("button[data-cs]"); if (!b) return; save.cstep[save.ctrain] = +b.dataset.cs; persist(); renderCourse(true); });
+$("clistbox").addEventListener("click", e => { const b = e.target.closest("button[data-course]"); if (b) openCourse(b.dataset.course); });
+$("cin").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); courseCheck(); } });
 $("lshow").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s && s.answer) $("lin").value = s.answer; };
 $("lback").onclick = () => lessonGo(-1);
 { const bb = $("bankbox"), pop = $("mlogpop");
@@ -2764,7 +2934,7 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
     else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${(n => n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0])(coreNews.map(s => `<b>${esc(s.name)}</b>`))} now ${coreNews.length > 1 ? "have" : "has"} several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>Each stage lists one task per idea under <b>Required to progress</b>. A new game needs all of those working before the boss opens; everything under Extra practice is optional and still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
     else if (lockNews) say("Tasks now follow the lessons", `<p>Every task now sits after the lessons it uses, and a task that mixes ideas stays locked until the tasks for each of those ideas work. A locked task says what it needs under its name. Anything you'd already got working stays open.</p><p>The main task for each idea also opens with a short lesson and examples now, including dictionaries, sets and text in stage 1.</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
-    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Each stage's list has two parts. Get every task under <b>Required to progress</b> working to open the boss, then beat the boss to open stage 2. Everything under <b>Extra practice</b> is optional, grouped by idea, and the ones marked harder pay more. A task that mixes ideas stays locked, with what it needs written under it, until the tasks for each of those ideas work. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
+    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to def insure():", "<p>You run the back office of a small life insurer. The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Each stage's list has two parts. Get every task under <b>Required to progress</b> working to open the boss, then beat the boss to open stage 2. Everything under <b>Extra practice</b> is optional, grouped by idea, and the ones marked harder pay more. A task that mixes ideas stays locked, with what it needs written under it, until the tasks for each of those ideas work. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", readyHtml(D()));
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   // A new game in another slot skips the tour if any slot has already seen it.
