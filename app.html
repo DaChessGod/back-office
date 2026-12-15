@@ -464,7 +464,7 @@ const medalHtml = m => m ? `<span class="medal m${m}" role="img" aria-label="${M
 // Shop perks: each owned perk changes one number in the office's economy.
 const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
   .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
-const wage = () => wage() * perk("wage", 1);
+const wage = () => E.wage * perk("wage", 1);
 const dayBase = () => Math.round(E.day_ms * perk("day", 1));
 const closing = () => perk("closing", 100000);
 const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (save.medal[d] === 3 ? perk("gold_fee", 1) : 1));
