@@ -43,7 +43,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "brokers", "doublepay", "streaks", "reconcile", "outliers", "debitrun", "groupcover", "bordereau",
          "portfolio", "solvency",
          "avgprem", "bankbal", "agebands", "excess", "loyalty", "claimq", "premfn", "commfn",
-         "prodcount", "ratecard", "newclients", "crosssell", "polcodes", "names"]
+         "prodcount", "ratecard", "newclients", "crosssell", "polcodes", "names",
+         "instalfn", "lapsefn", "helpers"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -699,6 +700,37 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         names = [_messy(erng, c) for c in clean]
         s = pd.Series(clean).value_counts()
         return {"names": names}, {"n_unique": int(len(s)), "most_common": str(s.idxmax())}
+    if desk == "instalfn":
+        annual = [float(x) for x in np.round(rng.lognormal(np.log(4000), 0.6, m), 2)]
+        freq = [int(f) for f in rng.choice(FREQS, m, p=[0.15, 0.1, 0.25, 0.5])]
+        inst = np.array([a / f for a, f in zip(annual, freq)])
+        cases = [((1200,), 100.0), ((1000, 4), 250.0), ((1000, 12, 5), 1000 / 12 + 5), ((600, 1), 600.0), ((900, 2, 2.5), 452.5)]
+        return ({"annual": annual, "frequency": freq},
+                {"instalment": cases, "instalments": inst, "monthly_total": float(sum(a / 12 for a in annual))})
+    if desk == "lapsefn":
+        p_miss = rng.choice([0.03, 0.15, 0.45], m, p=[0.6, 0.3, 0.1])
+        grid = rng.random((m, 12)) < p_miss[:, None]
+        hist = ["".join("M" if x else "P" for x in row) for row in grid]
+        cases = [(("PPPMMMPPPPPP",), 1.0), (("PMPMPMPMPMPM",), 0.0), (("MMMMMMMMMMMM",), 1.0), (("PPPPPPPPPPPP",), 0.0), (("PPPPPPPPPMMM",), 1.0)]
+        prem = [float(x) for x in np.round(rng.lognormal(np.log(3000), 0.5, m), 2)]
+        lapsed = ["MMM" in h for h in hist]
+        return ({"history": hist, "premiums": prem},
+                {"is_lapsed": cases, "n_lapsed": sum(lapsed),
+                 "lost_premium": float(sum(p for p, l in zip(prem, lapsed) if l))})
+    if desk == "helpers":
+        h = np.round(rng.uniform(1.5, 2.0, m), 2)
+        bm = rng.normal(28, 5, m)
+        w = np.round(np.clip(bm, 17, 50) * h ** 2, 1)
+        base = np.round(rng.lognormal(np.log(2500), 0.4, m), 2)
+        weight, height, base_l = [float(x) for x in w], [float(x) for x in h], [float(x) for x in base]
+        def rp(b, ww, hh):
+            x = ww / hh ** 2
+            return b * (1 + (0.0 if x < 30 else 0.25 if x < 35 else 0.5))
+        bmi_cases = [((80, 2.0), 20.0), ((90, 1.5), 40.0), ((72.25, 1.7), 72.25 / 1.7 ** 2)]
+        rp_cases = [((1000, 80, 2.0), 1000.0), ((1000, 99, 1.75), 1250.0), ((1000, 110, 1.7), 1500.0), ((500, 91.875, 1.75), 625.0), ((800, 107.1875, 1.75), 1200.0)]
+        return ({"base": base_l, "weight": weight, "height": height},
+                {"bmi": bmi_cases, "risk_premium": rp_cases,
+                 "total": float(sum(rp(b, ww, hh) for b, ww, hh in zip(base_l, weight, height)))})
     raise KeyError(desk)
 
 
@@ -882,6 +914,9 @@ SPEC = {
     "crosssell": [("n_both", "int"), ("n_any", "int"), ("only_life", "int")],
     "polcodes": [("n_funeral", "int"), ("by_region", "series")],
     "names": [("n_unique", "int"), ("most_common", "str")],
+    "instalfn": [("instalment", "func"), ("instalments", "arr"), ("monthly_total", "num")],
+    "lapsefn": [("is_lapsed", "func"), ("n_lapsed", "int"), ("lost_premium", "num")],
+    "helpers": [("bmi", "func"), ("risk_premium", "func"), ("total", "num")],
 }
 
 

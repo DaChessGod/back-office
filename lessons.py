@@ -17,6 +17,29 @@ def step(title, body, example, task=None, check=None, answer=None, tool=None):
 
 
 LESSONS = {
+"instalfn": [
+ step("Default values",
+  "<p>An argument can have a <b>default</b>: a value it takes when the caller leaves it out. Put it in the <code>def</code> line with <code>=</code>.</p>"
+  "<p>Arguments with defaults go after the ones without. You can still pass them by name to be clear: <code>instalment(1000, fee=5)</code>.</p>",
+  "def per(cover, unit=1000):\n    return cover / unit\n\nprint(per(250_000))\nprint(per(250_000, 100))\nper(250_000, unit=1_000_000)\n",
+  "<p>Write <code>yearly(monthly, months=12)</code> that gives back <code>monthly * months</code>.</p>",
+  "yearly(100) == 1200 and yearly(100, 6) == 600",
+  "def yearly(monthly, months=12):\n    return monthly * months"),
+ step("Now the task",
+  "<p><code>instalment</code> has two defaults: <code>frequency=12</code> and <code>fee=0</code>. The office calls it with one, two and three arguments, so all three must work.</p>",
+  "print(annual[:4])\nprint(frequency[:4])\n"),
+],
+"helpers": [
+ step("Functions that use functions",
+  "<p>Big rules are easier to get right as small functions that each do one job. One function can call another, and you can test each piece on its own.</p>",
+  "def per_thousand(cover):\n    return cover / 1000\n\ndef funeral_premium(cover):\n    return per_thousand(cover) * 4.5\n\nfuneral_premium(20_000)\n",
+  "<p>Write <code>square(x)</code>, then <code>area(side)</code> that uses <code>square</code> and adds 1 (so <code>area(3)</code> is 10).</p>",
+  "square(4) == 16 and area(3) == 10",
+  "def square(x):\n    return x * x\n\ndef area(side):\n    return square(side) + 1"),
+ step("Now the task",
+  "<p>Write <code>bmi</code> and a <code>loading</code> helper first, and check each in the scratchpad (<code>bmi(80, 2.0)</code> should be 20). Then <code>risk_premium</code> just puts them together.</p>",
+  "print(weight[:3])\nprint(height[:3])\n"),
+],
 "premfn": [
  step("def and return",
   "<p>A <b>function</b> is a recipe with a name. <code>def</code> starts it, the inputs go in brackets, and the indented lines are the recipe. "

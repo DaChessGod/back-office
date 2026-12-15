@@ -951,3 +951,80 @@ WRONG.update({
 "polcodes": "n_funeral = len([c for c in codes if 'FUN' in c[:3]])\nby_region = {}\n",
 "names": "n_unique = len(set(names))\nmost_common = names[0]\n",
 })
+
+# ---- more functions in stage 1
+LOOP.update({
+"instalfn": """def instalment(annual, frequency=12, fee=0):
+    return annual / frequency + fee
+
+instalments = []
+monthly_total = 0
+for a, f in zip(annual, frequency):
+    instalments.append(instalment(a, f))
+    monthly_total = monthly_total + instalment(a)
+""",
+"lapsefn": """def is_lapsed(history):
+    return "MMM" in history
+
+n_lapsed = 0
+lost_premium = 0
+for h, p in zip(history, premiums):
+    if is_lapsed(h):
+        n_lapsed = n_lapsed + 1
+        lost_premium = lost_premium + p
+""",
+"helpers": """def bmi(weight, height):
+    return weight / height ** 2
+
+def loading(b):
+    if b < 30:
+        return 0
+    elif b < 35:
+        return 0.25
+    else:
+        return 0.5
+
+def risk_premium(base, weight, height):
+    return base * (1 + loading(bmi(weight, height)))
+
+total = 0
+for b, w, h in zip(base, weight, height):
+    total = total + risk_premium(b, w, h)
+""",
+})
+PLAIN.update({k: LOOP[k] for k in ("instalfn", "lapsefn", "helpers")})
+PLAIN["instalfn"] = """def instalment(annual, frequency=12, fee=0):
+    return annual / frequency + fee
+
+instalments = [instalment(a, f) for a, f in zip(annual, frequency)]
+monthly_total = sum([instalment(a) for a in annual])
+"""
+FAST.update({
+"instalfn": """def instalment(annual, frequency=12, fee=0):
+    return np.asarray(annual) / frequency + fee
+
+instalments = instalment(np.array(annual), np.array(frequency))
+monthly_total = instalment(np.array(annual)).sum()
+""",
+"lapsefn": """def is_lapsed(history):
+    return pd.Series(history).str.contains("MMM").to_numpy()
+
+lapsed = is_lapsed(history)
+n_lapsed = lapsed.sum()
+lost_premium = np.array(premiums)[lapsed].sum()
+""",
+"helpers": """def bmi(weight, height):
+    return np.asarray(weight) / np.asarray(height) ** 2
+
+def risk_premium(base, weight, height):
+    b = bmi(weight, height)
+    return np.asarray(base) * (1 + np.where(b < 30, 0, np.where(b < 35, 0.25, 0.5)))
+
+total = risk_premium(base, weight, height).sum()
+""",
+})
+WRONG.update({
+"instalfn": LOOP["instalfn"].replace("frequency=12", "frequency=1"),
+"lapsefn": LOOP["lapsefn"].replace('"MMM" in history', 'history.count("M") >= 3'),
+"helpers": LOOP["helpers"].replace("if b < 30:", "if b <= 30:"),
+})

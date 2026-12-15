@@ -523,13 +523,44 @@ desk("names", "Name tidy-up", 0.6, "Mixing it up: text, then a dictionary",
  "<p><code>n.split()</code> with no argument splits on any run of spaces and drops the ones at the ends; <code>\" \".join(...)</code> glues the words back with single spaces. <code>.title()</code> fixes the capitals.</p>"
  "<p>Then count the clean names in a dictionary, as in Product counts.</p>")
 
+desk("instalfn", "Instalments", 0.5, "Functions: default values for arguments",
+ "<p>Clients pay their annual premium in 1, 2, 4 or 12 instalments. Billing wants one function for it, <code>instalment(annual, frequency=12, fee=0)</code>:</p>"
+ "<ul><li>it gives back <code>annual / frequency + fee</code>;</li><li>if you leave out <code>frequency</code> it means monthly (12), and if you leave out <code>fee</code> it means no fee.</li></ul>"
+ "<p>Then use it twice: each client's instalment at their own frequency, and what the whole book would bring in each month if everyone paid monthly.</p>",
+ [["annual", "a list of annual premiums"], ["frequency", "a list of payments a year (1, 2, 4 or 12), same order"]],
+ [["instalment", "your function, with the defaults"], ["instalments", "each client's instalment at their own frequency"], ["monthly_total", "the total if everyone paid monthly with no fee"]],
+ "def instalment(annual, frequency, fee):\n    ...\n\ninstalments = []\nfor a, f in zip(annual, frequency):\n    ...\nmonthly_total = ...\n",
+ "<p>A default goes in the <code>def</code> line: <code>def instalment(annual, frequency=12, fee=0):</code>. Then <code>instalment(1200)</code> is 100, <code>instalment(1000, 4)</code> is 250, and <code>instalment(1000, 12, 5)</code> adds a R5 fee.</p>"
+ "<p>For <code>monthly_total</code>, call it with just the annual premium and let the default do the rest.</p>")
+
+desk("lapsefn", "Lapse check", 0.5, "Mixing it up: a function that answers True or False",
+ "<p>Same payment histories as Missed payments: 12 letters, <code>P</code> for paid and <code>M</code> for missed. A policy lapses if it ever missed 3 months in a row.</p>"
+ "<p>Write the rule as <code>is_lapsed(history)</code>, giving back <code>True</code> or <code>False</code> for one history. Then use it to count today's lapses and add up the premium they took with them.</p>",
+ [["history", "a list of 12-letter strings, one per policy"], ["premiums", "a list of each policy's premium, same order"]],
+ [["is_lapsed", "your function: True if a history has 3 Ms in a row"], ["n_lapsed", "how many policies lapsed"], ["lost_premium", "the premium of the lapsed policies"]],
+ "def is_lapsed(history):\n    ...\n\nn_lapsed = 0\nlost_premium = 0\nfor h, p in zip(history, premiums):\n    ...\n",
+ "<p>A comparison is already True or False, so the function can be one line: <code>return \"MMM\" in history</code>.</p>"
+ "<p>A function that answers True or False reads well in an <code>if</code>: <code>if is_lapsed(h):</code>.</p>")
+
+desk("helpers", "Underwriting helpers", 0.7, "Mixing it up: small functions that call each other",
+ "<p>Underwriting loads the premium for a high BMI. Build it from small helpers, each doing one job:</p>"
+ "<ul><li><code>bmi(weight, height)</code>: weight / height&sup2; (kg and metres);</li>"
+ "<li>a loading for that BMI: 0 under 30, 25% from 30 to under 35, 50% from 35;</li>"
+ "<li><code>risk_premium(base, weight, height)</code>: base &times; (1 + loading).</li></ul>"
+ "<p>The office tests <code>bmi</code> and <code>risk_premium</code> on its own cases (including a BMI of exactly 30), then wants today's total.</p>",
+ [["base", "a list of base premiums"], ["weight", "a list of weights in kg"], ["height", "a list of heights in metres"]],
+ [["bmi", "your function"], ["risk_premium", "your function, which uses bmi"], ["total", "the total risk premium for today"]],
+ "def bmi(weight, height):\n    ...\n\ndef loading(b):\n    ...\n\ndef risk_premium(base, weight, height):\n    ...\n\ntotal = 0\nfor b, w, h in zip(base, weight, height):\n    total = total + risk_premium(b, w, h)\n",
+ "<p>One function can call another: inside <code>risk_premium</code>, write <code>loading(bmi(weight, height))</code>. Each helper is short and easy to check on its own in the scratchpad.</p>"
+ "<p><code>**</code> is power: <code>height ** 2</code>. A BMI of exactly 30 gets the 25% loading.</p>")
+
 # The game is six stages. Get `need` tasks of a stage working, then pass its boss task, to open the next.
 STAGES = [
  {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "reconcile",
   "groups": [["Loops and running totals", ["billing", "biggest", "avgprem", "bankbal"]],
              ["if, elif and else", ["overdue", "commission", "agebands", "excess"]],
              ["Loops and conditions together", ["loyalty", "claimq", "monthend"]],
-             ["Your own functions", ["premfn", "commfn"]],
+             ["Your own functions", ["premfn", "instalfn", "commfn", "lapsefn", "helpers"]],
              ["Dictionaries", ["prodcount", "ratecard", "brokers"]],
              ["Sets", ["newclients", "crosssell", "doublepay"]],
              ["Working with text", ["polcodes", "names", "streaks"]]],
@@ -653,6 +684,9 @@ PLAIN_HINTS = {
  "newclients": ["Set maths answers each question in one line, no loop.", "len(new - old), len(old - new) and len(old & new)."],
  "crosssell": ["Set maths does it: &, | and -.", "len(l & f), len(l | f) and len(l - f)."],
  "polcodes": ["One loop that splits each code once and updates both answers.", "region, product, number = c.split(\"-\"), then an if for FUN and by_region.get(region, 0) + 1."],
+ "instalfn": ["A list comprehension calls the function once per client in one line.", "instalments = [instalment(a, f) for a, f in zip(annual, frequency)], and monthly_total = sum(annual) / 12 gives the same total."],
+ "lapsefn": ["Make the function one line, and let a list comprehension do the counting.", "return \"MMM\" in history; then lapsed = [is_lapsed(h) for h in history] and sum(lapsed)."],
+ "helpers": ["Keep each helper to a single return line.", "loading can be one line too: return 0 if b < 30 else 0.25 if b < 35 else 0.5."],
  "names": ["One loop: tidy, then count in a dictionary.", "clean = \" \".join(n.split()).title(), then counts[clean] = counts.get(clean, 0) + 1."],
 }
 
@@ -680,6 +714,9 @@ GOLD_HINTS = {
  "newclients": ["np.isin asks 'is this in that list?' for every item at once.", "stays = np.isin(yesterday, today); the rest comes from counting and subtracting."],
  "crosssell": ["np.isin gives the overlap in one call.", "n_both = np.isin(life, funeral).sum(); the other two come from lengths."],
  "polcodes": ["pandas .str.split can split every code into columns at once.", "pd.Series(codes).str.split(\"-\", expand=True) gives a column per part."],
+ "instalfn": ["Write the function so it works on a whole array, then call it once for each answer.", "return np.asarray(annual) / frequency + fee works on one number and on arrays."],
+ "lapsefn": ["Let the function take the whole list and answer for every policy at once.", "pd.Series(history).str.contains(\"MMM\").to_numpy() gives a mask you can count and use to pick premiums."],
+ "helpers": ["Make the helpers work on whole arrays, so one call does the book.", "bmi returns np.asarray(weight) / np.asarray(height) ** 2, and np.where picks the loading for every BMI at once."],
  "names": ["pandas .str methods tidy every name at once.", "s.str.split().str.join(\" \").str.title(), then .nunique() and .value_counts().idxmax()."],
  "outliers": ["Every step is one numpy call: filter, mean, std, compare.", "real = amount[amount > 0], then the cut-off, then one mask for the flags."],
  "debitrun": ["Three masks and one np.minimum do the whole run.", "ok = ~np.isnan(premium); manual = ok & (bounced >= 2); go = ok & ~manual. Then pick amounts with each mask."],

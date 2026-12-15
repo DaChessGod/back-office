@@ -534,6 +534,56 @@
    "stage": 0
   },
   {
+   "id": "instalfn",
+   "name": "Instalments",
+   "rate": 0.5,
+   "teaches": "Functions: default values for arguments",
+   "brief": "<p>Clients pay their annual premium in 1, 2, 4 or 12 instalments. Billing wants one function for it, <code>instalment(annual, frequency=12, fee=0)</code>:</p><ul><li>it gives back <code>annual / frequency + fee</code>;</li><li>if you leave out <code>frequency</code> it means monthly (12), and if you leave out <code>fee</code> it means no fee.</li></ul><p>Then use it twice: each client's instalment at their own frequency, and what the whole book would bring in each month if everyone paid monthly.</p>",
+   "inbox": [
+    [
+     "annual",
+     "a list of annual premiums"
+    ],
+    [
+     "frequency",
+     "a list of payments a year (1, 2, 4 or 12), same order"
+    ]
+   ],
+   "produce": [
+    [
+     "instalment",
+     "your function, with the defaults"
+    ],
+    [
+     "instalments",
+     "each client's instalment at their own frequency"
+    ],
+    [
+     "monthly_total",
+     "the total if everyone paid monthly with no fee"
+    ]
+   ],
+   "starter": "def instalment(annual, frequency, fee):\n    ...\n\ninstalments = []\nfor a, f in zip(annual, frequency):\n    ...\nmonthly_total = ...\n",
+   "hint": "<p>A default goes in the <code>def</code> line: <code>def instalment(annual, frequency=12, fee=0):</code>. Then <code>instalment(1200)</code> is 100, <code>instalment(1000, 4)</code> is 250, and <code>instalment(1000, 12, 5)</code> adds a R5 fee.</p><p>For <code>monthly_total</code>, call it with just the annual premium and let the default do the rest.</p>",
+   "solution": "def instalment(annual, frequency=12, fee=0):\n    return np.asarray(annual) / frequency + fee\n\ninstalments = instalment(np.array(annual), np.array(frequency))\nmonthly_total = instalment(np.array(annual)).sum()\n",
+   "plain": "def instalment(annual, frequency=12, fee=0):\n    return annual / frequency + fee\n\ninstalments = [instalment(a, f) for a, f in zip(annual, frequency)]\nmonthly_total = sum([instalment(a) for a in annual])\n",
+   "gold": 8,
+   "gold_hints": [
+    "Write the function so it works on a whole array, then call it once for each answer.",
+    "return np.asarray(annual) / frequency + fee works on one number and on arrays."
+   ],
+   "eff_plain": [
+    3.0,
+    5.0
+   ],
+   "plain_hints": [
+    "A list comprehension calls the function once per client in one line.",
+    "instalments = [instalment(a, f) for a, f in zip(annual, frequency)], and monthly_total = sum(annual) / 12 gives the same total."
+   ],
+   "rows_kind": "all",
+   "stage": 0
+  },
+  {
    "id": "commfn",
    "name": "Commission function",
    "rate": 0.6,
@@ -575,6 +625,110 @@
    "plain_hints": [
     "Write the rule in one return line with min() and max(), so each call costs two ticks.",
     "return 0.10 * min(p, 5000) + 0.05 * max(p - 5000, 0), then a list comprehension for commissions."
+   ],
+   "rows_kind": "all",
+   "stage": 0
+  },
+  {
+   "id": "lapsefn",
+   "name": "Lapse check",
+   "rate": 0.5,
+   "teaches": "Mixing it up: a function that answers True or False",
+   "brief": "<p>Same payment histories as Missed payments: 12 letters, <code>P</code> for paid and <code>M</code> for missed. A policy lapses if it ever missed 3 months in a row.</p><p>Write the rule as <code>is_lapsed(history)</code>, giving back <code>True</code> or <code>False</code> for one history. Then use it to count today's lapses and add up the premium they took with them.</p>",
+   "inbox": [
+    [
+     "history",
+     "a list of 12-letter strings, one per policy"
+    ],
+    [
+     "premiums",
+     "a list of each policy's premium, same order"
+    ]
+   ],
+   "produce": [
+    [
+     "is_lapsed",
+     "your function: True if a history has 3 Ms in a row"
+    ],
+    [
+     "n_lapsed",
+     "how many policies lapsed"
+    ],
+    [
+     "lost_premium",
+     "the premium of the lapsed policies"
+    ]
+   ],
+   "starter": "def is_lapsed(history):\n    ...\n\nn_lapsed = 0\nlost_premium = 0\nfor h, p in zip(history, premiums):\n    ...\n",
+   "hint": "<p>A comparison is already True or False, so the function can be one line: <code>return \"MMM\" in history</code>.</p><p>A function that answers True or False reads well in an <code>if</code>: <code>if is_lapsed(h):</code>.</p>",
+   "solution": "def is_lapsed(history):\n    return pd.Series(history).str.contains(\"MMM\").to_numpy()\n\nlapsed = is_lapsed(history)\nn_lapsed = lapsed.sum()\nlost_premium = np.array(premiums)[lapsed].sum()\n",
+   "plain": "def is_lapsed(history):\n    return \"MMM\" in history\n\nn_lapsed = 0\nlost_premium = 0\nfor h, p in zip(history, premiums):\n    if is_lapsed(h):\n        n_lapsed = n_lapsed + 1\n        lost_premium = lost_premium + p\n",
+   "gold": 8,
+   "gold_hints": [
+    "Let the function take the whole list and answer for every policy at once.",
+    "pd.Series(history).str.contains(\"MMM\").to_numpy() gives a mask you can count and use to pick premiums."
+   ],
+   "eff_plain": [
+    1.11,
+    3.1096
+   ],
+   "plain_hints": [
+    "Make the function one line, and let a list comprehension do the counting.",
+    "return \"MMM\" in history; then lapsed = [is_lapsed(h) for h in history] and sum(lapsed)."
+   ],
+   "rows_kind": "all",
+   "stage": 0
+  },
+  {
+   "id": "helpers",
+   "name": "Underwriting helpers",
+   "rate": 0.7,
+   "teaches": "Mixing it up: small functions that call each other",
+   "brief": "<p>Underwriting loads the premium for a high BMI. Build it from small helpers, each doing one job:</p><ul><li><code>bmi(weight, height)</code>: weight / height&sup2; (kg and metres);</li><li>a loading for that BMI: 0 under 30, 25% from 30 to under 35, 50% from 35;</li><li><code>risk_premium(base, weight, height)</code>: base &times; (1 + loading).</li></ul><p>The office tests <code>bmi</code> and <code>risk_premium</code> on its own cases (including a BMI of exactly 30), then wants today's total.</p>",
+   "inbox": [
+    [
+     "base",
+     "a list of base premiums"
+    ],
+    [
+     "weight",
+     "a list of weights in kg"
+    ],
+    [
+     "height",
+     "a list of heights in metres"
+    ]
+   ],
+   "produce": [
+    [
+     "bmi",
+     "your function"
+    ],
+    [
+     "risk_premium",
+     "your function, which uses bmi"
+    ],
+    [
+     "total",
+     "the total risk premium for today"
+    ]
+   ],
+   "starter": "def bmi(weight, height):\n    ...\n\ndef loading(b):\n    ...\n\ndef risk_premium(base, weight, height):\n    ...\n\ntotal = 0\nfor b, w, h in zip(base, weight, height):\n    total = total + risk_premium(b, w, h)\n",
+   "hint": "<p>One function can call another: inside <code>risk_premium</code>, write <code>loading(bmi(weight, height))</code>. Each helper is short and easy to check on its own in the scratchpad.</p><p><code>**</code> is power: <code>height ** 2</code>. A BMI of exactly 30 gets the 25% loading.</p>",
+   "solution": "def bmi(weight, height):\n    return np.asarray(weight) / np.asarray(height) ** 2\n\ndef risk_premium(base, weight, height):\n    b = bmi(weight, height)\n    return np.asarray(base) * (1 + np.where(b < 30, 0, np.where(b < 35, 0.25, 0.5)))\n\ntotal = risk_premium(base, weight, height).sum()\n",
+   "plain": "def bmi(weight, height):\n    return weight / height ** 2\n\ndef loading(b):\n    if b < 30:\n        return 0\n    elif b < 35:\n        return 0.25\n    else:\n        return 0.5\n\ndef risk_premium(base, weight, height):\n    return base * (1 + loading(bmi(weight, height)))\n\ntotal = 0\nfor b, w, h in zip(base, weight, height):\n    total = total + risk_premium(b, w, h)\n",
+   "gold": 9,
+   "gold_hints": [
+    "Make the helpers work on whole arrays, so one call does the book.",
+    "bmi returns np.asarray(weight) / np.asarray(height) ** 2, and np.where picks the loading for every BMI at once."
+   ],
+   "eff_plain": [
+    0.0,
+    6.34
+   ],
+   "plain_hints": [
+    "Keep each helper to a single return line.",
+    "loading can be one line too: return 0 if b < 30 else 0.25 if b < 35 else 0.5."
    ],
    "rows_kind": "all",
    "stage": 0
@@ -2305,7 +2459,10 @@
      "Your own functions",
      [
       "premfn",
-      "commfn"
+      "instalfn",
+      "commfn",
+      "lapsefn",
+      "helpers"
      ]
     ],
     [
@@ -2347,7 +2504,10 @@
     "claimq",
     "monthend",
     "premfn",
+    "instalfn",
     "commfn",
+    "lapsefn",
+    "helpers",
     "prodcount",
     "ratecard",
     "brokers",
@@ -2795,6 +2955,36 @@
   "crisis_gap_min": 5
  },
  "lessons": {
+  "instalfn": [
+   {
+    "title": "Default values",
+    "body": "<p>An argument can have a <b>default</b>: a value it takes when the caller leaves it out. Put it in the <code>def</code> line with <code>=</code>.</p><p>Arguments with defaults go after the ones without. You can still pass them by name to be clear: <code>instalment(1000, fee=5)</code>.</p>",
+    "example": "def per(cover, unit=1000):\n    return cover / unit\n\nprint(per(250_000))\nprint(per(250_000, 100))\nper(250_000, unit=1_000_000)\n",
+    "task": "<p>Write <code>yearly(monthly, months=12)</code> that gives back <code>monthly * months</code>.</p>",
+    "check": "yearly(100) == 1200 and yearly(100, 6) == 600",
+    "answer": "def yearly(monthly, months=12):\n    return monthly * months"
+   },
+   {
+    "title": "Now the task",
+    "body": "<p><code>instalment</code> has two defaults: <code>frequency=12</code> and <code>fee=0</code>. The office calls it with one, two and three arguments, so all three must work.</p>",
+    "example": "print(annual[:4])\nprint(frequency[:4])\n"
+   }
+  ],
+  "helpers": [
+   {
+    "title": "Functions that use functions",
+    "body": "<p>Big rules are easier to get right as small functions that each do one job. One function can call another, and you can test each piece on its own.</p>",
+    "example": "def per_thousand(cover):\n    return cover / 1000\n\ndef funeral_premium(cover):\n    return per_thousand(cover) * 4.5\n\nfuneral_premium(20_000)\n",
+    "task": "<p>Write <code>square(x)</code>, then <code>area(side)</code> that uses <code>square</code> and adds 1 (so <code>area(3)</code> is 10).</p>",
+    "check": "square(4) == 16 and area(3) == 10",
+    "answer": "def square(x):\n    return x * x\n\ndef area(side):\n    return square(side) + 1"
+   },
+   {
+    "title": "Now the task",
+    "body": "<p>Write <code>bmi</code> and a <code>loading</code> helper first, and check each in the scratchpad (<code>bmi(80, 2.0)</code> should be 20). Then <code>risk_premium</code> just puts them together.</p>",
+    "example": "print(weight[:3])\nprint(height[:3])\n"
+   }
+  ],
   "premfn": [
    {
     "title": "def and return",
