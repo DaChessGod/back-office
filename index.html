@@ -1541,6 +1541,12 @@ const starsHtml = id => {
   const lab = `${n} of 3 stars${n ? ": " + STARS.filter(k => t[k]).map(k => STAR[k]).join(", ") : ""}${up ? ". Can improve with numpy" : ""}`;
   return `<span class="stars" role="img" aria-label="${lab}" title="${lab}">${STARS.map(k => `<i class="${t[k] ? "on" : ""}">&#9733;</i>`).join("")}${up ? `<b aria-hidden="true">&#8593;</b>` : ""}</span>`;
 };
+// Shop perks: each owned perk changes one number in the office's economy.
+const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null && save.owned[it.id])
+  .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
+const wage = () => E.wage * perk("wage", 1);
+const dayBase = () => Math.round(E.day_ms * perk("day", 1));
+const closing = () => perk("closing", 100000);
 const fee = (d, rows) => Math.round(DESKS[d].rate * rows * (starCount(d) === 3 ? perk("gold_fee", 1) : 1));
 const dayFee = d => fee(d, rowsFor(d, save.book));
 const stageNeed = it => { const m = /^stage:(\d+)$/.exec(it.needs || ""); return m ? +m[1] - 1 : null; };
