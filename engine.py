@@ -411,9 +411,11 @@ def _make_more(desk, day, n, event, rng, erng, m, q, qs):
     if desk == "brokers":
         who = [str(b) for b in rng.choice(BROKERS, m, p=[0.2, 0.17, 0.15, 0.13, 0.11, 0.1, 0.08, 0.06])]
         prem = [float(p) for p in np.round(rng.lognormal(np.log(3500), 0.6, m), 2)]
-        import pandas as pd
-        g = pd.Series(prem).groupby(who).sum()
-        return {"broker": who, "premiums": prem}, {"by_broker": g, "top_broker": str(g.idxmax())}
+        g = {}
+        for b, p in zip(who, prem):
+            g[b] = g.get(b, 0.0) + p
+        g = dict(sorted(g.items()))
+        return {"broker": who, "premiums": prem}, {"by_broker": g, "top_broker": str(_top(g))}
     if desk == "doublepay":
         k = max(5, m // 12)
         base = [f"P{i:05d}" for i in rng.choice(np.arange(1, 4 * m + 1), m, replace=False)]
@@ -595,9 +597,22 @@ def _messy(rng, name):
     return " " * int(rng.integers(0, 3)) + s + " " * int(rng.integers(0, 3))
 
 
+def _tally(items):
+    """How often each item appears, in order of first appearance (a plain dict, no pandas)."""
+    out = {}
+    for x in items:
+        out[x] = out.get(x, 0) + 1
+    return out
+
+
+def _top(d):
+    """The key with the biggest value; ties go to the first one."""
+    return max(d, key=d.get)
+
+
 def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
-    """Practice tasks: more goes at each idea, in new office situations."""
-    import pandas as pd
+    """Practice tasks: more goes at each idea, in new office situations.
+    Stage 1 runs before pandas is loaded, so these generators stick to numpy and plain Python."""
     if desk == "avgprem":
         prem = [float(p) for p in np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 + 600, 2)]
         return {"premiums": prem}, {"average": sum(prem) / len(prem), "smallest": min(prem)}
@@ -653,8 +668,10 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         return {"premiums": prem}, {"commission_on": cases, "commissions": c, "top": float(c.max())}
     if desk == "prodcount":
         prods = [str(p) for p in rng.choice(PRODUCTS, m, p=[0.42, 0.28, 0.18, 0.12])]
-        s = pd.Series(prods).value_counts()
-        return {"products": prods}, {"counts": s, "most_common": str(s.idxmax())}
+        s = _tally(prods)
+        if sorted(s.values())[-1:] == sorted(s.values())[-2:-1]:   # no ties for the top spot
+            prods.append(_top(s)); s = _tally(prods)
+        return {"products": prods}, {"counts": s, "most_common": str(_top(s))}
     if desk == "ratecard":
         base = {"Funeral": 4.5, "Life": 1.8, "Disability": 2.6, "Dread disease": 3.9}
         rates = {k: float(np.round(v * rng.uniform(0.9, 1.1), 2)) for k, v in base.items()}
@@ -685,7 +702,7 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         reg = rng.choice(REGION_CODES, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
         prod = rng.choice(PRODUCT_CODES, m, p=[0.4, 0.3, 0.18, 0.12])
         codes = [f"{r}-{p}-{int(k):06d}" for r, p, k in zip(reg, prod, rng.integers(1, 999_999, m))]
-        by = pd.Series([c.split("-")[0] for c in codes]).value_counts()
+        by = _tally([c.split("-")[0] for c in codes])
         return {"codes": codes}, {"n_funeral": sum(c.split("-")[1] == "FUN" for c in codes), "by_region": by}
     if desk == "names":
         people = [f"{f} {l}" for f in FIRST for l in LAST]
@@ -694,12 +711,12 @@ def _make_practice(desk, day, n, event, rng, erng, m, q, qs):
         w = 1 / (np.arange(k) + 1) ** 0.9
         idx = rng.choice(k, m, p=w / w.sum())
         clean = [people[pick[i]] for i in idx]
-        counts = pd.Series(clean).value_counts()
-        if len(counts) > 1 and counts.iloc[0] == counts.iloc[1]:
-            clean.append(counts.index[0])
+        counts = _tally(clean)
+        if sorted(counts.values())[-1:] == sorted(counts.values())[-2:-1]:   # no ties for the top spot
+            clean.append(_top(counts))
         names = [_messy(erng, c) for c in clean]
-        s = pd.Series(clean).value_counts()
-        return {"names": names}, {"n_unique": int(len(s)), "most_common": str(s.idxmax())}
+        s = _tally(clean)
+        return {"names": names}, {"n_unique": int(len(s)), "most_common": str(_top(s))}
     if desk == "instalfn":
         annual = [float(x) for x in np.round(rng.lognormal(np.log(4000), 0.6, m), 2)]
         freq = [int(f) for f in rng.choice(FREQS, m, p=[0.15, 0.1, 0.25, 0.5])]
@@ -834,24 +851,31 @@ def check_arr(ns, name, exp):
 
 
 def check_series(ns, name, exp):
-    import pandas as pd
     m = _missing(ns, name)
     if m:
         return False, m
     v = ns[name]
-    if isinstance(v, dict):
-        v = pd.Series(v)
-    if isinstance(v, pd.DataFrame):
-        if v.shape[1] != 1:
-            return False, f"`{name}` is a table with {v.shape[1]} columns. Pick out the one column you want."
-        v = v.iloc[:, 0]
-    if not isinstance(v, pd.Series):
-        return False, f"`{name}` should be a Series (or dict), but it's a {type(v).__name__}."
-    try:
-        v = v.astype(float)
-    except Exception:
-        return False, f"`{name}` should hold numbers."
-    got = {str(k): x for k, x in v.items()}
+    if isinstance(v, dict):   # stage 1 answers are dicts, and pandas may not be loaded yet
+        try:
+            got = {str(k): float(x) for k, x in v.items()}
+        except Exception:
+            return False, f"`{name}` should hold numbers."
+    else:
+        try:
+            import pandas as pd
+        except ImportError:
+            return False, f"`{name}` should be a dict, but it's a {type(v).__name__}."
+        if isinstance(v, pd.DataFrame):
+            if v.shape[1] != 1:
+                return False, f"`{name}` is a table with {v.shape[1]} columns. Pick out the one column you want."
+            v = v.iloc[:, 0]
+        if not isinstance(v, pd.Series):
+            return False, f"`{name}` should be a Series (or dict), but it's a {type(v).__name__}."
+        try:
+            v = v.astype(float)
+        except Exception:
+            return False, f"`{name}` should hold numbers."
+        got = {str(k): x for k, x in v.items()}
     want = {str(k): x for k, x in exp.items()}
     if set(got) != set(want):
         return False, (f"`{name}` has labels {sorted(got)[:8]}, but the books expect "

@@ -27,10 +27,11 @@ Files:
 - engine.py: the Python engine (runs in Pyodide and locally): daily inboxes, events, tick counting, checks, scratchpad, charts.
 - make_desks.py: the desks, stages, events and economy. Run it to write desks.json.
 - lessons.py: the lesson steps for each desk. tests/test_lessons.py runs every example, answer and check.
+- tests/test_no_pandas.py: runs stages 1 to 3 with pandas blocked, as the browser does before stage 4 loads it.
 - app.html: the page template. build.py inlines engine.py + desks.json into index.html.
 - tests/solutions.py: loop, fast, wrong, plain and crisis-proof scripts for every task. tests/test_desks.py checks them all.
 - v1/, v2.1/, v3/: earlier versions, kept for reference.
 - Browser test (jsdom): /home/user/jt/run5.mjs, not kept in this folder.
 
-Rebuild: python make_desks.py && python build.py && python tests/test_desks.py && python tests/test_lessons.py
+Rebuild: python make_desks.py && python build.py && python tests/test_desks.py && python tests/test_lessons.py && python tests/test_no_pandas.py
 Live at https://dachessgod.github.io/back-office/ (repo DaChessGod/back-office, index.html copied in).

@@ -1,6 +1,8 @@
 """Runs every lesson step: the example must run, the check must fail before the answer and pass after it.
 Each step runs with the tools its stage has, so stage 1 lessons must work in plain Python."""
 import json, sys, os
+if os.environ.get("NOPANDAS"):   # as in the browser before stage 4: pandas isn't loaded at all
+    sys.modules["pandas"] = None; sys.modules["matplotlib"] = None
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, here)
 import engine
@@ -16,6 +18,8 @@ for i, (sid, intro) in enumerate(INTROS.items()):
     k = [s["id"] for s in data["stages"]].index(sid)
     assert stage_of[intro["desk"]] == k, sid
     runs.append((intro["desk"], intro["steps"], tools_of[k]))
+if os.environ.get("NOPANDAS"):
+    runs = [r for r in runs if "pandas" not in r[2]]
 for desk, steps, tools in runs:
     assert desk in engine.DESKS, desk
     for n in (300, 3000, 30000):
