@@ -41,6 +41,7 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800;lett
 .hud .grow{flex:1}
 .hud .gain{color:#9fdcaa}.hud .gain.neg{color:#ff9b86}
 #shift{min-width:170px}
+#newgame{background:transparent;color:var(--band-ink);border-color:#8a8378;min-height:44px}
 main.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-top:18px;padding-bottom:40px}
 @media(min-width:980px){main.wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 .col{display:grid;gap:18px;align-content:start}
@@ -159,6 +160,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1280px;mar
    <div><div class="lab">Book</div><div class="val" id="hbook">300 policies</div></div>
    <div><div class="lab">Last day</div><div class="val" id="hlast">none yet</div></div>
    <span class="grow"></span>
+   <button id="newgame" class="slim">New game</button>
    <button class="go" id="shift">Start the shift</button>
   </div>
  </div>
@@ -787,7 +789,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fresh = () => ({v: 2, money: E.start_money, day: 0, book: E.start_book, owned: {billing: true}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, lopen: {}, lpass: {}});
 let save = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.v === 2) save = Object.assign(fresh(), s); } catch (e) {}
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+let newGame = false;
+const persist = () => { if (newGame) return; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const owns = id => !!save.owned[id];
 const tools = () => ["numpy", "pandas"].filter(owns).join(",");
 const deskList = () => ORDER.filter(owns);
@@ -1397,6 +1400,14 @@ $("peek").onclick = () => {
   $("sol").innerHTML = `<p><b>One fast way.</b> Read it, then try typing it yourself rather than pasting it.</p><pre><code>${esc(d.solution)}</code></pre>`;
   $("sol").hidden = !$("sol").hidden;
   renderPeek();
+};
+$("newgame").onclick = () => {
+  if (busy) return;
+  if (!confirm("Start a new game? This wipes your money, desks, shop purchases, lesson progress and saved code in this browser. It can't be undone.")) return;
+  if (shiftOn) stopShift();
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  save = fresh(); newGame = true;
+  location.reload();
 };
 $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; persist(); };
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d); });
