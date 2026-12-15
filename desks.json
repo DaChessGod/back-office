@@ -5911,7 +5911,7 @@
    "needs": "stage:2",
    "line": "brokers",
    "factor": 1.5,
-   "blurb": "An independent broker network moves its new business and commission runs onto your desks. Every brokers task gets half as many rows again, so it earns that much more and its loops run that much longer. Brokers tasks also join the month-end rush."
+   "blurb": "An independent broker network moves its new business and commission runs onto your desks. Every task on the brokers line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush."
   },
   {
    "id": "acq_brokers2",
@@ -5922,7 +5922,7 @@
    "needs": "stage:4",
    "line": "brokers",
    "factor": 2.0,
-   "blurb": "Every brokers task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Brokers tasks also join the month-end rush.",
+   "blurb": "Every task on the brokers line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
    "after": "acq_brokers1"
   },
   {
@@ -5934,7 +5934,7 @@
    "needs": "stage:3",
    "line": "pensions",
    "factor": 1.5,
-   "blurb": "You take on the administration of a retirement fund: member records, valuations and benefit statements. Every pensions task gets half as many rows again, so it earns that much more and its loops run that much longer. Pensions tasks also join the month-end rush."
+   "blurb": "You take on the administration of a retirement fund: member records, valuations and benefit statements. Every task on the pensions line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush."
   },
   {
    "id": "acq_pensions2",
@@ -5945,7 +5945,7 @@
    "needs": "stage:5",
    "line": "pensions",
    "factor": 2.0,
-   "blurb": "Every pensions task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Pensions tasks also join the month-end rush.",
+   "blurb": "Every task on the pensions line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
    "after": "acq_pensions1"
   },
   {
@@ -5957,7 +5957,7 @@
    "needs": "stage:3",
    "line": "group",
    "factor": 1.5,
-   "blurb": "Employers move their staff cover to you, scheme by scheme. Every group schemes task gets half as many rows again, so it earns that much more and its loops run that much longer. Group schemes tasks also join the month-end rush.",
+   "blurb": "Employers move their staff cover to you, scheme by scheme. Every task on the group schemes line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
    "boss": "groupcover"
   },
   {
@@ -5969,7 +5969,7 @@
    "needs": "stage:6",
    "line": "group",
    "factor": 2.0,
-   "blurb": "Every group schemes task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Group schemes tasks also join the month-end rush.",
+   "blurb": "Every task on the group schemes line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
    "after": "acq_group1"
   },
   {
@@ -5981,7 +5981,7 @@
    "needs": "stage:5",
    "line": "reinsurance",
    "factor": 1.5,
-   "blurb": "Smaller insurers cede part of their risk to you, with bordereaux and recoveries to match. Every reinsurance task gets half as many rows again, so it earns that much more and its loops run that much longer. Reinsurance tasks also join the month-end rush.",
+   "blurb": "Smaller insurers cede part of their risk to you, with bordereaux and recoveries to match. Every task on the reinsurance line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
    "boss": "bordereau"
   },
   {
@@ -5993,7 +5993,7 @@
    "needs": "stage:7",
    "line": "reinsurance",
    "factor": 2.0,
-   "blurb": "Every reinsurance task gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Reinsurance tasks also join the month-end rush.",
+   "blurb": "Every task on the reinsurance line gets twice its usual rows (up from one and a half times), so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
    "after": "acq_reinsurance1"
   }
  ],

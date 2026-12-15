@@ -1245,7 +1245,7 @@ async function tryPortfolio(id) {
   const days = gain > 0 ? Math.ceil(it.price / gain) : null;
   say(`Try ${it.name}`, `<p>Tomorrow's inbox (day ${num(day)}) for your working ${esc(line.toLowerCase())} tasks, as they are now and with the portfolio:</p>`
     + `<table class="evhist"><thead><tr><th>Task</th><th>Now</th><th>With it</th></tr></thead><tbody>${rows}</tbody></table>`
-    + `<p>After wages that's ${gain >= 0 ? "+" : ""}${rand(Math.round(gain))} a shift day${days ? `, so it pays for itself in about ${num(days)} shift days at this book` : ""}.</p>`
+    + `<p>After wages that's ${gain >= 0 ? "+" : ""}${rand(Math.round(gain))} a shift day${days ? `, so it pays for itself in about ${num(days)} shift days at this book` : ""}.${days > 400 && save.book < 30000 ? " Its price is set for a bigger book than yours, so it pays back much faster once your book grows." : ""}</p>`
     + (jams.length ? `<p><b>${esc(jams.join(", "))}</b> would jam with the extra rows. Fix ${jams.length > 1 ? "those scripts" : "that script"} first, or the fines eat the gain.</p>` : "")
     + (close.length ? `<p>${esc(close.join(", "))} would use more than 80% of closing time (${num(closing())} ticks), so a crisis or a month-end could tip ${close.length > 1 ? "them" : "it"} over.</p>` : "")
     + `<p>Nothing has changed yet. The month-end rush would also reach these tasks.</p>`, jams.length > 0);
