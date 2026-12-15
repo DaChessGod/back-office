@@ -44,6 +44,18 @@ header{background:var(--band);color:var(--band-ink)}
 .stats .val{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 .stats .money{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
 .stats .gain{color:#9fdcaa}.stats .gain.neg{color:#ff9b86}
+.stats .bank{cursor:pointer}
+.stats .bank:hover,.stats .bank:focus-visible{background:rgba(255,255,255,.16)}
+.stats .bank .caret{font-size:10px;opacity:.7}
+.stats .flow{font-size:12px;color:#c9d7ea;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font-variant-numeric:tabular-nums}
+.stats .flow .pos{color:#a6f0b4;font-weight:700}.stats .flow .neg{color:#ffb3a3;font-weight:700}
+.mlogpop{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:330px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:10px 12px;cursor:default;text-align:left}
+.mlogpop>b{font-size:14px}
+.mlogpop ul{list-style:none;margin:6px 0;padding:0;font-size:13.5px}
+.mlogpop li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mlogpop li:first-child{border-top:0}
+.mlogpop li .pos{color:var(--good);font-weight:600}.mlogpop li .neg{color:var(--brick);font-weight:600}
+.mlogpop li small{color:var(--soft);display:block;font-size:12px}
 .acts{display:flex;gap:8px}
 #shift{min-width:150px}
 #newgame,#tourb{background:transparent;color:var(--band-ink);border-color:#6f86a6}
@@ -190,7 +202,7 @@ body.focus .side{display:none}
 body.focus .app{grid-template-columns:minmax(0,1fr)}
 body.focus .right{grid-column:auto}
 @media(min-width:1260px){body.focus .app{grid-template-columns:minmax(0,2fr) minmax(0,3fr);max-width:1700px}
- body.focus .CodeMirror{height:min(50vh,520px)}}
+}
 #focusb[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 
 /* panes and tabs */
@@ -255,7 +267,7 @@ textarea.code{display:block;width:100%;border:0;background:var(--code);color:var
 .lprog button.c{background:var(--accent);border-color:var(--accent);color:#fff}
 .lprog button.c .nm{display:inline}
 .lprog button .nm{display:none;font-weight:600;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lprog button.q::after{content:"?";font-size:11px;opacity:.8}
+.lprog button.q::after{content:"";width:6px;height:6px;border-radius:3px;background:var(--accent);opacity:.7}
 .lprog button:disabled{cursor:default;opacity:.55}
 .lnext-up{font-size:13px;color:var(--soft)}
 .lnext-up b{color:var(--ink);font-weight:600}
@@ -451,11 +463,12 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
  <div class="top">
   <div class="brand"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="22" height="26" rx="3" fill="#2a5fa8"/><rect x="7" y="4" width="22" height="26" rx="3" fill="#3f7fd6"/><rect x="11" y="1" width="22" height="26" rx="3" fill="#e8f0fa"/><path d="M15 8h14M15 12h14M15 16h9" stroke="#3f7fd6" stroke-width="2" stroke-linecap="round"/><circle cx="27" cy="21" r="4.5" fill="none" stroke="#6fcf7f" stroke-width="2"/><path d="M25 21l1.5 1.5 3-3" stroke="#6fcf7f" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><div class="bt"><b>Back Office</b><span class="status"><span class="dot" id="dot"></span><span id="status">Opening the office: loading Python</span></span></div></div>
   <div class="stats">
-   <div class="bank" id="bankbox"><span class="lab">Bank</span><span class="money" id="money">R0</span></div>
-   <div><span class="lab">Stage</span><span class="val" id="hstage">1 of 6</span></div>
+   <div class="bank" id="bankbox" role="button" tabindex="0" aria-expanded="false" aria-controls="mlogpop" title="Click to see recent income and spending"><span class="lab">Bank <span class="caret" aria-hidden="true">&#9662;</span></span><span class="money" id="money">R0</span><span class="flow" id="hflow">No money moved yet</span>
+    <div class="mlogpop" id="mlogpop" hidden><b>Recent money</b><ul id="mlog"></ul><p class="small">Fees, wages and fines come in each shift day. The Floor tab has the full day-by-day ledger.</p></div></div>
+   <div title="The furthest stage you've opened"><span class="lab">Unlocked through</span><span class="val" id="hstage">Stage 1 of 6</span></div>
    <div><span class="lab">Day</span><span class="val" id="hday">0</span></div>
    <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
-   <div><span class="lab">Last day</span><span class="val" id="hlast">none yet</span></div>
+   <div title="Net result of the last shift day: fees in, minus wages, fines and contract changes"><span class="lab">Last shift result</span><span class="val" id="hlast">none yet</span></div>
   </div>
   <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop<span class="bd" id="cbadge"></span></button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="focusb" class="slim" aria-pressed="false" title="Hide the task list so the lesson and your script get the room. Press again, or F9, to bring the list back">Focus</button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
  </div>
@@ -4633,7 +4646,7 @@ function sign(id) {
   const c = CMAP[id];
   if (!c || held()[id] || openCount() < c.opens || signBlock(c) || save.money < signFee(c)) return;
   const price = signFee(c);
-  save.money -= price;
+  save.money -= price; why(`Signed ${c.name}`);
   held()[id] = {since: save.day, paid: 0, days: 0, missed: 0};
   if (c.rule === "monthend") held()[id].next = save.day + E.monthend_every;
   persist(); renderHud(); renderContracts();
@@ -4807,10 +4820,22 @@ function setStatus(text, state) { $("status").textContent = text; $("dot").class
 
 /* ------------------------------------------------------------ rendering */
 // The bank figure rolls to its new value, and a small +R or −R floats off it.
-let shownMoney = null, moneyAnim = 0;
+let shownMoney = null, moneyAnim = 0, moneyWhy = "";
+// Say what the next change to the bank is for, so the Bank box can list it.
+const why = label => { moneyWhy = label; };
+function renderFlow() {
+  const log = save.mlog || [], f = $("hflow"), sign = a => `<span class="${a < 0 ? "neg" : "pos"}">${a < 0 ? "−" : "+"}${rand(Math.abs(a))}</span>`;
+  f.innerHTML = log.length ? `${sign(log[0].a)} ${esc(log[0].w)}` : "No money moved yet";
+  $("mlog").innerHTML = log.length ? log.map(e => `<li><span>${esc(e.w)}<small>Day ${num(e.day)}</small></span>${sign(e.a)}</li>`).join("") : `<li><span>Nothing yet this game.</span><span></span></li>`;
+}
 function showMoney() {
   const el = $("money"), to = save.money, from = shownMoney;
   shownMoney = to;
+  if (from != null && Math.abs(to - from) >= 0.5) {
+    save.mlog = [{a: Math.round((to - from) * 100) / 100, w: moneyWhy || (to > from ? "Income" : "Spent"), day: save.day}, ...(save.mlog || [])].slice(0, 12);
+    persist();
+  }
+  moneyWhy = ""; renderFlow();
   if (from == null || reduce || Math.abs(to - from) < 0.5) { el.textContent = rand(to); return; }
   const d = to - from, box = $("bankbox"), f = document.createElement("span");
   f.className = "flt " + (d < 0 ? "neg" : "pos"); f.textContent = (d < 0 ? "−" : "+") + rand(Math.abs(d));
@@ -4841,7 +4866,7 @@ function renderHud(last) {
   showMoney();
   $("hday").textContent = num(save.day);
   $("hbook").textContent = num(save.book) + " policies";
-  $("hstage").textContent = save.won ? "All done" : `${openCount()} of ${STAGES.length}`;
+  $("hstage").textContent = save.won ? "All done" : `Stage ${openCount()} of ${STAGES.length}`;
   if (last != null) { $("hlast").textContent = (last >= 0 ? "+" : "") + rand(last); $("hlast").className = "val gain" + (last < 0 ? " neg" : ""); }
 }
 
@@ -5297,7 +5322,7 @@ function switchModel(id) {
   const m = MODELMAP[id], price = modelPrice();
   if (shiftOn) { say("The shift is running", "<p>Pause the shift first, then switch.</p>"); showRight("result"); return; }
   if (!m || busy || !modelOpen() || id === curModelId() || save.day < modelLockedTo() || save.money < price) return;
-  save.money -= price; save.model = {id, day: save.day};
+  save.money -= price; save.model = {id, day: save.day}; why(`Switched to the ${m.name.toLowerCase()} model`);
   persist(); renderHud(); renderShop(); renderDeskState(); renderPeek();
   if (!shiftOn) floor.layout();
   say(`The office now runs on: ${m.name}`, `<p>${esc(m.gain)} ${esc(m.cost)}</p><p>It works from the next shift day. Closing time is now ${num(closing())} ticks, and a shift day takes about ${(dayBase() / 1000).toFixed(1)} seconds plus the time your scripts spend. You can switch again from day ${num(modelLockedTo())}.</p>`);
@@ -5364,7 +5389,7 @@ function renderDecor() {
 function buy(id) {
   const it = SHOP.find(s => s.id === id);
   if (!it || hasItem(it) || save.money < it.price || !unlocked(it)) return;
-  save.money -= it.price; save.owned[id] = true;
+  save.money -= it.price; save.owned[id] = true; why(`Bought ${it.name}`);
   if (it.kind === "book") save.book = Math.max(save.book, it.book);
   persist(); renderHud(); renderShop(); renderDeskState(); renderPeek(); renderDecor();
   if (!shiftOn) floor.layout();
@@ -5790,7 +5815,7 @@ function report(res, d, code) {
   const gb = $("goboss"); if (gb) gb.onclick = () => switchDesk(STAGES[d.stage].boss, "task");
   const wireHint = () => { const b = $("goldhint"); if (b) b.onclick = () => { const k = b.dataset.key; save.hintLv[k] = (save.hintLv[k] || 0) + 1; persist(); $("goldhelp").outerHTML = starHelp(d, res, sturdy); wireHint(); }; };
   wireHint();
-  renderHud(); renderSide(); renderDeskState(); renderPeek();
+  why(`${d.name}: first pass and star bonuses`); renderHud(); renderSide(); renderDeskState(); renderPeek();
   if (res.correct) pulseTask(d.id, "flash"); else if (res.error) pulseTask(d.id, "shake");
 }
 
@@ -5861,7 +5886,7 @@ async function shiftLoop() {
     logDay(day, net, runs.filter(r => r.res.error || !r.res.correct).length);
     if (save.event && save.day >= save.event.until) { endEvent(save.day); addLedgerNote("The crisis is over."); }
     persist();
-    renderHud(net); renderSide(); renderDeskState(); renderPeek(); renderCrisis(); renderBrief();
+    why(`Shift day ${num(day)}`); renderHud(net); renderSide(); renderDeskState(); renderPeek(); renderCrisis(); renderBrief();
     if (otab === "shop") renderShop();
     if (otab === "contracts") renderContracts();
     if (rtab === "hq") renderHQ();
@@ -6210,7 +6235,7 @@ $("peek").onclick = () => {
   if (!save.peeked[d.id]) {
     const p = peekPrice(d.id);
     if (save.money < p) return;
-    save.money -= p; save.peeked[d.id] = true; persist(); renderHud();
+    save.money -= p; save.peeked[d.id] = true; why(`Show one way: ${d.name}`); persist(); renderHud();
   }
   showLeft("task");
   $("sol").innerHTML = `<p><b>One way.</b> Read it, then try typing it yourself rather than pasting it.</p><pre><code>${esc(solutionFor(d))}</code></pre>`;
@@ -6340,11 +6365,15 @@ $("lrun").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s) l
 $("lcheck").onclick = lessonCheck;
 $("lshow").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s && s.answer) $("lin").value = s.answer; };
 $("lback").onclick = () => lessonGo(-1);
+{ const bb = $("bankbox"), pop = $("mlogpop");
+  const tog = open => { pop.hidden = !open; bb.setAttribute("aria-expanded", open ? "true" : "false"); };
+  bb.addEventListener("click", e => { if (pop.contains(e.target)) return; tog(pop.hidden); });
+  bb.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(pop.hidden); } else if (e.key === "Escape") tog(false); });
+  document.addEventListener("click", e => { if (!bb.contains(e.target)) tog(false); }); }
 // Focus mode is a view setting, kept apart from the save slots.
 function setFocus(on) {
   document.body.classList.toggle("focus", on);
   $("focusb").setAttribute("aria-pressed", on ? "true" : "false");
-  $("focusb").textContent = on ? "Show tasks" : "Focus";
   try { localStorage.setItem("bo-focus", on ? "1" : "0"); } catch (e) {}
   if (cm) setTimeout(() => cm.refresh(), 0);
 }
