@@ -368,7 +368,9 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
 .task.flash{animation:flashok 1.2s}
 @keyframes flashok{0%{background:light-dark(#cfeccf,#1f4a28)}100%{background:transparent}}
 
-.grp .glk{font-size:11px;font-weight:600;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:8px;text-transform:none;letter-spacing:0}
+#side{overflow-x:hidden}
+.grp{width:100%;min-width:0}
+.grp .glk{flex:none;font-size:11px;font-weight:600;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:8px;text-transform:none;letter-spacing:0}
 /* the task card */
 .deskstate{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .deskstate.jam{border-color:var(--brick)}
