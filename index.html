@@ -74,6 +74,25 @@ header{background:var(--band);color:var(--band-ink)}
 .medals{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px;margin:8px 0 0}
 .medals span{display:flex;align-items:center;gap:6px}
 .medals .off{opacity:.45}
+#hq h3{font-size:15px;margin:16px 0 6px}#hq h3:first-child{margin-top:0}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.gallery .wall{margin:0}.gallery .wall img{max-height:150px}
+.racks{list-style:none;margin:6px 0 0;padding:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;background:light-dark(#2a3546,#0b111b);border-radius:6px}
+.rack{display:flex;align-items:center;gap:6px;font-size:12px;color:#d7e0ec;background:light-dark(#3a475b,#1a2434);border-radius:4px;padding:4px 6px;overflow:hidden}
+.rack span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rack i{flex:none;width:8px;height:8px;border-radius:50%;background:#6b7787}
+.rack.run i{background:#4fd16a;box-shadow:0 0 6px #4fd16a}.rack.jam i{background:#ff5a43;box-shadow:0 0 6px #ff5a43}
+.perf{width:100%;height:auto;display:block;background:var(--code);border-radius:6px}
+.perf .pos{fill:var(--good)}.perf .neg{fill:var(--brick)}.perf .jamdot{fill:var(--brick)}.perf .zero{stroke:var(--line);stroke-width:1}
+.shelves{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.shelf{width:86px;text-align:center;font-size:12px;color:var(--soft)}
+.shelf i{display:block;height:26px;border:2px solid light-dark(#8b6a45,#5a4632);border-top:0;border-radius:0 0 3px 3px;margin-bottom:2px}
+.shelf.full i{background:repeating-linear-gradient(90deg,light-dark(#c9a46a,#8a6a3a) 0 7px,light-dark(#e8d6b0,#b89a66) 7px 9px)}
+.plaques{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.plaque{border:2px dashed var(--line);border-radius:6px;padding:6px 8px;font-size:12.5px;color:var(--soft);display:flex;flex-direction:column}
+.plaque b{font-size:13.5px}
+.plaque.won{border:2px solid light-dark(#a27b2c,#c9a14a);background:light-dark(#f6ecd2,#2b2416);color:var(--ink)}
+.plaque.won.sup{border-color:var(--accent);background:light-dark(#e3ecf8,#16233a)}
 .wall{margin:0 0 10px;background:light-dark(#e9eef6,#1c2738);border:6px solid light-dark(#8b6a45,#5a4632);border-radius:4px;padding:6px;text-align:center}
 .wall img{max-width:100%;max-height:220px;background:#fff;display:block;margin:0 auto}
 .wall figcaption{font-size:12.5px;color:var(--soft);margin-top:4px}
@@ -338,6 +357,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
   <div class="seg" role="tablist" aria-label="Results">
    <button role="tab" id="t-result" aria-controls="p-result" data-rtab="result" aria-selected="true">Result<span class="bd" id="rbadge"></span></button>
    <button role="tab" id="t-floor" aria-controls="p-floor" data-rtab="floor">The floor</button>
+   <button role="tab" id="t-hq" aria-controls="p-hq" data-rtab="hq">The office</button>
   </div>
   <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
    <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the solvency boss. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
@@ -351,6 +371,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <ul class="ledger" id="ledger" aria-live="polite"></ul>
    <p class="decor" id="decor" hidden></p>
   </div>
+  <div role="tabpanel" id="p-hq" aria-labelledby="t-hq" hidden><div id="hq"></div></div>
  </section>
 </main>
 <aside class="office" id="office" aria-labelledby="otitle" hidden>
@@ -3461,7 +3482,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ------------------------------------------------------------ saved state */
 const fresh = () => ({v: 4, money: E.start_money, day: 0, book: E.start_book, owned: {}, staffed: {}, live: {}, jam: {}, code: {}, peeked: {}, best: {}, cur: "billing", won: false, lstep: {}, ldone: {}, lpass: {}, tab: "lesson",
-  medal: {}, event: null, lastEvent: 0, crisisDue: 0, dueDay: 0, lastCrisisAt: 0, eventLog: [], hintLv: {}, toured: false, chart: null, chartFrom: "", grand: {}, shut: {}});
+  medal: {}, event: null, lastEvent: 0, crisisDue: 0, dueDay: 0, lastCrisisAt: 0, eventLog: [], hintLv: {}, toured: false, chart: null, chartFrom: "", charts: [], hist: [], beat: {}, grand: {}, shut: {}});
 let save = fresh(), migrated = false, migrated3 = false;
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -3481,6 +3502,7 @@ try {
   }
   if (s && s.v === 4) save = Object.assign(fresh(), s);
 } catch (e) {}
+if (save.chart && !(save.charts || []).length) save.charts = [{img: save.chart, from: save.chartFrom || "your chart"}];
 // Saves from the medal days: gold becomes the Efficient star, and tasks passed without "Show one way" get Unaided.
 // Sturdy is checked the next time each task is tested.
 if (!save.stars) {
@@ -3818,6 +3840,7 @@ function showRight(tab) {
   }
   if (tab === "result") $("rbadge").textContent = "";
   if (tab === "floor" && !busy && !shiftOn) floor.layout();
+  if (tab === "hq") renderHQ();
 }
 
 function say(verdict, html, bad) {
@@ -3935,6 +3958,74 @@ function renderEvents() {
   const past = log.filter(x => x.ended != null).slice().reverse();
   $("evhist").innerHTML = past.length ? `<table class="evhist"><thead><tr><th>Crisis</th><th>Started</th><th>Ended</th></tr></thead><tbody>${past.map(x => `<tr><td>${esc((EVMAP[x.id] || {name: x.id}).name)}</td><td>day ${num(x.start)}</td><td>day ${num(x.ended)}</td></tr>`).join("")}</tbody></table>` : `<p class="small">No crises yet.</p>`;
   $("ebadge").textContent = e ? "!" : "";
+}
+// ---------- The office: chart gallery, server room, performance wall, policy archive, achievement wall
+const HQ_MAX_CHARTS = 6, HQ_MAX_IMG = 150000, HQ_DAYS = 60;
+function hangChart(img, from) {
+  if (!img || img.length > HQ_MAX_IMG) return;
+  const list = (save.charts || []).filter(c => c.img !== img);
+  save.charts = [{img, from}].concat(list).slice(0, HQ_MAX_CHARTS);
+}
+function logDay(day, net, jams) {
+  save.hist = (save.hist || []).concat({d: day, n: Math.round(net), j: jams}).slice(-HQ_DAYS);
+}
+function hqGallery() {
+  const cs = save.charts || [];
+  if (!cs.length) return `<p class="small">Charts your tasks draw get framed here when they pass a test. The last ${HQ_MAX_CHARTS} stay up. The chart tasks are in stage 6.</p>`;
+  return `<div class="gallery">${cs.map(c => `<figure class="wall"><img src="${c.img}" alt="A chart from ${esc(c.from)}"><figcaption>${esc(c.from)}</figcaption></figure>`).join("")}</div>`;
+}
+function hqServers() {
+  const on = new Set(staffedList());
+  const ids = ORDER.filter(d => save.staffed[d] && owns(d));
+  if (!ids.length) return `<p class="small">Each task you get working adds a rack here.</p>`;
+  const st = id => save.jam[id] ? "jam" : on.has(id) ? "run" : "off";
+  const n = {run: 0, jam: 0, off: 0}; ids.forEach(id => n[st(id)]++);
+  const word = {run: "running", jam: "jammed", off: "off the floor"};
+  const sum = ["run", "jam", "off"].filter(k => n[k]).map(k => `${num(n[k])} ${word[k]}`).join(", ");
+  return `<p class="small">${num(ids.length)} racks: ${sum}.</p><ul class="racks">${ids.map(id => `<li class="rack ${st(id)}" title="${esc(DESKS[id].name)}: ${word[st(id)]}"><i aria-hidden="true"></i><span>${esc(DESKS[id].name.replace(/^(Super boss|Boss): /, ""))}</span><span class="sr">, ${word[st(id)]}</span></li>`).join("")}</ul>`;
+}
+function hqPerformance() {
+  const h = save.hist || [];
+  if (h.length < 2) return `<p class="small">Run a few shift days and the last ${HQ_DAYS} days' takings show up here, with the days anything jammed.</p>`;
+  const W = 600, H = 150, pad = 4, bw = (W - 2 * pad) / HQ_DAYS;
+  const hi = Math.max(1, ...h.map(x => x.n)), lo = Math.min(0, ...h.map(x => x.n));
+  const y = v => pad + (hi - v) / (hi - lo) * (H - 2 * pad);
+  const bars = h.map((x, i) => {
+    const top = Math.min(y(x.n), y(0)), ht = Math.max(1, Math.abs(y(x.n) - y(0)));
+    return `<rect x="${(pad + i * bw).toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${ht.toFixed(1)}" class="${x.n < 0 ? "neg" : "pos"}"><title>Day ${num(x.d)}: ${x.n < 0 ? "−" : "+"}${rand(Math.abs(x.n))}${x.j ? `, ${x.j} jammed` : ""}</title></rect>` +
+      (x.j ? `<circle cx="${(pad + i * bw + (bw - 2) / 2).toFixed(1)}" cy="${(H - 3).toFixed(1)}" r="2.6" class="jamdot"/>` : "");
+  }).join("");
+  const tot = h.reduce((a, x) => a + x.n, 0), jd = h.filter(x => x.j).length;
+  return `<svg class="perf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Takings per shift day, days ${num(h[0].d)} to ${num(h[h.length - 1].d)}"><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="zero"/>${bars}</svg>
+  <p class="small">Days ${num(h[0].d)} to ${num(h[h.length - 1].d)}: ${tot < 0 ? "−" : "+"}${rand(Math.abs(tot))} in all, best day +${rand(Math.max(0, hi))}. ${jd ? `Something jammed on ${num(jd)} of them (red dots).` : "Nothing jammed."}</p>`;
+}
+function hqArchive() {
+  const tiers = [E.start_book].concat(SHOP.filter(it => it.kind === "book").map(it => it.book)).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  const shelves = tiers.map(t => `<li class="shelf${save.book >= t ? " full" : ""}" title="${num(t)} policies"><i aria-hidden="true"></i><span>${num(t)}</span></li>`).join("");
+  return `<p class="small">${num(save.book)} policies on file. Each shelf fills when the book reaches it.</p><ul class="shelves">${shelves}</ul>`;
+}
+function hqPlaques() {
+  const out = [];
+  STAGES.forEach((s, k) => {
+    if (!stageOpen(k)) return;
+    for (const id of [s.boss, s.super].filter(Boolean)) {
+      const d = DESKS[id], won = !!save.staffed[id] || (id === s.boss && !!save.grand[s.id]);
+      if (id === s.super && !won && !superOpen(k)) continue;
+      const when = save.beat && save.beat[id] != null ? `day ${num(save.beat[id])}` : "";
+      out.push(`<li class="plaque${won ? " won" : ""}${d.super ? " sup" : ""}"><b>${esc(d.name.replace(/^(Super boss|Boss): /, ""))}</b><span>${d.super ? "Super boss" : "Boss"}, stage ${k + 1}</span><span>${won ? `Beaten${when ? " on " + when : ""}${save.best[id] != null ? `, best ${ticksTxt(save.best[id])}` : ""}` : "Not beaten yet"}</span></li>`);
+    }
+  });
+  return `<ul class="plaques">${out.join("")}</ul>`;
+}
+function renderHQ() {
+  const mine = SHOP.filter(it => it.kind === "office" && save.owned[it.id]);
+  $("hq").innerHTML =
+    `<h3>Chart gallery</h3>${hqGallery()}` +
+    `<h3>Server room</h3>${hqServers()}` +
+    `<h3>Performance wall</h3>${hqPerformance()}` +
+    `<h3>Policy archive</h3>${hqArchive()}` +
+    `<h3>Achievement wall</h3>${hqPlaques()}` +
+    (mine.length ? `<h3>Around the office</h3><p>${mine.map(it => `${it.icon} ${esc(it.name)}`).join(" · ")}</p>` : "");
 }
 function renderWall() {
   $("wall").hidden = !save.chart;
@@ -4415,7 +4506,8 @@ function report(res, d, code) {
     if (got.length) html += `<p><span class="stars" aria-hidden="true">${"<i class=\"on\">&#9733;</i>".repeat(got.length)}</span> <b>${got.join(", ")}: +${rand(mbonus)}.</b> ${starCount(d.id) === 3 && !canImprove(d.id) ? "All three stars on this task." : `${starCount(d.id)} of 3 stars on this task.`}</p>`;
     else html += `<p class="small">${starCount(d.id)} of 3 stars on this task.</p>`;
     html += starHelp(d, res, sturdy);
-    if (res.chart) { save.chart = res.chart; save.chartFrom = `${d.name}, day ${num(save.day + 1)}`; renderWall(); html += `<img class="res-chart" src="${res.chart}" alt="Your chart, now on the office wall">`; }
+    if (first && (d.boss || d.super)) (save.beat = save.beat || {})[d.id] = save.day + 1;
+    if (res.chart) { save.chart = res.chart; save.chartFrom = `${d.name}, day ${num(save.day + 1)}`; hangChart(res.chart, save.chartFrom); renderWall(); html += `<img class="res-chart" src="${res.chart}" alt="Your chart, now on the office wall">`; }
     // Did this pass open the boss, a stage, or finish the game?
     if (openCount() > opensBefore) {
       const nk = openCount() - 1, ns = STAGES[nk];
@@ -4522,11 +4614,13 @@ async function shiftLoop() {
     const left = dayMs - (performance.now() - t0);
     if (left > 0) await sleep(left);
     save.money += net; save.day = day;
+    logDay(day, net, runs.filter(r => r.res.error || !r.res.correct).length);
     if (save.event && save.day >= save.event.until) { endEvent(save.day); addLedgerNote("The crisis is over."); }
     persist();
     renderHud(net); renderSide(); renderDeskState(); renderPeek(); renderCrisis(); renderBrief();
     if (otab === "shop") renderShop();
     if (otab === "contracts") renderContracts();
+    if (rtab === "hq") renderHQ();
     if (otab) $("omoney").textContent = rand(save.money);
     if (monthEndOn(day + 1)) addLedgerNote(`Tomorrow, day ${num(day + 1)}, is month-end: the month-end rush tasks get five times the rows.`);
     $("cbadge").textContent = contractSlots() > (+save.conSeen || 0) ? "new" : "";
