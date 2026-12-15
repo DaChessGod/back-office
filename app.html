@@ -185,6 +185,14 @@ li.CodeMirror-hint{color:var(--ink);padding:1px 8px}li.CodeMirror-hint-active{ba
  .stage.locked{display:none}.stage.locked.next{display:block}
 }
 
+/* focus mode: the task list steps aside, lesson 40% and script 60% */
+body.focus .side{display:none}
+body.focus .app{grid-template-columns:minmax(0,1fr)}
+body.focus .right{grid-column:auto}
+@media(min-width:1260px){body.focus .app{grid-template-columns:minmax(0,2fr) minmax(0,3fr);max-width:1700px}
+ body.focus .CodeMirror{height:min(50vh,520px)}}
+#focusb[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+
 /* panes and tabs */
 .kicker{font-size:13.5px;color:var(--soft);margin:0}
 h2{font-size:clamp(24px,2.6vw,30px);line-height:1.1;margin:2px 0 0;font-weight:800;letter-spacing:-.01em}
@@ -449,7 +457,7 @@ body.shifting .task i.on{animation:work 1.3s ease-in-out infinite}
    <div><span class="lab">Book</span><span class="val" id="hbook">300 policies</span></div>
    <div><span class="lab">Last day</span><span class="val" id="hlast">none yet</span></div>
   </div>
-  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop<span class="bd" id="cbadge"></span></button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
+  <div class="acts"><button id="shopb" class="slim" aria-controls="office" aria-expanded="false">Shop<span class="bd" id="cbadge"></span></button><button id="eventsb" class="slim" aria-controls="office" aria-expanded="false">Events<span class="bd" id="ebadge"></span></button><button id="focusb" class="slim" aria-pressed="false" title="Hide the task list so the lesson and your script get the room. Press again, or F9, to bring the list back">Focus</button><button id="tourb" class="slim">Tour</button><button id="newgame" class="slim" title="Switch between your three save slots, or start a new game">Saves</button><button class="go" id="shift">Start the shift</button></div>
  </div>
  <div class="dayprog" aria-hidden="true"><i id="dayprog"></i></div>
 </header>
@@ -2453,7 +2461,7 @@ async function bootEditor() {
 
 $("test").onclick = test;
 $("edlive").onclick = () => { const v = save.live[save.cur]; if (v == null) return; setCode(v); save.code[save.cur] = v; persist(); renderEdBar(); };
-$("tourb").onclick = () => tour(0);
+$("tourb").onclick = () => { if (document.body.classList.contains("focus")) setFocus(false); tour(0); };
 $("shift").onclick = () => shiftOn ? stopShift() : startShift();
 $("hintb").onclick = () => { showLeft("task"); $("hint").hidden = !$("hint").hidden; if (!$("hint").hidden) $("hint").scrollIntoView({block: "nearest"}); };
 $("peek").onclick = () => {
@@ -2591,6 +2599,17 @@ $("lrun").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s) l
 $("lcheck").onclick = lessonCheck;
 $("lshow").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s && s.answer) $("lin").value = s.answer; };
 $("lback").onclick = () => lessonGo(-1);
+// Focus mode is a view setting, kept apart from the save slots.
+function setFocus(on) {
+  document.body.classList.toggle("focus", on);
+  $("focusb").setAttribute("aria-pressed", on ? "true" : "false");
+  $("focusb").textContent = on ? "Show tasks" : "Focus";
+  try { localStorage.setItem("bo-focus", on ? "1" : "0"); } catch (e) {}
+  if (cm) setTimeout(() => cm.refresh(), 0);
+}
+$("focusb").onclick = () => setFocus(!document.body.classList.contains("focus"));
+document.addEventListener("keydown", e => { if (e.key === "F9") { e.preventDefault(); setFocus(!document.body.classList.contains("focus")); } });
+try { if (localStorage.getItem("bo-focus") === "1") setFocus(true); } catch (e) {}
 $("lprog").addEventListener("click", e => {
   const b = e.target.closest("button[data-ls]"); if (!b || b.disabled) return;
   const d = save.cur, j = +b.dataset.ls, i = lcur(d); if (j === i) return;
