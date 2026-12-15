@@ -1162,10 +1162,10 @@
   },
   {
    "id": "reconcile",
-   "name": "Boss: Bank reconciliation",
+   "name": "Bank reconciliation",
    "rate": 3.0,
-   "teaches": "Boss: text, dictionaries, loops and if on a messy statement",
-   "brief": "<p><b>Boss task.</b> The bank statement has come in, and it's a mess. Match it against what was billed.</p><p>Each statement line is a policy reference and an amount, but typed every which way: <code>P00042 812.40</code>, <code>p00042,812.40</code>, <code>  P00042   R812.40 </code>, <code>P00042,R812.40</code>. Some lines are blank. Some policies paid twice, some paid short, some didn't pay. Some lines are for policies that aren't on our books at all.</p><ul><li><code>n_unpaid</code>: billed policies with no payment at all.</li><li><code>outstanding</code>: for every billed policy, what's still owed (billed minus received, never below 0), added up. Unpaid policies owe the lot.</li><li><code>unknown_total</code>: the money on lines for policies we didn't bill. It goes to a suspense account.</li></ul><p>Beat this to open stage 2.</p>",
+   "teaches": "Text, dictionaries, loops and if on a messy statement",
+   "brief": "<p>The bank statement has come in, and it's a mess. Match it against what was billed.</p><p>Each statement line is a policy reference and an amount, but typed every which way: <code>P00042 812.40</code>, <code>p00042,812.40</code>, <code>  P00042   R812.40 </code>, <code>P00042,R812.40</code>. Some lines are blank. Some policies paid twice, some paid short, some didn't pay. Some lines are for policies that aren't on our books at all.</p><ul><li><code>n_unpaid</code>: billed policies with no payment at all.</li><li><code>outstanding</code>: for every billed policy, what's still owed (billed minus received, never below 0), added up. Unpaid policies owe the lot.</li><li><code>unknown_total</code>: the money on lines for policies we didn't bill. It goes to a suspense account.</li></ul>",
    "inbox": [
     [
      "billed",
@@ -1206,6 +1206,74 @@
    "plain_hints": [
     "Tidy and split each line in a single expression, so each line of the statement costs only a few ticks.",
     "parts = line.strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split(), then received.get(ref, 0) + amount. One loop over the statement, one over billed."
+   ],
+   "rows_kind": "all",
+   "stage": 0,
+   "harder": true,
+   "line": "collections"
+  },
+  {
+   "id": "closeday",
+   "name": "Boss: Closing the day's takings",
+   "rate": 3.75,
+   "teaches": "Boss: functions, text, dictionaries, sets, loops and if/elif together",
+   "brief": "<p><b>Boss task.</b> Close today's takings. The bank statement is a mess: each line is a policy reference and an amount, typed every which way (<code>P00042 812.40</code>, <code>p00042,812.40</code>, <code>  P00042   R812.40 </code>, <code>P00042,R812.40</code>), with blank lines mixed in. Some policies paid twice, some paid short, some paid too much, some didn't pay, and some lines are for policies we never billed.</p><ul><li><code>parse_line(line)</code>: your function. It gives back a tuple <code>(\"P00042\", 812.4)</code>, reference in capitals and amount as a number, or <code>None</code> for a blank line. The checker tries it on lines of its own.</li><li><code>n_unpaid</code>: billed policies with no payment at all.</li><li><code>outstanding</code>: for every billed policy, billed minus received (never below 0), added up.</li><li><code>unknown_total</code>: money on lines for policies we didn't bill.</li><li><code>counts</code>: a dict with the keys <code>paid</code>, <code>short</code>, <code>over</code> and <code>unpaid</code>: how many billed policies received exactly the bill, less, more, or nothing. Round each policy's total received to 2 decimals before you compare.</li><li><code>held_paid</code>: Collections put some policies on hold. How many <i>different</i> policies on <code>on_hold</code> show up anywhere on the statement? The hold list has repeats.</li></ul><p>Beat this to open stage 2.</p>",
+   "inbox": [
+    [
+     "billed",
+     "dict: policy reference to the premium billed"
+    ],
+    [
+     "statement",
+     "list of text lines from the bank"
+    ],
+    [
+     "on_hold",
+     "list of policy references on hold, with repeats"
+    ]
+   ],
+   "produce": [
+    [
+     "parse_line",
+     "your function"
+    ],
+    [
+     "n_unpaid",
+     "billed policies that paid nothing"
+    ],
+    [
+     "outstanding",
+     "total still owed"
+    ],
+    [
+     "unknown_total",
+     "money paid against unknown policies"
+    ],
+    [
+     "counts",
+     "dict: paid, short, over, unpaid"
+    ],
+    [
+     "held_paid",
+     "different held policies on the statement"
+    ]
+   ],
+   "starter": "def parse_line(line):\n    ...\n\nn_unpaid = ...\noutstanding = ...\nunknown_total = ...\ncounts = ...\nheld_paid = ...\n",
+   "hint": "<p>Build <code>parse_line</code> first and test it in the scratchpad: tidy the line (<code>.strip()</code>, <code>.upper()</code>, commas to spaces, drop the R), <code>.split()</code> it, and <code>return None</code> if nothing's left.</p><p>One loop over the statement can fill a dict of what each billed policy received, <code>unknown_total</code>, and a <code>set</code> of every reference seen. One loop over <code>billed</code> with <code>if</code>/<code>elif</code> does the counts. Two sets and <code>&amp;</code> answer <code>held_paid</code>.</p>",
+   "solution": "def parse_line(line):\n    parts = line.strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split()\n    if not parts:\n        return None\n    return (parts[0], float(parts[1]))\n\ns = pd.Series(statement).str.upper().str.replace(\",\", \" \").str.replace(\"R\", \"\").str.split()\ns = s[s.str.len() == 2]\nrefs = s.str[0]\ngot = s.str[1].astype(float).groupby(refs).sum()\ndue = pd.Series(billed)\nunknown_total = got[~got.index.isin(due.index)].sum()\nrec = got.reindex(due.index, fill_value=0)\nr = rec.round(2)\nstatus = np.select([r == 0, r < due, r > due], [\"unpaid\", \"short\", \"over\"], \"paid\")\ncounts = {k: (status == k).sum() for k in [\"paid\", \"short\", \"over\", \"unpaid\"]}\nn_unpaid = counts[\"unpaid\"]\noutstanding = (due - rec).clip(lower=0).sum()\nheld_paid = pd.Series(on_hold).drop_duplicates().isin(refs).sum()\n",
+   "plain": "def parse_line(line):\n    parts = line.strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split()\n    if not parts:\n        return None\n    return (parts[0], float(parts[1]))\n\nreceived = {}\nunknown_total = 0\nseen = set()\nfor line in statement:\n    got = parse_line(line)\n    if got is None:\n        continue\n    ref, amount = got\n    seen.add(ref)\n    if ref in billed:\n        received[ref] = received.get(ref, 0) + amount\n    else:\n        unknown_total += amount\n\ncounts = {\"paid\": 0, \"short\": 0, \"over\": 0, \"unpaid\": 0}\noutstanding = 0\nfor ref, due in billed.items():\n    got = round(received.get(ref, 0), 2)\n    if got == 0:\n        counts[\"unpaid\"] += 1\n    elif got < due:\n        counts[\"short\"] += 1\n    elif got > due:\n        counts[\"over\"] += 1\n    else:\n        counts[\"paid\"] += 1\n    outstanding += max(due - received.get(ref, 0), 0)\nn_unpaid = counts[\"unpaid\"]\nheld_paid = len(set(on_hold) & seen)\n",
+   "gold": 27,
+   "gold_hints": [
+    "pandas' .str methods tidy and split every statement line at once, and groupby adds up each reference.",
+    "s = pd.Series(statement).str.upper().str.replace(',', ' ').str.replace('R', '').str.split(); keep s.str.len() == 2, then np.select for the counts and .isin() for the hold list."
+   ],
+   "eff_plain": [
+    39.67,
+    16.4844
+   ],
+   "plain_hints": [
+    "One pass over the statement and one over billed is all it takes.",
+    "Call parse_line once per line; fill received, unknown_total and a set of references in the same loop."
    ],
    "rows_kind": "all",
    "stage": 0,
@@ -1614,6 +1682,61 @@
    "stage": 1
   },
   {
+   "id": "debitrun",
+   "name": "Debit order run",
+   "rate": 4.0,
+   "teaches": "Masks, NaN, np.minimum and filters chained together",
+   "brief": "<p>Tomorrow's debit orders go to the bank tonight. For every policy:</p><ul><li>Some have no debit order on file yet: their premium is <code>nan</code> (not a number). Skip them.</li><li>Policies whose debit orders bounced 2 or more times go to manual collection instead. Count them, don't debit them.</li><li>Everyone else is debited their premium plus any arrears, but never more than twice their premium.</li></ul><ul><li><code>n_debited</code>, <code>n_manual</code>: the two counts.</li><li><code>collected</code>: the total debited.</li><li><code>first_week</code>: the part of that from debit days 1 to 7.</li></ul>",
+   "inbox": [
+    [
+     "premium",
+     "numpy array; nan where there's no debit order"
+    ],
+    [
+     "arrears",
+     "numpy array of what each policy owes from before"
+    ],
+    [
+     "bounced",
+     "numpy array: earlier bounced debits"
+    ],
+    [
+     "debit_day",
+     "numpy array: day of the month each debit runs, 1 to 28"
+    ]
+   ],
+   "produce": [
+    [
+     "n_debited",
+     "how many policies get debited"
+    ],
+    [
+     "n_manual",
+     "how many go to manual collection"
+    ],
+    [
+     "collected",
+     "the total debited"
+    ],
+    [
+     "first_week",
+     "the total debited on days 1 to 7"
+    ]
+   ],
+   "starter": "n_debited = ...\nn_manual = ...\ncollected = ...\nfirst_week = ...\n",
+   "hint": "<p><code>nan</code> never equals anything, even itself, so test for it with <code>np.isnan(premium)</code>, and flip it with <code>~</code>.</p><p>Build the masks one at a time: <code>ok</code>, then <code>manual = ok &amp; (bounced &gt;= 2)</code>, then the ones to debit. <code>np.minimum</code> applies the cap to every policy at once, and a mask picks out what to add up.</p>",
+   "solution": "ok = ~np.isnan(premium)\nmanual = ok & (bounced >= 2)\ngo = ok & ~manual\namt = np.minimum(premium + arrears, 2 * premium)\nn_debited = go.sum()\nn_manual = manual.sum()\ncollected = amt[go].sum()\nfirst_week = amt[go & (debit_day <= 7)].sum()\n",
+   "gold": 12,
+   "gold_hints": [
+    "Three masks and one np.minimum do the whole run.",
+    "ok = ~np.isnan(premium); manual = ok & (bounced >= 2); go = ok & ~manual. Then pick amounts with each mask."
+   ],
+   "rows_kind": "all",
+   "stage": 1,
+   "harder": true,
+   "line": "collections"
+  },
+  {
    "id": "describe",
    "name": "Claims dashboard",
    "rate": 1.0,
@@ -1828,11 +1951,11 @@
    "line": "pensions"
   },
   {
-   "id": "debitrun",
-   "name": "Boss: Debit order run",
-   "rate": 4.0,
-   "teaches": "Boss: masks, NaN, np.minimum and filters chained together",
-   "brief": "<p><b>Boss task.</b> Tomorrow's debit orders go to the bank tonight. For every policy:</p><ul><li>Some have no debit order on file yet: their premium is <code>nan</code> (not a number). Skip them.</li><li>Policies whose debit orders bounced 2 or more times go to manual collection instead. Count them, don't debit them.</li><li>Everyone else is debited their premium plus any arrears, but never more than twice their premium.</li></ul><ul><li><code>n_debited</code>, <code>n_manual</code>: the two counts.</li><li><code>collected</code>: the total debited.</li><li><code>first_week</code>: the part of that from debit days 1 to 7.</li></ul><p>Beat this to open stage 3.</p>",
+   "id": "debitday",
+   "name": "Boss: Debit order day",
+   "rate": 5.0,
+   "teaches": "Boss: functions on arrays, NaN, masks, np.where, filtering and statistics",
+   "brief": "<p><b>Boss task.</b> Tonight's debit orders go to the bank. For every policy:</p><ul><li>no debit order on file yet means the premium is <code>nan</code>: skip it;</li><li>2 or more earlier bounces means manual collection instead: count it, don't debit it;</li><li>everyone else is debited premium plus arrears, but never more than twice the premium.</li></ul><ul><li><code>debit_amount(premium, arrears)</code>: your function for that capped amount. It must work on whole arrays at once; the checker tries it on arrays of its own.</li><li><code>amount</code>: an array with what each policy is debited, 0 for the ones skipped or sent to manual.</li><li><code>n_debited</code>, <code>n_manual</code>, <code>collected</code> (the total debited) and <code>first_week</code> (the part from debit days 1 to 7).</li><li><code>median_debit</code> and <code>p90_debit</code>: the median and 90th percentile of the amounts actually debited, so only the debited policies.</li><li><code>bounce_counts</code>: a dict from 0, 1, 2 and 3 to how many policies <i>with a debit order</i> have bounced that many times.</li></ul><p>Beat this to open stage 3.</p>",
    "inbox": [
     [
      "premium",
@@ -1844,7 +1967,7 @@
     ],
     [
      "bounced",
-     "numpy array: earlier bounced debits"
+     "numpy array: earlier bounced debits, 0 to 3"
     ],
     [
      "debit_day",
@@ -1853,29 +1976,49 @@
    ],
    "produce": [
     [
+     "debit_amount",
+     "your function"
+    ],
+    [
+     "amount",
+     "what each policy is debited"
+    ],
+    [
      "n_debited",
-     "how many policies get debited"
+     "policies debited"
     ],
     [
      "n_manual",
-     "how many go to manual collection"
+     "policies sent to manual"
     ],
     [
      "collected",
-     "the total debited"
+     "total debited"
     ],
     [
      "first_week",
-     "the total debited on days 1 to 7"
+     "total on days 1 to 7"
+    ],
+    [
+     "median_debit",
+     "median debit"
+    ],
+    [
+     "p90_debit",
+     "90th percentile debit"
+    ],
+    [
+     "bounce_counts",
+     "dict: bounces to policies"
     ]
    ],
-   "starter": "n_debited = ...\nn_manual = ...\ncollected = ...\nfirst_week = ...\n",
-   "hint": "<p><code>nan</code> never equals anything, even itself, so test for it with <code>np.isnan(premium)</code>, and flip it with <code>~</code>.</p><p>Build the masks one at a time: <code>ok</code>, then <code>manual = ok &amp; (bounced &gt;= 2)</code>, then the ones to debit. <code>np.minimum</code> applies the cap to every policy at once, and a mask picks out what to add up.</p>",
-   "solution": "ok = ~np.isnan(premium)\nmanual = ok & (bounced >= 2)\ngo = ok & ~manual\namt = np.minimum(premium + arrears, 2 * premium)\nn_debited = go.sum()\nn_manual = manual.sum()\ncollected = amt[go].sum()\nfirst_week = amt[go & (debit_day <= 7)].sum()\n",
-   "gold": 12,
+   "starter": "def debit_amount(premium, arrears):\n    ...\n\namount = ...\nn_debited = ...\nn_manual = ...\ncollected = ...\nfirst_week = ...\nmedian_debit = ...\np90_debit = ...\nbounce_counts = ...\n",
+   "hint": "<p><code>np.minimum</code> inside the function caps every policy at once. Build the masks one at a time: <code>ok = ~np.isnan(premium)</code>, then manual, then the ones to debit, and let <code>np.where(go, ..., 0)</code> fill <code>amount</code>.</p><p>Filter with the mask before <code>np.median</code> and <code>np.percentile</code>, or the zeros drag them down. A dict comprehension over <code>range(4)</code> fills <code>bounce_counts</code>.</p>",
+   "solution": "def debit_amount(premium, arrears):\n    return np.minimum(premium + arrears, 2 * premium)\n\nok = ~np.isnan(premium)\nmanual = ok & (bounced >= 2)\ngo = ok & ~manual\namount = np.where(go, debit_amount(premium, arrears), 0.0)\npaid = amount[go]\nn_debited = go.sum()\nn_manual = manual.sum()\ncollected = paid.sum()\nfirst_week = amount[go & (debit_day <= 7)].sum()\nmedian_debit = np.median(paid)\np90_debit = np.percentile(paid, 90)\nbounce_counts = {k: (bounced[ok] == k).sum() for k in range(4)}\n",
+   "gold": 27,
    "gold_hints": [
-    "Three masks and one np.minimum do the whole run.",
-    "ok = ~np.isnan(premium); manual = ok & (bounced >= 2); go = ok & ~manual. Then pick amounts with each mask."
+    "Every output is one mask or one numpy call away; no loop needed.",
+    "amount = np.where(go, debit_amount(premium, arrears), 0); filter amount[go] before the median and percentile."
    ],
    "rows_kind": "all",
    "stage": 1,
@@ -2193,6 +2336,69 @@
    "stage": 2
   },
   {
+   "id": "groupcover",
+   "name": "Group scheme quote",
+   "rate": 4.0,
+   "teaches": "Lookups by two indexes, and broadcasting against cover limits",
+   "brief": "<p>A company wants death cover for all its staff, and wants to know what it would cost with different limits on cover.</p><ul><li>Cover is salary times a multiple that depends on job grade: <code>multiple[grade]</code>.</li><li>The rate per R1 000 of cover comes from a two-way table: <code>rate[band, s]</code>, where <code>s</code> is 0 for non-smokers and 1 for smokers, and <code>band</code> is the decade of age: 0 for teens, 1 for twenties, up to 5 for 60s. Staff over 69 use band 5 too.</li><li>Premium is rate times cover over 1 000.</li></ul><ul><li><code>premium</code>: each employee's premium; <code>total</code>: all of them.</li><li><code>by_cap</code>: the total premium if each person's cover were capped at each of the limits in <code>caps</code> (4 numbers).</li></ul>",
+   "inbox": [
+    [
+     "age",
+     "numpy array"
+    ],
+    [
+     "grade",
+     "numpy array, 0 to 3"
+    ],
+    [
+     "salary",
+     "numpy array, rand a year"
+    ],
+    [
+     "smoker",
+     "numpy array of True/False"
+    ],
+    [
+     "multiple",
+     "numpy array: cover multiple per grade"
+    ],
+    [
+     "rate",
+     "numpy array, 6 bands by 2 smoker columns"
+    ],
+    [
+     "caps",
+     "numpy array of 4 cover limits"
+    ]
+   ],
+   "produce": [
+    [
+     "premium",
+     "each employee's premium"
+    ],
+    [
+     "total",
+     "all premiums added up"
+    ],
+    [
+     "by_cap",
+     "4 totals, one per cover limit"
+    ]
+   ],
+   "starter": "premium = ...\ntotal = ...\nby_cap = ...\n",
+   "hint": "<p>Indexing with two arrays at once, <code>rate[band, smoker.astype(int)]</code>, picks one cell per employee. <code>np.minimum(age // 10 - 1, 5)</code> keeps the over-69s on the last band.</p><p>For <code>by_cap</code>, make a grid: <code>np.minimum(cover[:, None], caps)</code> has one row per employee and one column per limit. Times the rates as a column, divide by 1 000, and add down each column with <code>.sum(axis=0)</code>.</p>",
+   "solution": "band = np.minimum(age // 10 - 1, 5)\nr = rate[band, smoker.astype(int)]\ncover = salary * multiple[grade]\npremium = r * cover / 1000\ntotal = premium.sum()\nby_cap = (r[:, None] * np.minimum(cover[:, None], caps) / 1000).sum(axis=0)\n",
+   "gold": 9,
+   "gold_hints": [
+    "Two lookups, one grid, no loops.",
+    "rate[band, smoker.astype(int)] picks every rate at once, and np.minimum(cover[:, None], caps) makes the grid for by_cap."
+   ],
+   "rows_kind": "all",
+   "stage": 2,
+   "harder": true,
+   "line": "group"
+  },
+  {
    "id": "quotes",
    "name": "Quotes",
    "rate": 4.0,
@@ -2323,11 +2529,11 @@
    "line": "pensions"
   },
   {
-   "id": "groupcover",
+   "id": "schemequote",
    "name": "Boss: Group scheme quote",
-   "rate": 4.0,
-   "teaches": "Boss: lookups by two indexes, and broadcasting against cover limits",
-   "brief": "<p><b>Boss task.</b> A company wants death cover for all its staff, and wants to know what it would cost with different limits on cover.</p><ul><li>Cover is salary times a multiple that depends on job grade: <code>multiple[grade]</code>.</li><li>The rate per R1 000 of cover comes from a two-way table: <code>rate[band, s]</code>, where <code>s</code> is 0 for non-smokers and 1 for smokers, and <code>band</code> is the decade of age: 0 for teens, 1 for twenties, up to 5 for 60s. Staff over 69 use band 5 too.</li><li>Premium is rate times cover over 1 000.</li></ul><ul><li><code>premium</code>: each employee's premium; <code>total</code>: all of them.</li><li><code>by_cap</code>: the total premium if each person's cover were capped at each of the limits in <code>caps</code> (4 numbers).</li></ul><p>Beat this to open stage 4.</p>",
+   "rate": 5.0,
+   "teaches": "Boss: two-way lookups, broadcasting, masks and statistics on a quote",
+   "brief": "<p><b>Boss task.</b> A company wants death cover for all its staff, with a quote at different limits on cover, and the usual questions from its finance team.</p><ul><li>Cover is salary times the multiple for the job grade: <code>multiple[grade]</code>.</li><li>The rate per R1 000 of cover is <code>rate[band, s]</code>: <code>s</code> is 0 for non-smokers and 1 for smokers, and <code>band</code> is the decade of age, 0 for teens up to 5 for 60s. Staff over 69 use band 5 too.</li><li>Premium is rate times cover over 1 000.</li></ul><ul><li><code>premium</code> for each employee, and <code>total</code>.</li><li><code>by_cap</code>: the total premium if cover were capped at each limit in <code>caps</code>.</li><li><code>n_over_cap</code>: how many employees have cover above even the highest cap.</li><li><code>grade_mean</code>: an array of 4: the average premium in each grade (0 if a grade has nobody).</li><li><code>smoker_share</code>: the share of the total premium that comes from smokers.</li></ul><p>Beat this to open stage 4.</p>",
    "inbox": [
     [
      "age",
@@ -2365,20 +2571,32 @@
     ],
     [
      "total",
-     "all premiums added up"
+     "all premiums"
     ],
     [
      "by_cap",
-     "4 totals, one per cover limit"
+     "4 totals, one per limit"
+    ],
+    [
+     "n_over_cap",
+     "cover above every cap"
+    ],
+    [
+     "grade_mean",
+     "average premium per grade"
+    ],
+    [
+     "smoker_share",
+     "smokers' share of premium"
     ]
    ],
-   "starter": "premium = ...\ntotal = ...\nby_cap = ...\n",
-   "hint": "<p>Indexing with two arrays at once, <code>rate[band, smoker.astype(int)]</code>, picks one cell per employee. <code>np.minimum(age // 10 - 1, 5)</code> keeps the over-69s on the last band.</p><p>For <code>by_cap</code>, make a grid: <code>np.minimum(cover[:, None], caps)</code> has one row per employee and one column per limit. Times the rates as a column, divide by 1 000, and add down each column with <code>.sum(axis=0)</code>.</p>",
-   "solution": "band = np.minimum(age // 10 - 1, 5)\nr = rate[band, smoker.astype(int)]\ncover = salary * multiple[grade]\npremium = r * cover / 1000\ntotal = premium.sum()\nby_cap = (r[:, None] * np.minimum(cover[:, None], caps) / 1000).sum(axis=0)\n",
-   "gold": 9,
+   "starter": "premium = ...\ntotal = ...\nby_cap = ...\nn_over_cap = ...\ngrade_mean = ...\nsmoker_share = ...\n",
+   "hint": "<p><code>rate[band, smoker.astype(int)]</code> picks one cell per employee, and <code>np.minimum(age // 10 - 1, 5)</code> keeps the over-69s on the last band. For <code>by_cap</code>, <code>np.minimum(cover[:, None], caps)</code> is a grid with one column per limit.</p><p>A mask per grade works for <code>grade_mean</code>; <code>np.bincount(grade, weights=premium, minlength=4)</code> does all four sums at once. <code>premium[smoker]</code> picks the smokers.</p>",
+   "solution": "band = np.minimum(age // 10 - 1, 5)\nr = rate[band, smoker.astype(int)]\ncover = salary * multiple[grade]\npremium = r * cover / 1000\ntotal = premium.sum()\nby_cap = (r[:, None] * np.minimum(cover[:, None], caps) / 1000).sum(axis=0)\nn_over_cap = (cover > caps.max()).sum()\ngrade_mean = np.bincount(grade, weights=premium, minlength=4) / np.maximum(np.bincount(grade, minlength=4), 1)\nsmoker_share = premium[smoker].sum() / total\n",
+   "gold": 14,
    "gold_hints": [
-    "Two lookups, one grid, no loops.",
-    "rate[band, smoker.astype(int)] picks every rate at once, and np.minimum(cover[:, None], caps) makes the grid for by_cap."
+    "One lookup, one grid and one bincount answer everything.",
+    "np.bincount(grade, weights=premium, minlength=4) / np.bincount(grade, minlength=4) gives the grade means."
    ],
    "rows_kind": "all",
    "stage": 2,
@@ -2705,6 +2923,53 @@
    ],
    "rows_kind": "cap",
    "stage": 3
+  },
+  {
+   "id": "monthclose",
+   "name": "Month-end bank file",
+   "rate": 4.0,
+   "teaches": "A CSV file, dates, regex, try/except and an f-string summary",
+   "brief": "<p>Close last month's books from the bank file <code>bank.csv</code> (date, narrative, amount). The file spills over into the months on either side, so keep only rows whose date is in <code>month</code> (like <code>2026-02</code>).</p><ul><li>Some amounts can't be read (<code>n/a</code>, <code>TBC</code> and so on): skip them and count them in <code>bad_rows</code>.</li><li>Find the policy in each narrative as in Bank references (POL, maybe a dash or space, 6 digits, any case) and add each readable amount to <code>by_policy</code> under <code>POL-</code> and the digits.</li><li>Readable amounts with no policy are unmatched.</li></ul><p>Finish with one <code>summary</code> line, exactly like this: <code>2026-02: 192 payments, R160,223.01 matched, R55,166.03 unmatched, 12 unreadable</code>, where payments counts the readable rows in the month.</p>",
+   "inbox": [
+    [
+     "bank.csv",
+     "a file: date,narrative,amount"
+    ],
+    [
+     "month",
+     "the month to close, like 2026-02"
+    ]
+   ],
+   "produce": [
+    [
+     "by_policy",
+     "dict: policy to total paid"
+    ],
+    [
+     "bad_rows",
+     "unreadable amounts in the month"
+    ],
+    [
+     "summary",
+     "the one-line summary"
+    ]
+   ],
+   "starter": "by_policy = ...\nbad_rows = ...\nsummary = ...\n",
+   "hint": "<p>Reuse what you built: a <code>to_amount</code> with try/except, a <code>re.search</code> for the policy, <code>row[\"date\"].startswith(month)</code> for the month, and one f-string at the end with <code>:,.2f</code>.</p>",
+   "solution": "import csv, re\n\ndef to_amount(text):\n    try:\n        return float(text.replace(\",\", \"\"))\n    except ValueError:\n        return None\n\nby_policy = {}\nunmatched = 0\nbad_rows = 0\nk = 0\nwith open(\"bank.csv\") as f:\n    for row in csv.DictReader(f):\n        if not row[\"date\"].startswith(month):\n            continue\n        a = to_amount(row[\"amount\"])\n        if a is None:\n            bad_rows += 1\n            continue\n        k += 1\n        m = re.search(r\"POL[- ]?(\\d{6})\", row[\"narrative\"], re.I)\n        if m:\n            p = \"POL-\" + m.group(1)\n            by_policy[p] = by_policy.get(p, 0) + a\n        else:\n            unmatched += a\nsummary = f\"{month}: {k} payments, R{sum(by_policy.values()):,.2f} matched, R{unmatched:,.2f} unmatched, {bad_rows} unreadable\"\n",
+   "gold": 3726,
+   "gold_hints": [
+    "One pass over the file, one decision per row.",
+    "Skip other months first, then try/except the amount, then re.search the narrative."
+   ],
+   "eff_lin": [
+    75.82,
+    8.1306
+   ],
+   "rows_kind": "cap",
+   "stage": 3,
+   "harder": true,
+   "line": "collections"
   },
   {
    "id": "datesdue",
@@ -3147,11 +3412,11 @@
    "harder": true
   },
   {
-   "id": "monthclose",
-   "name": "Boss: Month-end bank file",
-   "rate": 4.0,
-   "teaches": "Boss: a CSV file, dates, regex, try/except and an f-string summary",
-   "brief": "<p><b>Boss task.</b> Close last month's books from the bank file <code>bank.csv</code> (date, narrative, amount). The file spills over into the months on either side, so keep only rows whose date is in <code>month</code> (like <code>2026-02</code>).</p><ul><li>Some amounts can't be read (<code>n/a</code>, <code>TBC</code> and so on): skip them and count them in <code>bad_rows</code>.</li><li>Find the policy in each narrative as in Bank references (POL, maybe a dash or space, 6 digits, any case) and add each readable amount to <code>by_policy</code> under <code>POL-</code> and the digits.</li><li>Readable amounts with no policy are unmatched.</li></ul><p>Finish with one <code>summary</code> line, exactly like this: <code>2026-02: 192 payments, R160,223.01 matched, R55,166.03 unmatched, 12 unreadable</code>, where payments counts the readable rows in the month.</p><p>Beat this to open stage 5.</p>",
+   "id": "bankclose",
+   "name": "Boss: Month-end bank close",
+   "rate": 5.0,
+   "teaches": "Boss: files, raise, dates, regex, comprehensions and f-strings, all on one bank file",
+   "brief": "<p><b>Boss task.</b> Close last month's books from <code>bank.csv</code> (date, narrative, amount). The file spills into the months on either side, so keep only rows whose date is in <code>month</code> (like <code>2026-02</code>). Amounts over 999 sometimes come with a thousands comma, in quotes: <code>\"1,234.50\"</code>.</p><ul><li><code>bank_amount(text)</code>: your function. It reads an amount like <code>\" 1,234.50 \"</code> as <code>1234.5</code>, and <i>raises</i> <code>ValueError</code> for anything it can't read (<code>n/a</code>, <code>TBC</code>, blank). The checker tries it on text of its own.</li><li><code>bad_rows</code>: rows in the month whose amount can't be read. Skip them.</li><li><code>by_policy</code>: find the policy in each narrative (POL, maybe a dash or space, 6 digits, any case) and add each readable amount under <code>POL-</code> and the digits.</li><li><code>n_weekend</code>: readable payments in the month that landed on a Saturday or Sunday.</li><li><code>big_payers</code>: a dict of just the policies that paid more than R2 000 in total.</li><li>Write <code>unmatched.csv</code>: the header <code>date,amount</code>, then one line per readable payment in the month with no policy, in file order, amount to 2 decimals.</li><li><code>summary</code>, exactly like: <code>2026-02: 192 payments, R160,223.01 matched, R55,166.03 unmatched, 12 unreadable</code>, where payments counts the readable rows in the month.</li></ul><p>Beat this to open stage 5.</p>",
    "inbox": [
     [
      "bank.csv",
@@ -3164,6 +3429,10 @@
    ],
    "produce": [
     [
+     "bank_amount",
+     "your function"
+    ],
+    [
      "by_policy",
      "dict: policy to total paid"
     ],
@@ -3172,21 +3441,33 @@
      "unreadable amounts in the month"
     ],
     [
+     "n_weekend",
+     "weekend payments"
+    ],
+    [
+     "big_payers",
+     "dict: policies over R2 000"
+    ],
+    [
+     "unmatched.csv",
+     "the file you write"
+    ],
+    [
      "summary",
      "the one-line summary"
     ]
    ],
-   "starter": "by_policy = ...\nbad_rows = ...\nsummary = ...\n",
-   "hint": "<p>Reuse what you built: a <code>to_amount</code> with try/except, a <code>re.search</code> for the policy, <code>row[\"date\"].startswith(month)</code> for the month, and one f-string at the end with <code>:,.2f</code>.</p>",
-   "solution": "import csv, re\n\ndef to_amount(text):\n    try:\n        return float(text.replace(\",\", \"\"))\n    except ValueError:\n        return None\n\nby_policy = {}\nunmatched = 0\nbad_rows = 0\nk = 0\nwith open(\"bank.csv\") as f:\n    for row in csv.DictReader(f):\n        if not row[\"date\"].startswith(month):\n            continue\n        a = to_amount(row[\"amount\"])\n        if a is None:\n            bad_rows += 1\n            continue\n        k += 1\n        m = re.search(r\"POL[- ]?(\\d{6})\", row[\"narrative\"], re.I)\n        if m:\n            p = \"POL-\" + m.group(1)\n            by_policy[p] = by_policy.get(p, 0) + a\n        else:\n            unmatched += a\nsummary = f\"{month}: {k} payments, R{sum(by_policy.values()):,.2f} matched, R{unmatched:,.2f} unmatched, {bad_rows} unreadable\"\n",
-   "gold": 3726,
+   "starter": "def bank_amount(text):\n    ...\n\nby_policy = ...\nbad_rows = ...\nn_weekend = ...\nbig_payers = ...\n# write unmatched.csv\nsummary = ...\n",
+   "hint": "<p><code>csv.DictReader</code> copes with the quoted commas for you. In <code>bank_amount</code>, drop the commas, and turn the <code>float()</code> error into your own with <code>raise ValueError(...)</code>; around the call, <code>except ValueError</code> counts the bad rows.</p><p><code>date.fromisoformat(row[\"date\"]).weekday()</code> is 5 or 6 at the weekend. Keep the unmatched rows in a list and write them after the loop.</p>",
+   "solution": "import csv, re\nfrom datetime import date\n\ndef bank_amount(text):\n    try:\n        return float(text.strip().replace(\",\", \"\"))\n    except ValueError:\n        raise ValueError(f\"can't read {text!r}\")\n\nby_policy = {}\nunmatched, bad_rows, k, n_weekend = [], 0, 0, 0\nwith open(\"bank.csv\") as f:\n    for row in csv.DictReader(f):\n        if not row[\"date\"].startswith(month):\n            continue\n        try:\n            a = bank_amount(row[\"amount\"])\n        except ValueError:\n            bad_rows += 1\n            continue\n        k += 1\n        if date.fromisoformat(row[\"date\"]).weekday() >= 5:\n            n_weekend += 1\n        m = re.search(r\"POL[- ]?(\\d{6})\", row[\"narrative\"], re.I)\n        if m:\n            p = \"POL-\" + m.group(1)\n            by_policy[p] = by_policy.get(p, 0) + a\n        else:\n            unmatched.append((row[\"date\"], a))\nwith open(\"unmatched.csv\", \"w\") as f:\n    f.write(\"date,amount\\n\")\n    for d, a in unmatched:\n        f.write(f\"{d},{a:.2f}\\n\")\nbig_payers = {p: v for p, v in by_policy.items() if v > 2000}\nsummary = f\"{month}: {k} payments, R{sum(by_policy.values()):,.2f} matched, R{sum(a for _, a in unmatched):,.2f} unmatched, {bad_rows} unreadable\"\n",
+   "gold": 4526,
    "gold_hints": [
-    "One pass over the file, one decision per row.",
-    "Skip other months first, then try/except the amount, then re.search the narrative."
+    "Keep the work per row to a few lines: one regex, one date, one call to bank_amount.",
+    "Compile nothing per row, and build the summary and the file once, after the loop."
    ],
    "eff_lin": [
-    75.82,
-    8.1306
+    209.06,
+    9.9065
    ],
    "rows_kind": "cap",
    "stage": 3,
@@ -3556,6 +3837,45 @@
    "harder": true
   },
   {
+   "id": "bordereau",
+   "name": "Reinsurance recoveries",
+   "rate": 4.0,
+   "teaches": "Cleaning, merge, new columns and groupby, chained",
+   "brief": "<p>Big claims are shared with a reinsurer: for every claim, they pay back 60% of whatever is above R50 000. The claims file came from a partner system and needs tidying first:</p><ul><li>some claims appear twice;</li><li>policy ids come in lower case or with spaces around them;</li><li>amounts come as <code>R47 500</code> or <code>47500.00</code>.</li></ul><ul><li><code>recovery_by_product</code>: what the reinsurer owes, by product (every product, even if it's 0).</li><li><code>total_recovery</code>: the lot.</li></ul>",
+   "inbox": [
+    [
+     "policies",
+     "DataFrame: policy_id, product"
+    ],
+    [
+     "claims",
+     "DataFrame of text: claim_id, policy_id, amount"
+    ]
+   ],
+   "produce": [
+    [
+     "recovery_by_product",
+     "Series: recovery per product"
+    ],
+    [
+     "total_recovery",
+     "all recoveries added up"
+    ]
+   ],
+   "starter": "recovery_by_product = ...\ntotal_recovery = ...\n",
+   "hint": "<p>Tidy before you merge, or the ids won't match: <code>.str.strip().str.upper()</code>. Amounts: <code>.str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float)</code>.</p><p>After the merge, <code>.clip(lower=0)</code> keeps the part above R50 000 from going negative. Group by product, then <code>.reindex(...)</code> with <code>fill_value=0</code> puts in any product with no big claims.</p>",
+   "solution": "cl = claims.drop_duplicates()\ncl = cl.assign(policy_id=cl[\"policy_id\"].str.strip().str.upper(), amount=cl[\"amount\"].str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float))\ndf = cl.merge(policies, on=\"policy_id\")\ndf[\"recovery\"] = 0.6 * (df[\"amount\"] - 50_000).clip(lower=0)\nrecovery_by_product = df.groupby(\"product\")[\"recovery\"].sum().reindex(policies[\"product\"].unique(), fill_value=0)\ntotal_recovery = df[\"recovery\"].sum()\n",
+   "gold": 9,
+   "gold_hints": [
+    "Tidy two columns with .str, merge once, and let groupby add up.",
+    "Use .assign(...) to replace policy_id and amount in one go, merge on policy_id, then groupby product and reindex."
+   ],
+   "rows_kind": "all",
+   "stage": 4,
+   "harder": true,
+   "line": "reinsurance"
+  },
+  {
    "id": "cleanup",
    "name": "Data clean-up",
    "rate": 5.0,
@@ -3703,19 +4023,19 @@
    "harder": true
   },
   {
-   "id": "bordereau",
-   "name": "Boss: Reinsurance recoveries",
-   "rate": 4.0,
-   "teaches": "Boss: cleaning, merge, new columns and groupby, chained",
-   "brief": "<p><b>Boss task.</b> Big claims are shared with a reinsurer: for every claim, they pay back 60% of whatever is above R50 000. The claims file came from a partner system and needs tidying first:</p><ul><li>some claims appear twice;</li><li>policy ids come in lower case or with spaces around them;</li><li>amounts come as <code>R47 500</code> or <code>47500.00</code>.</li></ul><ul><li><code>recovery_by_product</code>: what the reinsurer owes, by product (every product, even if it's 0).</li><li><code>total_recovery</code>: the lot.</li></ul><p>Beat this to open stage 6.</p>",
+   "id": "recoveries",
+   "name": "Boss: Recoveries by year",
+   "rate": 5.0,
+   "teaches": "Boss: a CSV file, cleaning text and dates, merge, groupby and a pivot table",
+   "brief": "<p><b>Boss task.</b> The reinsurer pays back 60% of every claim above R50 000, and wants it split by the year of the loss. The policies are in <code>policies.csv</code> (policy_id, product, start_date). The claims came from a partner system and need tidying:</p><ul><li>some claims appear twice;</li><li>policy ids come in lower case or with spaces round them;</li><li>amounts come as <code>R47 500</code> or <code>47500.00</code>;</li><li>loss dates come as <code>2025-03-14</code> or <code>14 Mar 2025</code>.</li></ul><ul><li><code>recovery_by_product</code>: what the reinsurer owes, by product (every product in the policy file, even if it's 0).</li><li><code>total_recovery</code>: the lot.</li><li><code>by_year</code>: a table with one row per loss year and one column per product, recoveries added up, 0 where there are none.</li><li><code>summary</code>, exactly like: <code>27 claims over R50 000, R1,234,560.00 to recover</code>, counting each claim once.</li></ul><p>Beat this to open stage 6.</p>",
    "inbox": [
     [
-     "policies",
-     "DataFrame: policy_id, product"
+     "policies.csv",
+     "a file: policy_id, product, start_date"
     ],
     [
      "claims",
-     "DataFrame of text: claim_id, policy_id, amount"
+     "DataFrame of text: claim_id, policy_id, amount, loss_date"
     ]
    ],
    "produce": [
@@ -3725,16 +4045,24 @@
     ],
     [
      "total_recovery",
-     "all recoveries added up"
+     "all recoveries"
+    ],
+    [
+     "by_year",
+     "pivot: loss year by product"
+    ],
+    [
+     "summary",
+     "the one-line summary"
     ]
    ],
-   "starter": "recovery_by_product = ...\ntotal_recovery = ...\n",
-   "hint": "<p>Tidy before you merge, or the ids won't match: <code>.str.strip().str.upper()</code>. Amounts: <code>.str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float)</code>.</p><p>After the merge, <code>.clip(lower=0)</code> keeps the part above R50 000 from going negative. Group by product, then <code>.reindex(...)</code> with <code>fill_value=0</code> puts in any product with no big claims.</p>",
-   "solution": "cl = claims.drop_duplicates()\ncl = cl.assign(policy_id=cl[\"policy_id\"].str.strip().str.upper(), amount=cl[\"amount\"].str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float))\ndf = cl.merge(policies, on=\"policy_id\")\ndf[\"recovery\"] = 0.6 * (df[\"amount\"] - 50_000).clip(lower=0)\nrecovery_by_product = df.groupby(\"product\")[\"recovery\"].sum().reindex(policies[\"product\"].unique(), fill_value=0)\ntotal_recovery = df[\"recovery\"].sum()\n",
-   "gold": 9,
+   "starter": "recovery_by_product = ...\ntotal_recovery = ...\nby_year = ...\nsummary = ...\n",
+   "hint": "<p>Tidy before you merge: <code>.drop_duplicates()</code>, <code>.str.strip().str.upper()</code> on the ids, and the R and spaces off the amounts. <code>pd.to_datetime(..., format=\"mixed\")</code> reads both date styles, and <code>.dt.year</code> gives the year.</p><p><code>.pivot_table(index=\"year\", columns=\"product\", values=..., aggfunc=\"sum\", fill_value=0)</code> builds <code>by_year</code>.</p>",
+   "solution": "pol = pd.read_csv(\"policies.csv\")\ncl = claims.drop_duplicates()\ncl = cl.assign(policy_id=cl[\"policy_id\"].str.strip().str.upper(),\n               amount=cl[\"amount\"].str.replace(\"R\", \"\").str.replace(\" \", \"\").astype(float),\n               year=pd.to_datetime(cl[\"loss_date\"], format=\"mixed\").dt.year)\ndf = cl.merge(pol, on=\"policy_id\")\ndf[\"recovery\"] = 0.6 * (df[\"amount\"] - 50_000).clip(lower=0)\nrecovery_by_product = df.groupby(\"product\")[\"recovery\"].sum().reindex(pol[\"product\"].unique(), fill_value=0)\ntotal_recovery = df[\"recovery\"].sum()\nby_year = df.pivot_table(index=\"year\", columns=\"product\", values=\"recovery\", aggfunc=\"sum\", fill_value=0)\nsummary = f\"{(df['amount'] > 50_000).sum()} claims over R50 000, R{total_recovery:,.2f} to recover\"\n",
+   "gold": 18,
    "gold_hints": [
-    "Tidy two columns with .str, merge once, and let groupby add up.",
-    "Use .assign(...) to replace policy_id and amount in one go, merge on policy_id, then groupby product and reindex."
+    "Chain the tidying into one .assign(), then merge once.",
+    "pd.to_datetime(..., format='mixed').dt.year, then groupby for the products and pivot_table for the years."
    ],
    "rows_kind": "all",
    "stage": 4,
@@ -3971,6 +4299,56 @@
    "stage": 5,
    "harder": true,
    "line": "group"
+  },
+  {
+   "id": "portfolio",
+   "name": "Portfolio object",
+   "rate": 5.0,
+   "teaches": "A class that wraps a table, raises errors and draws a chart",
+   "brief": "<p>The pricing team keeps writing the same pandas lines over and over. Wrap the book in a class they can reuse. <code>Portfolio(df)</code> keeps a policies table (with a <code>premium</code> column) and has three methods:</p><ul><li><code>income()</code>: the total premium.</li><li><code>by(col)</code>: premium totals for each value of any column, like <code>by(\"region\")</code> or <code>by(\"product\")</code>.</li><li><code>stressed(factor)</code>: a <i>new</i> <code>Portfolio</code> with every premium times <code>factor</code>. The original must keep its premiums. A factor of 0 or less raises <code>ValueError</code>.</li></ul><p>Then make <code>book = Portfolio(policies)</code>, report premium income by region and the income after today's <code>stress</code>, and chart income by region as bars with a title.</p><p>The checker tries your class on a small test book of its own first, so it has to work for any table, not just today's.</p>",
+   "inbox": [
+    [
+     "policies",
+     "DataFrame: policy_id, region, product, premium"
+    ],
+    [
+     "stress",
+     "today's stress factor, like 1.2"
+    ]
+   ],
+   "produce": [
+    [
+     "Portfolio",
+     "your class"
+    ],
+    [
+     "book",
+     "Portfolio(policies)"
+    ],
+    [
+     "income_by_region",
+     "premium per region, from book.by(\"region\")"
+    ],
+    [
+     "stressed_income",
+     "book.stressed(stress).income()"
+    ],
+    [
+     "fig",
+     "bars of income by region, with a title"
+    ]
+   ],
+   "starter": "class Portfolio:\n    ...\n\nincome_by_region = ...\nstressed_income = ...\nfig = ...\n",
+   "hint": "<p><code>self.df.groupby(col)[\"premium\"].sum()</code> works for any column name passed in. For <code>stressed</code>, check the factor first and <code>raise ValueError(\"...\")</code>, then build the new one from a copy: <code>self.df.assign(premium=self.df[\"premium\"] * factor)</code> leaves the original alone.</p><p>Return <code>Portfolio(...)</code> from <code>stressed</code>, so <code>.income()</code> works on what comes back.</p>",
+   "solution": "class Portfolio:\n    def __init__(self, df):\n        self.df = df\n\n    def income(self):\n        return self.df[\"premium\"].sum()\n\n    def by(self, col):\n        return self.df.groupby(col)[\"premium\"].sum()\n\n    def stressed(self, factor):\n        if factor <= 0:\n            raise ValueError(\"stress factor must be above 0\")\n        return Portfolio(self.df.assign(premium=self.df[\"premium\"] * factor))\n\nbook = Portfolio(policies)\nincome_by_region = book.by(\"region\")\nstressed_income = book.stressed(stress).income()\nfig, ax = plt.subplots()\nax.bar(income_by_region.index, income_by_region.values)\nax.set_title(\"Premium income by region\")\n",
+   "gold": 27,
+   "gold_hints": [
+    "Each method is one pandas line; the class just keeps the table in self.df.",
+    "by() is self.df.groupby(col)['premium'].sum(); stressed() checks the factor, then returns Portfolio(self.df.assign(premium=...))."
+   ],
+   "rows_kind": "all",
+   "stage": 5,
+   "harder": true
   },
   {
    "id": "typed1",
@@ -4296,15 +4674,19 @@
    "stage": 5
   },
   {
-   "id": "portfolio",
-   "name": "Boss: Portfolio object",
-   "rate": 5.0,
-   "teaches": "Boss task: a class that wraps a table, raises errors and draws a chart",
-   "brief": "<p>The pricing team keeps writing the same pandas lines over and over. Wrap the book in a class they can reuse. <code>Portfolio(df)</code> keeps a policies table (with a <code>premium</code> column) and has three methods:</p><ul><li><code>income()</code>: the total premium.</li><li><code>by(col)</code>: premium totals for each value of any column, like <code>by(\"region\")</code> or <code>by(\"product\")</code>.</li><li><code>stressed(factor)</code>: a <i>new</i> <code>Portfolio</code> with every premium times <code>factor</code>. The original must keep its premiums. A factor of 0 or less raises <code>ValueError</code>.</li></ul><p>Then make <code>book = Portfolio(policies)</code>, report premium income by region and the income after today's <code>stress</code>, and chart income by region as bars with a title.</p><p>The checker tries your class on a small test book of its own first, so it has to work for any table, not just today's.</p>",
+   "id": "bookobject",
+   "name": "Boss: The pricing toolkit",
+   "rate": 6.25,
+   "teaches": "Boss: a module with a class and a typed function, tests, and a chart",
+   "brief": "<p><b>Boss task.</b> Give the pricing team one module they can import, <code>portfolio_tools.py</code>, holding:</p><ul><li><code>Portfolio(df)</code>, the class from the Portfolio object task: <code>income()</code>, <code>by(col)</code> and <code>stressed(factor)</code>, which gives back a new <code>Portfolio</code> and raises <code>ValueError</code> for a factor of 0 or less.</li><li><code>loss_ratio(claims, premium)</code>: claims over premium. It raises <code>ValueError</code> when the premium is 0 or less. Give it type hints on both arguments and the return, and a docstring.</li></ul><p>Then, in <code>main.py</code>:</p><ul><li>import from your module, and write pytest tests for <code>loss_ratio</code> (functions starting <code>test_</code>). The checker runs them against broken versions, so test normal ratios <i>and</i> the premiums that must raise.</li><li><code>book = Portfolio(policies)</code>, <code>income_by_region</code> and <code>stressed_income</code> (the income after today's <code>stress</code>).</li><li><code>loss_ratios</code>: a dict from each region to its loss ratio, using <code>claims</code> and your function.</li><li>a bar chart of income by region, with a title.</li></ul><p>Beat this to open stage 7.</p>",
    "inbox": [
     [
      "policies",
      "DataFrame: policy_id, region, product, premium"
+    ],
+    [
+     "claims",
+     "DataFrame: region, claims"
     ],
     [
      "stress",
@@ -4313,33 +4695,45 @@
    ],
    "produce": [
     [
+     "portfolio_tools.py",
+     "your module"
+    ],
+    [
      "Portfolio",
      "your class"
     ],
     [
-     "book",
-     "Portfolio(policies)"
+     "loss_ratio",
+     "typed, with a docstring"
+    ],
+    [
+     "tests",
+     "your test_ functions"
     ],
     [
      "income_by_region",
-     "premium per region, from book.by(\"region\")"
+     "premium per region"
     ],
     [
      "stressed_income",
-     "book.stressed(stress).income()"
+     "income after the stress"
+    ],
+    [
+     "loss_ratios",
+     "dict: region to loss ratio"
     ],
     [
      "fig",
-     "bars of income by region, with a title"
+     "bars with a title"
     ]
    ],
-   "starter": "class Portfolio:\n    ...\n\nincome_by_region = ...\nstressed_income = ...\nfig = ...\n",
-   "hint": "<p><code>self.df.groupby(col)[\"premium\"].sum()</code> works for any column name passed in. For <code>stressed</code>, check the factor first and <code>raise ValueError(\"...\")</code>, then build the new one from a copy: <code>self.df.assign(premium=self.df[\"premium\"] * factor)</code> leaves the original alone.</p><p>Return <code>Portfolio(...)</code> from <code>stressed</code>, so <code>.income()</code> works on what comes back.</p>",
-   "solution": "class Portfolio:\n    def __init__(self, df):\n        self.df = df\n\n    def income(self):\n        return self.df[\"premium\"].sum()\n\n    def by(self, col):\n        return self.df.groupby(col)[\"premium\"].sum()\n\n    def stressed(self, factor):\n        if factor <= 0:\n            raise ValueError(\"stress factor must be above 0\")\n        return Portfolio(self.df.assign(premium=self.df[\"premium\"] * factor))\n\nbook = Portfolio(policies)\nincome_by_region = book.by(\"region\")\nstressed_income = book.stressed(stress).income()\nfig, ax = plt.subplots()\nax.bar(income_by_region.index, income_by_region.values)\nax.set_title(\"Premium income by region\")\n",
-   "gold": 27,
+   "starter": "# file: portfolio_tools.py\nclass Portfolio:\n    ...\n\ndef loss_ratio(claims: float, premium: float) -> float:\n    ...\n\n# file: main.py\ndef test_loss_ratio():\n    ...\n\nincome_by_region = ...\nstressed_income = ...\nloss_ratios = ...\nfig = ...\n",
+   "hint": "<p>A module imports what it needs itself, so <code>import pandas as pd</code> goes in <code>portfolio_tools.py</code> if you use it there. A docstring is a line in triple quotes just under the <code>def</code>.</p><p><code>with pytest.raises(ValueError):</code> wraps a call that must raise. <code>claims.set_index(\"region\")[\"claims\"]</code> lines the claims up by region for a dict comprehension.</p>",
+   "solution": "# file: portfolio_tools.py\nimport pandas as pd\n\ndef loss_ratio(claims: float, premium: float) -> float:\n    \"\"\"Claims over premium for one book. A premium of 0 or less can't be right.\"\"\"\n    if premium <= 0:\n        raise ValueError(\"premium must be above 0\")\n    return claims / premium\n\nclass Portfolio:\n    def __init__(self, df):\n        self.df = df\n    def income(self):\n        return self.df[\"premium\"].sum()\n    def by(self, col):\n        return self.df.groupby(col)[\"premium\"].sum()\n    def stressed(self, factor):\n        if factor <= 0:\n            raise ValueError(\"stress factor must be above 0\")\n        return Portfolio(self.df.assign(premium=self.df[\"premium\"] * factor))\n\n# file: main.py\nimport pytest\nfrom portfolio_tools import Portfolio, loss_ratio\n\ndef test_basic():\n    assert loss_ratio(50, 100) == 0.5\n    assert loss_ratio(300, 200) == 1.5\n\ndef test_bad_premium():\n    with pytest.raises(ValueError):\n        loss_ratio(10, 0)\n    with pytest.raises(ValueError):\n        loss_ratio(10, -5)\n\nbook = Portfolio(policies)\nincome_by_region = book.by(\"region\")\nstressed_income = book.stressed(stress).income()\nc = claims.set_index(\"region\")[\"claims\"]\nloss_ratios = {r: loss_ratio(c[r], income_by_region[r]) for r in income_by_region.index}\nfig, ax = plt.subplots()\nax.bar(income_by_region.index, income_by_region.values)\nax.set_title(\"Premium income by region\")\n",
+   "gold": 62,
    "gold_hints": [
-    "Each method is one pandas line; the class just keeps the table in self.df.",
-    "by() is self.df.groupby(col)['premium'].sum(); stressed() checks the factor, then returns Portfolio(self.df.assign(premium=...))."
+    "Let pandas do the work inside the class: groupby for by(), assign for stressed().",
+    "A dict comprehension over income_by_region.index fills loss_ratios with your own function."
    ],
    "rows_kind": "all",
    "stage": 5,
@@ -4555,6 +4949,65 @@
    "gold_hints": [
     "Same grid as Risk, plus one Poisson draw for all the catastrophe years.",
     "Build the deaths grid, add cats * cat_size, then np.quantile for the 99.5% point."
+   ],
+   "rows_kind": "cap",
+   "stage": 6,
+   "harder": true,
+   "line": "reinsurance"
+  },
+  {
+   "id": "solvency",
+   "name": "Solvency over a year",
+   "rate": 12.0,
+   "teaches": "Simulating cash month by month, ruin and the capital to avoid it",
+   "brief": "<p>The regulator doesn't just want a bad year's loss: it wants to know whether the company runs out of cash <i>during</i> the year. Simulate <code>sims</code> years, month by month.</p><ul><li>Cash starts at <code>start_capital</code>.</li><li>Every month, <code>monthly_premium</code> comes in and a random number of claims goes out: on average <code>claims_per_month</code> of them, each costing <code>claim_size</code>.</li><li>Draw all the claim counts at once with <code>rng = np.random.default_rng(seed)</code> and <code>rng.poisson(claims_per_month, (sims, 12))</code>.</li></ul><p>Report <code>cash</code>, the cash at the end of every month in every simulation (one row per simulation), <code>p_ruin</code>, the share of simulations where cash drops below 0 at any month-end, and <code>extra_capital</code>: how much more starting capital would cut ruin to 1 in 200 or less. That's minus the 0.5th percentile of each simulation's lowest cash, or 0 if that's already positive.</p>",
+   "inbox": [
+    [
+     "start_capital",
+     "cash at the start"
+    ],
+    [
+     "monthly_premium",
+     "premium in each month"
+    ],
+    [
+     "claims_per_month",
+     "average claims a month"
+    ],
+    [
+     "claim_size",
+     "cost of each claim"
+    ],
+    [
+     "seed",
+     "today's seed"
+    ],
+    [
+     "sims",
+     "how many years to simulate"
+    ]
+   ],
+   "produce": [
+    [
+     "cash",
+     "sims rows by 12 columns: cash after each month"
+    ],
+    [
+     "p_ruin",
+     "share of simulations that go below 0"
+    ],
+    [
+     "extra_capital",
+     "extra start capital for 1-in-200 ruin"
+    ]
+   ],
+   "starter": "cash = ...\np_ruin = ...\nextra_capital = ...\n",
+   "hint": "<p>Each month's net cash flow is <code>monthly_premium - counts * claim_size</code>, a whole grid at once. <code>np.cumsum(..., axis=1)</code> runs the total along each row, month by month; add <code>start_capital</code>.</p><p><code>cash.min(axis=1)</code> is each simulation's worst month. Below 0 means ruin, so <code>.mean()</code> of that mask is <code>p_ruin</code>. <code>np.quantile(low, 0.005)</code> gives the 1-in-200 worst month.</p>",
+   "solution": "rng = np.random.default_rng(seed)\ncounts = rng.poisson(claims_per_month, (sims, 12))\ncash = start_capital + np.cumsum(monthly_premium - counts * claim_size, axis=1)\nlow = cash.min(axis=1)\np_ruin = (low < 0).mean()\nextra_capital = max(0, -np.quantile(low, 0.005))\n",
+   "gold": 9,
+   "gold_hints": [
+    "One Poisson grid, one cumsum along the months, then masks on each row's minimum.",
+    "cash = start_capital + np.cumsum(monthly_premium - counts * claim_size, axis=1); low = cash.min(axis=1)."
    ],
    "rows_kind": "cap",
    "stage": 6,
@@ -4919,58 +5372,82 @@
    "stage": 6
   },
   {
-   "id": "solvency",
-   "name": "Boss: Solvency over a year",
-   "rate": 12.0,
-   "teaches": "Boss task: simulating cash month by month, ruin and the capital to avoid it",
-   "brief": "<p><b>The final boss.</b> The regulator doesn't just want a bad year's loss: it wants to know whether the company runs out of cash <i>during</i> the year. Simulate <code>sims</code> years, month by month.</p><ul><li>Cash starts at <code>start_capital</code>.</li><li>Every month, <code>monthly_premium</code> comes in and a random number of claims goes out: on average <code>claims_per_month</code> of them, each costing <code>claim_size</code>.</li><li>Draw all the claim counts at once with <code>rng = np.random.default_rng(seed)</code> and <code>rng.poisson(claims_per_month, (sims, 12))</code>.</li></ul><p>Report <code>cash</code>, the cash at the end of every month in every simulation (one row per simulation), <code>p_ruin</code>, the share of simulations where cash drops below 0 at any month-end, and <code>extra_capital</code>: how much more starting capital would cut ruin to 1 in 200 or less. That's minus the 0.5th percentile of each simulation's lowest cash, or 0 if that's already positive.</p><p>Pass this to win the corner office.</p>",
+   "id": "capital",
+   "name": "Boss: Capital for next year",
+   "rate": 15.0,
+   "teaches": "Boss: fitting, testing a model, seeded simulation and a confidence interval",
+   "brief": "<p><b>The final boss.</b> Set next year's capital from your own data. You have <code>history</code>, the claim counts of the last 24 months, and <code>past_sizes</code>, 200 past claim sizes.</p><ul><li><b>Fit.</b> <code>lam</code>: the average monthly count. <code>mu</code> and <code>sigma</code>: the mean and standard deviation of the <i>log</i> of the past sizes (numpy's usual <code>.std()</code>).</li><li><b>Test.</b> Is a Poisson good enough for the counts? The statistic is <code>((history - lam) ** 2).sum() / lam</code>. Simulate <code>sims</code> fake 24-month histories with <code>np.random.default_rng(test_seed).poisson(lam, (sims, 24))</code>, and work out each one's statistic with its <i>own</i> mean (use 1 where that mean is 0). <code>p_value</code> is the share of fake statistics at or above the real one, and <code>verdict</code> is <code>\"Poisson fits\"</code> if it's 0.05 or more, else <code>\"too spread out\"</code>.</li><li><b>Simulate.</b> With <code>rng = np.random.default_rng(seed)</code>, draw <code>rng.poisson(lam, (sims, 12))</code> claim counts, then one lognormal size per claim (<code>mu</code>, <code>sigma</code>), handed out in order: simulation 1's month 1 first, then its month 2, and so on. Cash starts at <code>start_capital</code> and moves by <code>monthly_premium</code> less that month's claims.</li><li><code>p_ruin</code>: the share of simulations where cash drops below 0 at some month-end. <code>ruin_ci</code>: its 95% confidence interval, <code>p_ruin</code> plus and minus 1.96 standard errors, as an array of 2. <code>extra_capital</code>: minus the 0.5th percentile of each simulation's lowest cash, or 0 if that's already positive.</li></ul><p>Pass this to win the corner office.</p>",
    "inbox": [
+    [
+     "history",
+     "numpy array: claims in each of the last 24 months"
+    ],
+    [
+     "past_sizes",
+     "numpy array: 200 past claim sizes"
+    ],
     [
      "start_capital",
      "cash at the start"
     ],
     [
      "monthly_premium",
-     "premium in each month"
+     "premium each month"
     ],
     [
-     "claims_per_month",
-     "average claims a month"
-    ],
-    [
-     "claim_size",
-     "cost of each claim"
+     "test_seed",
+     "seed for the test"
     ],
     [
      "seed",
-     "today's seed"
+     "seed for the simulation"
     ],
     [
      "sims",
-     "how many years to simulate"
+     "how many to simulate"
     ]
    ],
    "produce": [
     [
-     "cash",
-     "sims rows by 12 columns: cash after each month"
+     "lam",
+     "average monthly count"
+    ],
+    [
+     "mu",
+     "mean of log sizes"
+    ],
+    [
+     "sigma",
+     "std of log sizes"
+    ],
+    [
+     "p_value",
+     "the test's p-value"
+    ],
+    [
+     "verdict",
+     "Poisson fits or too spread out"
     ],
     [
      "p_ruin",
-     "share of simulations that go below 0"
+     "share of simulations ruined"
+    ],
+    [
+     "ruin_ci",
+     "95% interval for p_ruin"
     ],
     [
      "extra_capital",
-     "extra start capital for 1-in-200 ruin"
+     "extra capital for 1-in-200"
     ]
    ],
-   "starter": "cash = ...\np_ruin = ...\nextra_capital = ...\n",
-   "hint": "<p>Each month's net cash flow is <code>monthly_premium - counts * claim_size</code>, a whole grid at once. <code>np.cumsum(..., axis=1)</code> runs the total along each row, month by month; add <code>start_capital</code>.</p><p><code>cash.min(axis=1)</code> is each simulation's worst month. Below 0 means ruin, so <code>.mean()</code> of that mask is <code>p_ruin</code>. <code>np.quantile(low, 0.005)</code> gives the 1-in-200 worst month.</p>",
-   "solution": "rng = np.random.default_rng(seed)\ncounts = rng.poisson(claims_per_month, (sims, 12))\ncash = start_capital + np.cumsum(monthly_premium - counts * claim_size, axis=1)\nlow = cash.min(axis=1)\np_ruin = (low < 0).mean()\nextra_capital = max(0, -np.quantile(low, 0.005))\n",
-   "gold": 9,
+   "starter": "lam = ...\nmu = ...\nsigma = ...\np_value = ...\nverdict = ...\np_ruin = ...\nruin_ci = ...\nextra_capital = ...\n",
+   "hint": "<p>For the test, <code>H.mean(axis=1)</code> is each fake history's mean; broadcast it back with <code>[:, None]</code>. For the sizes, <code>np.repeat(np.arange(sims * 12), counts.ravel())</code> says which simulation-month each claim belongs to, and <code>np.bincount(..., weights=sizes, minlength=sims * 12).reshape(sims, 12)</code> adds them up.</p><p>Then it's the solvency boss: <code>np.cumsum(..., axis=1)</code>, the lowest cash per row, and <code>np.quantile</code>.</p>",
+   "solution": "lam = history.mean()\nlogs = np.log(past_sizes)\nmu, sigma = logs.mean(), logs.std()\n\nstat = ((history - lam) ** 2).sum() / lam\nH = np.random.default_rng(test_seed).poisson(lam, (sims, len(history)))\nhm = H.mean(axis=1)\nsim_stat = ((H - hm[:, None]) ** 2).sum(axis=1) / np.where(hm > 0, hm, 1)\np_value = (sim_stat >= stat).mean()\nverdict = \"Poisson fits\" if p_value >= 0.05 else \"too spread out\"\n\nrng = np.random.default_rng(seed)\ncounts = rng.poisson(lam, (sims, 12))\nsizes = rng.lognormal(mu, sigma, counts.sum())\nmonth = np.repeat(np.arange(sims * 12), counts.ravel())\nclaims = np.bincount(month, weights=sizes, minlength=sims * 12).reshape(sims, 12)\ncash = start_capital + np.cumsum(monthly_premium - claims, axis=1)\nlow = cash.min(axis=1)\np_ruin = (low < 0).mean()\nhalf = 1.96 * np.sqrt(p_ruin * (1 - p_ruin) / sims)\nruin_ci = np.array([p_ruin - half, p_ruin + half])\nextra_capital = max(0, -np.quantile(low, 0.005))\n",
+   "gold": 30,
    "gold_hints": [
-    "One Poisson grid, one cumsum along the months, then masks on each row's minimum.",
-    "cash = start_capital + np.cumsum(monthly_premium - counts * claim_size, axis=1); low = cash.min(axis=1)."
+    "Draw everything in a few big arrays: one grid of fake histories, one grid of counts, one array of sizes.",
+    "np.repeat and np.bincount spread the sizes over simulation-months; cumsum along axis 1 runs the cash."
    ],
    "rows_kind": "cap",
    "stage": 6,
@@ -5067,7 +5544,7 @@
    "name": "Plain Python",
    "need": 3,
    "tools": [],
-   "boss": "reconcile",
+   "boss": "closeday",
    "groups": [
     [
      "Loops and running totals",
@@ -5126,7 +5603,8 @@
      [
       "polcodes",
       "names",
-      "streaks"
+      "streaks",
+      "reconcile"
      ]
     ]
    ],
@@ -5157,7 +5635,8 @@
     "doublepay",
     "polcodes",
     "names",
-    "streaks"
+    "streaks",
+    "reconcile"
    ],
    "core": [
     "billing",
@@ -5176,7 +5655,7 @@
    "tools": [
     "numpy"
    ],
-   "boss": "debitrun",
+   "boss": "debitday",
    "groups": [
     [
      "Whole arrays and np.where",
@@ -5198,7 +5677,8 @@
      "Filtering with a mask",
      [
       "claims",
-      "unclaimed"
+      "unclaimed",
+      "debitrun"
      ]
     ],
     [
@@ -5228,6 +5708,7 @@
     "fraudflags",
     "claims",
     "unclaimed",
+    "debitrun",
     "describe",
     "zscores",
     "worstweek",
@@ -5249,7 +5730,7 @@
    "tools": [
     "numpy"
    ],
-   "boss": "groupcover",
+   "boss": "schemequote",
    "groups": [
     [
      "Looking up by index",
@@ -5263,7 +5744,8 @@
      "Two-way lookups",
      [
       "twoway",
-      "ratemoves"
+      "ratemoves",
+      "groupcover"
      ]
     ],
     [
@@ -5283,6 +5765,7 @@
     "pensaudit",
     "twoway",
     "ratemoves",
+    "groupcover",
     "quotes",
     "scenarios",
     "fullval"
@@ -5301,7 +5784,7 @@
     "numpy",
     "toolkit"
    ],
-   "boss": "monthclose",
+   "boss": "bankclose",
    "groups": [
     [
      "Errors: try, except and raise",
@@ -5316,7 +5799,8 @@
      [
       "csvread",
       "jsonread",
-      "writecsv"
+      "writecsv",
+      "monthclose"
      ]
     ],
     [
@@ -5359,6 +5843,7 @@
     "csvread",
     "jsonread",
     "writecsv",
+    "monthclose",
     "datesdue",
     "agecalc",
     "graceperiod",
@@ -5388,7 +5873,7 @@
     "toolkit",
     "pandas"
    ],
-   "boss": "bordereau",
+   "boss": "recoveries",
    "groups": [
     [
      "Picking rows and making columns",
@@ -5410,7 +5895,8 @@
      [
       "experience",
       "joinrates",
-      "boardpack"
+      "boardpack",
+      "bordereau"
      ]
     ],
     [
@@ -5439,6 +5925,7 @@
     "experience",
     "joinrates",
     "boardpack",
+    "bordereau",
     "cleanup",
     "pdates",
     "readcsv",
@@ -5463,7 +5950,7 @@
     "matplotlib",
     "pytest"
    ],
-   "boss": "portfolio",
+   "boss": "bookobject",
    "groups": [
     [
      "Classes",
@@ -5471,7 +5958,8 @@
       "products",
       "office",
       "policyclass",
-      "launch"
+      "launch",
+      "portfolio"
      ]
     ],
     [
@@ -5510,6 +5998,7 @@
     "office",
     "policyclass",
     "launch",
+    "portfolio",
     "typed1",
     "typed2",
     "modules1",
@@ -5538,14 +6027,15 @@
     "matplotlib",
     "pytest"
    ],
-   "boss": "solvency",
+   "boss": "capital",
    "groups": [
     [
      "Seeded simulation",
      [
       "risk",
       "seedpractice",
-      "orsa"
+      "orsa",
+      "solvency"
      ]
     ],
     [
@@ -5576,12 +6066,13 @@
      ]
     ]
    ],
-   "blurb": "Seeded Monte Carlo, Poisson and lognormal claims, confidence intervals, the bootstrap, fitting and testing a model. Beat the solvency boss to win the corner office.",
+   "blurb": "Seeded Monte Carlo, Poisson and lognormal claims, confidence intervals, the bootstrap, fitting and testing a model. Beat the capital boss to win the corner office.",
    "super": "supersim",
    "tasks": [
     "risk",
     "seedpractice",
     "orsa",
+    "solvency",
     "catastrophe",
     "aggregate",
     "mcci",
@@ -5600,13 +6091,33 @@
   }
  ],
  "old_bosses": {
-  "toolkit": "monthclose",
-  "python": "monthend",
-  "numpy": "renewals",
-  "lookups": "fullval",
-  "pandas": "boardpack",
-  "oop": "launch",
-  "sim": "orsa"
+  "python": [
+   "monthend",
+   "reconcile"
+  ],
+  "numpy": [
+   "renewals",
+   "debitrun"
+  ],
+  "lookups": [
+   "fullval",
+   "groupcover"
+  ],
+  "toolkit": [
+   "monthclose"
+  ],
+  "pandas": [
+   "boardpack",
+   "bordereau"
+  ],
+  "oop": [
+   "launch",
+   "portfolio"
+  ],
+  "sim": [
+   "orsa",
+   "solvency"
+  ]
  },
  "refund_perks": {
   "juniors": 15000,
@@ -5953,19 +6464,19 @@
    "kind": "port",
    "cat": "acq",
    "name": "Corporate group schemes I",
-   "price": 6500000,
+   "price": 10000000,
    "needs": "stage:3",
    "line": "group",
    "factor": 1.5,
    "blurb": "Employers move their staff cover to you, scheme by scheme. Every task on the group schemes line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
-   "boss": "groupcover"
+   "boss": "schemequote"
   },
   {
    "id": "acq_group2",
    "kind": "port",
    "cat": "acq",
    "name": "Corporate group schemes II",
-   "price": 63000000,
+   "price": 81000000,
    "needs": "stage:6",
    "line": "group",
    "factor": 2.0,
@@ -5977,19 +6488,19 @@
    "kind": "port",
    "cat": "acq",
    "name": "Inwards reinsurance I",
-   "price": 3800000,
+   "price": 7500000,
    "needs": "stage:5",
    "line": "reinsurance",
    "factor": 1.5,
    "blurb": "Smaller insurers cede part of their risk to you, with bordereaux and recoveries to match. Every task on the reinsurance line gets half as many rows again, so it earns that much more and its loops run that much longer. Those tasks also join the month-end rush.",
-   "boss": "bordereau"
+   "boss": "recoveries"
   },
   {
    "id": "acq_reinsurance2",
    "kind": "port",
    "cat": "acq",
    "name": "Inwards reinsurance II",
-   "price": 36000000,
+   "price": 58000000,
    "needs": "stage:7",
    "line": "reinsurance",
    "factor": 2.0,

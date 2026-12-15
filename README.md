@@ -7,6 +7,9 @@ classes/charts/tests, simulation. Getting `need` tasks of a stage working opens 
 problem using the stage's ideas); beating the boss opens the next stage. The first pass pays a 5-day bonus.
 Tasks in HARDER are optional stretch tasks (shown as "harder") and pay more; they include the old bosses.
 OLD_BOSSES lets saves that beat an old boss keep that stage done.
+Each boss covers every idea in its stage, mixed together, plus older ones (closeday, debitday, schemequote,
+bankclose, recoveries, bookobject, capital). The bosses before them sit in their groups as harder tasks;
+OLD_BOSSES values are lists.
 
 - Stars: Unaided (no "Show one way"), Efficient (close to the best ticks with the tools open now; plain
   Python in stage 1 before numpy, from eff_plain) and Sturdy (passes 3 unseen days, one tiny). 1.5 days' fees each, or a quarter

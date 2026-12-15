@@ -361,7 +361,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <button role="tab" id="t-hq" aria-controls="p-hq" data-rtab="hq">The office</button>
   </div>
   <div role="tabpanel" id="p-result" aria-labelledby="t-result" aria-live="polite">
-   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the solvency boss. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
+   <div class="win" id="win" hidden><h3>The corner office is yours</h3><p style="margin:0">You beat the capital boss. Loops, masks, lookups, broadcasting, groupby, merge, cleaning, classes, charts, tests and seeded simulation: that's the kit a life-office simulator runs on. Keep the shift going, or go back for the stars you haven't got yet.</p></div>
    <p class="verdict" id="verdict">Ready when you are</p>
    <div id="rbody" class="small">Press Test to try this task's script on today's inbox.</div>
   </div>
@@ -468,7 +468,7 @@ if (!save.stars) {
 // The first bosses became harder optional tasks when each stage got a boss of its own.
 // A save that beat an old boss keeps that stage done, so nothing locks again.
 let regrown = false;
-for (const [sid, ob] of Object.entries(G.old_bosses || {})) if (save.staffed[ob] && !save.grand[sid]) { save.grand[sid] = true; regrown = true; }
+for (const [sid, ob] of Object.entries(G.old_bosses || {})) if ([].concat(ob).some(id => save.staffed[id]) && !save.grand[sid]) { save.grand[sid] = true; regrown = true; }
 // The one-step upgrades became smaller tiers. A save that bought an old one gets its price back once,
 // so it can buy the new tiers instead of keeping a big early boost.
 const refunded = [];
@@ -1124,6 +1124,13 @@ const TRIES = {
   polcodes: ["codes[:5]", "codes[0].split('-')", "codes[0].split('-')[0]", "codes[0][3:6]"],
   names: ["names[:10]", "names[0].strip()", "' '.join(names[0].split()).title()", "len(set(names))"],
   streaks: ["history[:3]", "history[0].count('M')", "'MMM' in history[0]", "history[0][:6]"],
+  closeday: ["list(billed.items())[:3]", "statement[:5]", "on_hold[:6]", "\"  p00042,R812.40 \".strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split()"],
+  debitday: ["premium[:5], arrears[:5]", "bounced[:10], debit_day[:10]", "np.isnan(premium).sum()", "np.percentile(np.array([1, 2, 3, 4, 10]), 90)"],
+  schemequote: ["age[:5], grade[:5]", "multiple", "rate", "caps", "np.bincount(np.array([0, 2, 2, 3]), minlength=4)"],
+  bankclose: ["month", "open(\"bank.csv\").read()[:300]", "float(\"1,234.50\".replace(\",\", \"\"))"],
+  recoveries: ["open(\"policies.csv\").read()[:200]", "claims.head()", "claims[\"loss_date\"].head(10)", "pd.to_datetime(pd.Series([\"2025-03-14\", \"14 Mar 2025\"]), format=\"mixed\")"],
+  bookobject: ["policies.head()", "claims", "stress", "policies.groupby('region')['premium'].sum()"],
+  capital: ["history", "past_sizes[:5]", "np.log(past_sizes).mean(), np.log(past_sizes).std()", "start_capital, monthly_premium, sims"],
   reconcile: ["list(billed.items())[:3]", "statement[:5]", "len(billed), len(statement)", "type(statement[0])"],
   worstweek: ["daily[:10]", "len(daily)", "np.cumsum([1, 2, 3, 4])", "daily[:7].sum()"],
   debitrun: ["premium[:5], arrears[:5]", "bounced[:10]", "debit_day[:10]", "(premium + arrears)[:5]"],

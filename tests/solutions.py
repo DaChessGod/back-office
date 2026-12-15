@@ -2560,3 +2560,261 @@ n_up = (change > 0).sum()
 worst_row = diff.argmax()
 worst_col = 0
 """)
+
+
+# ---- the bosses as they are now: every idea in the stage, plus older ones
+_CLOSEDAY = '''def parse_line(line):
+    parts = line.strip().upper().replace(",", " ").replace("R", "").split()
+    if not parts:
+        return None
+    return (parts[0], float(parts[1]))
+
+received = {}
+unknown_total = 0
+seen = set()
+for line in statement:
+    got = parse_line(line)
+    if got is None:
+        continue
+    ref, amount = got
+    seen.add(ref)
+    if ref in billed:
+        received[ref] = received.get(ref, 0) + amount
+    else:
+        unknown_total += amount
+
+counts = {"paid": 0, "short": 0, "over": 0, "unpaid": 0}
+outstanding = 0
+for ref, due in billed.items():
+    got = round(received.get(ref, 0), 2)
+    if got == 0:
+        counts["unpaid"] += 1
+    elif got < due:
+        counts["short"] += 1
+    elif got > due:
+        counts["over"] += 1
+    else:
+        counts["paid"] += 1
+    outstanding += max(due - received.get(ref, 0), 0)
+n_unpaid = counts["unpaid"]
+held_paid = len(set(on_hold) & seen)
+'''
+_CLOSEDAY_FAST = '''def parse_line(line):
+    parts = line.strip().upper().replace(",", " ").replace("R", "").split()
+    if not parts:
+        return None
+    return (parts[0], float(parts[1]))
+
+s = pd.Series(statement).str.upper().str.replace(",", " ").str.replace("R", "").str.split()
+s = s[s.str.len() == 2]
+refs = s.str[0]
+got = s.str[1].astype(float).groupby(refs).sum()
+due = pd.Series(billed)
+unknown_total = got[~got.index.isin(due.index)].sum()
+rec = got.reindex(due.index, fill_value=0)
+r = rec.round(2)
+status = np.select([r == 0, r < due, r > due], ["unpaid", "short", "over"], "paid")
+counts = {k: (status == k).sum() for k in ["paid", "short", "over", "unpaid"]}
+n_unpaid = counts["unpaid"]
+outstanding = (due - rec).clip(lower=0).sum()
+held_paid = pd.Series(on_hold).drop_duplicates().isin(refs).sum()
+'''
+_add("closeday", loop=_CLOSEDAY, fast=_CLOSEDAY_FAST, plain=_CLOSEDAY,
+     wrong=_CLOSEDAY.replace("held_paid = len(set(on_hold) & seen)", "held_paid = len([r for r in on_hold if r in seen])"))
+
+_DEBITDAY_FAST = '''def debit_amount(premium, arrears):
+    return np.minimum(premium + arrears, 2 * premium)
+
+ok = ~np.isnan(premium)
+manual = ok & (bounced >= 2)
+go = ok & ~manual
+amount = np.where(go, debit_amount(premium, arrears), 0.0)
+paid = amount[go]
+n_debited = go.sum()
+n_manual = manual.sum()
+collected = paid.sum()
+first_week = amount[go & (debit_day <= 7)].sum()
+median_debit = np.median(paid)
+p90_debit = np.percentile(paid, 90)
+bounce_counts = {k: (bounced[ok] == k).sum() for k in range(4)}
+'''
+_add("debitday", fast=_DEBITDAY_FAST, wrong=_DEBITDAY_FAST.replace("np.percentile(paid, 90)", "np.percentile(amount, 90)"),
+     loop='''def debit_amount(premium, arrears):
+    return np.minimum(premium + arrears, 2 * premium)
+
+amount = np.zeros(len(premium))
+n_debited = n_manual = 0
+collected = first_week = 0.0
+bounce_counts = {0: 0, 1: 0, 2: 0, 3: 0}
+for i in range(len(premium)):
+    if np.isnan(premium[i]):
+        continue
+    bounce_counts[int(bounced[i])] += 1
+    if bounced[i] >= 2:
+        n_manual += 1
+        continue
+    a = min(premium[i] + arrears[i], 2 * premium[i])
+    amount[i] = a
+    n_debited += 1
+    collected += a
+    if debit_day[i] <= 7:
+        first_week += a
+paid = amount[~np.isnan(premium) & (bounced < 2)]
+median_debit = np.median(paid)
+p90_debit = np.percentile(paid, 90)
+''')
+
+_SCHEME_FAST = '''band = np.minimum(age // 10 - 1, 5)
+r = rate[band, smoker.astype(int)]
+cover = salary * multiple[grade]
+premium = r * cover / 1000
+total = premium.sum()
+by_cap = (r[:, None] * np.minimum(cover[:, None], caps) / 1000).sum(axis=0)
+n_over_cap = (cover > caps.max()).sum()
+grade_mean = np.bincount(grade, weights=premium, minlength=4) / np.maximum(np.bincount(grade, minlength=4), 1)
+smoker_share = premium[smoker].sum() / total
+'''
+_add("schemequote", fast=_SCHEME_FAST, wrong=_SCHEME_FAST.replace("cover > caps.max()", "cover >= caps.min()"),
+     loop='''premium = np.zeros(len(age))
+by_cap = np.zeros(len(caps))
+n_over_cap = 0
+sums, ns = np.zeros(4), np.zeros(4)
+for i in range(len(age)):
+    r = rate[min(age[i] // 10 - 1, 5), int(smoker[i])]
+    cover = salary[i] * multiple[grade[i]]
+    premium[i] = r * cover / 1000
+    for j in range(len(caps)):
+        by_cap[j] += r * min(cover, caps[j]) / 1000
+    if cover > caps.max():
+        n_over_cap += 1
+    sums[grade[i]] += premium[i]
+    ns[grade[i]] += 1
+total = premium.sum()
+grade_mean = sums / np.maximum(ns, 1)
+smoker_share = premium[smoker].sum() / total
+''')
+
+_BANKCLOSE = '''import csv, re
+from datetime import date
+
+def bank_amount(text):
+    try:
+        return float(text.strip().replace(",", ""))
+    except ValueError:
+        raise ValueError(f"can't read {text!r}")
+
+by_policy = {}
+unmatched, bad_rows, k, n_weekend = [], 0, 0, 0
+with open("bank.csv") as f:
+    for row in csv.DictReader(f):
+        if not row["date"].startswith(month):
+            continue
+        try:
+            a = bank_amount(row["amount"])
+        except ValueError:
+            bad_rows += 1
+            continue
+        k += 1
+        if date.fromisoformat(row["date"]).weekday() >= 5:
+            n_weekend += 1
+        m = re.search(r"POL[- ]?(\\d{6})", row["narrative"], re.I)
+        if m:
+            p = "POL-" + m.group(1)
+            by_policy[p] = by_policy.get(p, 0) + a
+        else:
+            unmatched.append((row["date"], a))
+with open("unmatched.csv", "w") as f:
+    f.write("date,amount\\n")
+    for d, a in unmatched:
+        f.write(f"{d},{a:.2f}\\n")
+big_payers = {p: v for p, v in by_policy.items() if v > 2000}
+summary = f"{month}: {k} payments, R{sum(by_policy.values()):,.2f} matched, R{sum(a for _, a in unmatched):,.2f} unmatched, {bad_rows} unreadable"
+'''
+_add("bankclose", loop=_BANKCLOSE, fast=_BANKCLOSE, wrong=_BANKCLOSE.replace("weekday() >= 5", "weekday() >= 6"))
+
+_RECOV = '''pol = pd.read_csv("policies.csv")
+cl = claims.drop_duplicates()
+cl = cl.assign(policy_id=cl["policy_id"].str.strip().str.upper(),
+               amount=cl["amount"].str.replace("R", "").str.replace(" ", "").astype(float),
+               year=pd.to_datetime(cl["loss_date"], format="mixed").dt.year)
+df = cl.merge(pol, on="policy_id")
+df["recovery"] = 0.6 * (df["amount"] - 50_000).clip(lower=0)
+recovery_by_product = df.groupby("product")["recovery"].sum().reindex(pol["product"].unique(), fill_value=0)
+total_recovery = df["recovery"].sum()
+by_year = df.pivot_table(index="year", columns="product", values="recovery", aggfunc="sum", fill_value=0)
+summary = f"{(df['amount'] > 50_000).sum()} claims over R50 000, R{total_recovery:,.2f} to recover"
+'''
+_add("recoveries", fast=_RECOV, wrong=_RECOV.replace('.str.strip().str.upper()', '.str.upper()'),
+     loop=_RECOV.replace('df["recovery"] = 0.6 * (df["amount"] - 50_000).clip(lower=0)',
+                         'df["recovery"] = [0.6 * max(a - 50_000, 0) for a in df["amount"]]'))
+
+_BOOKOBJ = '''# file: portfolio_tools.py
+import pandas as pd
+
+def loss_ratio(claims: float, premium: float) -> float:
+    """Claims over premium for one book. A premium of 0 or less can't be right."""
+    if premium <= 0:
+        raise ValueError("premium must be above 0")
+    return claims / premium
+
+class Portfolio:
+    def __init__(self, df):
+        self.df = df
+    def income(self):
+        return self.df["premium"].sum()
+    def by(self, col):
+        return self.df.groupby(col)["premium"].sum()
+    def stressed(self, factor):
+        if factor <= 0:
+            raise ValueError("stress factor must be above 0")
+        return Portfolio(self.df.assign(premium=self.df["premium"] * factor))
+
+# file: main.py
+import pytest
+from portfolio_tools import Portfolio, loss_ratio
+
+def test_basic():
+    assert loss_ratio(50, 100) == 0.5
+    assert loss_ratio(300, 200) == 1.5
+
+def test_bad_premium():
+    with pytest.raises(ValueError):
+        loss_ratio(10, 0)
+    with pytest.raises(ValueError):
+        loss_ratio(10, -5)
+
+book = Portfolio(policies)
+income_by_region = book.by("region")
+stressed_income = book.stressed(stress).income()
+c = claims.set_index("region")["claims"]
+loss_ratios = {r: loss_ratio(c[r], income_by_region[r]) for r in income_by_region.index}
+fig, ax = plt.subplots()
+ax.bar(income_by_region.index, income_by_region.values)
+ax.set_title("Premium income by region")
+'''
+_add("bookobject", loop=_BOOKOBJ, fast=_BOOKOBJ, wrong=_BOOKOBJ.replace("    with pytest.raises(ValueError):\n        loss_ratio(10, -5)\n", ""))
+
+_CAPITAL = '''lam = history.mean()
+logs = np.log(past_sizes)
+mu, sigma = logs.mean(), logs.std()
+
+stat = ((history - lam) ** 2).sum() / lam
+H = np.random.default_rng(test_seed).poisson(lam, (sims, len(history)))
+hm = H.mean(axis=1)
+sim_stat = ((H - hm[:, None]) ** 2).sum(axis=1) / np.where(hm > 0, hm, 1)
+p_value = (sim_stat >= stat).mean()
+verdict = "Poisson fits" if p_value >= 0.05 else "too spread out"
+
+rng = np.random.default_rng(seed)
+counts = rng.poisson(lam, (sims, 12))
+sizes = rng.lognormal(mu, sigma, counts.sum())
+month = np.repeat(np.arange(sims * 12), counts.ravel())
+claims = np.bincount(month, weights=sizes, minlength=sims * 12).reshape(sims, 12)
+cash = start_capital + np.cumsum(monthly_premium - claims, axis=1)
+low = cash.min(axis=1)
+p_ruin = (low < 0).mean()
+half = 1.96 * np.sqrt(p_ruin * (1 - p_ruin) / sims)
+ruin_ci = np.array([p_ruin - half, p_ruin + half])
+extra_capital = max(0, -np.quantile(low, 0.005))
+'''
+_add("capital", loop=_CAPITAL, fast=_CAPITAL, wrong=_CAPITAL.replace("logs.std()", "logs.std(ddof=1)"))

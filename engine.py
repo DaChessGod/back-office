@@ -93,7 +93,8 @@ DESKS = ["billing", "underwriting", "claims", "valuation", "quotes",
          "regexids", "regexphone", "fstring", "statement", "monthclose", "supertoolkit",
          "bigcover", "newcols", "multiagg", "joinrates", "pdates", "readcsv", "pivot", "superpandas",
          "policyclass", "typed1", "typed2", "modules1", "modules2", "linechart", "testfix", "superoop",
-         "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "trend", "chisq", "supersim"]
+         "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "trend", "chisq", "supersim",
+         "closeday", "debitday", "schemequote", "bankclose", "recoveries", "bookobject", "capital"]
 BROKERS = ["Naidoo", "Botha", "Dlamini", "Smith", "Mokoena", "van Wyk", "Pillay", "Khumalo"]
 GRADE_MULTIPLE = np.array([1.0, 2.0, 3.0, 4.0])
 GROUP_RATE = np.array([[0.6, 1.0], [0.9, 1.6], [1.5, 2.8], [2.8, 5.4], [5.2, 9.9], [9.0, 16.5]])
@@ -117,6 +118,7 @@ ROWS_CAP = ROWS_CAP + ("safeparse", "raisefn", "fixscript", "csvread", "jsonread
                        "regexids", "regexphone", "fstring", "statement", "monthclose")
 ROWS_CAP = ROWS_CAP + ("policyclass", "typed2", "modules1", "modules2", "superoop",
                        "seedpractice", "aggregate", "mcci", "bootstrap", "fitmom", "chisq", "supersim")
+ROWS_CAP = ROWS_CAP + ("bankclose", "capital")
 ROWS_CLAIMS = ("supertoolkit",)   # claims, each with a handful of events   # a pension fund: one row per member, 45 years each
 FREQS = (1, 2, 4, 12)
 AGENTS = [f"Agent {i:02d}" for i in range(1, 13)]
@@ -1433,6 +1435,8 @@ def _make_toolkit(desk, day, n, event, rng, erng, m, q, qs):
                 out.append(ln[: int(rng.integers(5, len(ln) - 5))])   # cut off mid-line
         exp = audit_trail(out)
         return {"files": {"events.jsonl": "\n".join(out) + "\n"}}, exp
+    if desk in ("closeday", "debitday", "schemequote", "bankclose"):   # bosses of stages 1 to 4: no pandas in the browser yet
+        return _make_bosses(desk, day, n, event, rng, erng, m, q, qs)
     return _make_late(desk, day, n, event, rng, erng, m, q, qs)
 
 
@@ -1825,6 +1829,256 @@ def _make_late(desk, day, n, event, rng, erng, m, q, qs):
         return ({"expected_claims": lam, "mu": mu, "sigma": sigma, "seed": seed, "sims": sims, "retention": R, "xl_limit": L,
                  "xl_premium": xl_premium, "qs_share": 0.3, "qs_premium": qs_premium, "cost_of_capital": 0.1},
                 {"net": net, "mean_net": mean, "var995": var, "best": ["none", "xl", "quota"][int(score.argmin())]})
+    return _make_bosses(desk, day, n, event, rng, erng, m, q, qs)
+
+
+# ---- the bosses as they are now: each one uses every idea in its stage, mixed together, plus one or two older ones.
+# The bosses before these (reconcile, debitrun, groupcover, monthclose, bordereau, portfolio, solvency) stay on as
+# optional harder tasks, and a save that beat one keeps its stage done.
+def parse_line(line):
+    """Reference for the stage 1 boss: (reference, amount) from a messy statement line, or None for a blank one."""
+    parts = line.strip().upper().replace(",", " ").replace("R", "").split()
+    if not parts:
+        return None
+    return (parts[0].replace("P", "P"), float(parts[1]))
+
+
+def bank_amount(text):
+    """Reference for the stage 4 boss: a number from the bank file, or ValueError when it can't be read."""
+    t = text.strip().replace(",", "")
+    try:
+        return float(t)
+    except ValueError:
+        raise ValueError(f"can't read {text!r} as an amount")
+
+
+def loss_ratio_spec(claims, premium):
+    if premium <= 0:
+        raise ValueError("premium must be above 0")
+    return claims / premium
+
+
+def _lr_swapped(claims, premium):
+    if premium <= 0:
+        raise ValueError("premium must be above 0")
+    return premium / claims
+
+
+def _lr_noraise(claims, premium):
+    return claims / premium
+
+
+def _lr_percent(claims, premium):
+    if premium <= 0:
+        raise ValueError("premium must be above 0")
+    return 100 * claims / premium
+
+
+def _lr_zero_only(claims, premium):
+    if premium == 0:
+        raise ValueError("premium must be above 0")
+    return claims / premium
+
+
+LR_MUTANTS = [("divides premium by claims", _lr_swapped),
+              ("never raises, so a zero premium crashes with ZeroDivisionError", _lr_noraise),
+              ("gives a percentage (times 100)", _lr_percent),
+              ("lets a negative premium through", _lr_zero_only)]
+
+
+def _statement_lines(rng, lines):
+    """Policy lines typed every which way, shuffled, with a few blank ones."""
+    lines = [lines[i] for i in rng.permutation(len(lines))]
+    out = []
+    for (r, a), st in zip(lines, rng.integers(0, 4, len(lines))):
+        out.append([f"{r} {a:.2f}", f"{r.lower()},{a:.2f}", f"  {r}   R{a:.2f} ", f"{r},R{a:.2f}"][int(st)])
+    for j in rng.choice(len(out) + 1, max(2, len(out) // 50)):
+        out.insert(int(j), "")
+    return lines, out
+
+
+def _make_bosses(desk, day, n, event, rng, erng, m, q, qs):
+    import datetime as _d
+    today = TODAY0 + _dt.timedelta(days=int(day))
+    if desk == "closeday":
+        refs = _ids(m)
+        due = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 / 12 + 60, 2)
+        billed = {r: float(d) for r, d in zip(refs, due)}
+        kind = rng.choice(5, m, p=[0.62, 0.12, 0.1, 0.06, 0.1])   # paid, unpaid, short, paid twice, overpaid
+        lines = []
+        for r, d, k in zip(refs, due, kind):
+            if k == 1:
+                continue
+            a = float(d) if k in (0, 3) else float(np.round(d * (rng.uniform(0.3, 0.95) if k == 2 else rng.uniform(1.05, 1.5)), 2))
+            lines.append((r, a))
+            if k == 3:
+                lines.append((r, float(d)))
+        for j in rng.choice(np.arange(90_000, 99_999), max(3, m // 40), replace=False):
+            lines.append((f"P{j:05d}", float(np.round(rng.uniform(100, 2000), 2))))
+        lines, out = _statement_lines(rng, lines)
+        seen = sorted({r for r, _ in lines})
+        hold = [str(x) for x in rng.choice(refs + [r for r in seen if r not in billed], max(4, m // 25))]
+        hold.insert(int(rng.integers(len(hold) + 1)), seen[0])   # someone put the same policy on hold twice
+        hold.insert(int(rng.integers(len(hold) + 1)), seen[0])
+        got, unknown = {}, 0.0
+        for r, a in lines:
+            if r in billed:
+                got[r] = got.get(r, 0.0) + a
+            else:
+                unknown += a
+        counts = {"paid": 0, "short": 0, "over": 0, "unpaid": 0}
+        for r, d in billed.items():
+            g = round(got.get(r, 0.0), 2)
+            counts["unpaid" if g == 0 else "short" if g < d else "over" if g > d else "paid"] += 1
+        cases = [(["P00042 812.40"], ("P00042", 812.4)), (["p00042,812.40"], ("P00042", 812.4)),
+                 (["  P00107   R99.95 "], ("P00107", 99.95)), (["P31000,R1500.00"], ("P31000", 1500.0)),
+                 ([""], None), (["   "], None)]
+        return ({"billed": billed, "statement": out, "on_hold": hold},
+                {"parse_line": cases, "n_unpaid": counts["unpaid"],
+                 "outstanding": float(sum(max(d - got.get(r, 0.0), 0.0) for r, d in billed.items())),
+                 "unknown_total": unknown, "counts": counts,
+                 "held_paid": len(set(hold) & {r for r, _ in lines})})
+    if desk == "debitday":
+        prem = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 / 12 + 60, 2)
+        prem[rng.random(m) < 0.04] = np.nan
+        bounced = rng.choice(4, m, p=[0.75, 0.13, 0.08, 0.04])
+        arrears = np.where(rng.random(m) < 0.25, np.round(rng.uniform(0, 3, m) * np.nan_to_num(prem), 2), 0.0)
+        dday = rng.integers(1, 29, m)
+        ok = ~np.isnan(prem)
+        manual = ok & (bounced >= 2)
+        go = ok & ~manual
+        amount = np.where(go, np.minimum(prem + arrears, 2 * prem), 0.0)
+        paid = amount[go]
+        cases = [([np.array([100.0, 200.0, 50.0]), np.array([0.0, 500.0, 20.0])], np.array([100.0, 400.0, 70.0])),
+                 ([np.array([300.0]), np.array([300.0])], np.array([600.0])),
+                 ([np.array([80.0, 80.0]), np.array([1000.0, 0.0])], np.array([160.0, 80.0]))]
+        return ({"premium": prem, "arrears": arrears, "bounced": bounced, "debit_day": dday},
+                {"debit_amount": cases, "amount": amount, "n_debited": int(go.sum()), "n_manual": int(manual.sum()),
+                 "collected": float(paid.sum()), "first_week": float(amount[go & (dday <= 7)].sum()),
+                 "median_debit": float(np.median(paid)), "p90_debit": float(np.percentile(paid, 90)),
+                 "bounce_counts": {int(k): int((bounced[ok] == k).sum()) for k in range(4)}})
+    if desk == "schemequote":
+        age = rng.integers(18, 76, m)
+        grade = rng.choice(4, m, p=[0.4, 0.3, 0.2, 0.1])
+        salary = np.round(rng.lognormal(np.log(380_000), 0.5, m), -3)
+        smoker = rng.random(m) < 0.2
+        band = np.minimum(age // 10 - 1, 5)
+        cover = salary * GRADE_MULTIPLE[grade]
+        rate = GROUP_RATE[band, smoker.astype(int)]
+        prem = rate * cover / 1000
+        by_cap = (rate[:, None] * np.minimum(cover[:, None], COVER_CAPS) / 1000).sum(axis=0)
+        gm = np.array([prem[grade == g].mean() if (grade == g).any() else 0.0 for g in range(4)])
+        return ({"age": age, "grade": grade, "salary": salary, "smoker": smoker,
+                 "multiple": GRADE_MULTIPLE.copy(), "rate": GROUP_RATE.copy(), "caps": COVER_CAPS.copy()},
+                {"premium": prem, "total": float(prem.sum()), "by_cap": by_cap,
+                 "n_over_cap": int((cover > COVER_CAPS.max()).sum()), "grade_mean": gm,
+                 "smoker_share": float(prem[smoker].sum() / prem.sum())})
+    if desk == "bankclose":
+        month = (today.replace(day=1) - _dt.timedelta(days=1)).strftime("%Y-%m")
+        start = _dt.date.fromisoformat(month + "-01") - _dt.timedelta(days=10)
+        rows, by, un_rows, bad, k, wk = ["date,narrative,amount"], {}, ["date,amount"], 0, 0, 0
+        un = 0.0
+        for _ in range(m):
+            d = start + _dt.timedelta(days=int(rng.integers(0, 45)))
+            nar = _narrative(rng, _pol(rng), int(rng.choice([0, 1, 2, 3, 4], p=[0.35, 0.15, 0.15, 0.15, 0.2])))
+            a = float(np.round(rng.lognormal(np.log(900), 0.6), 2))
+            at = JUNK[int(rng.integers(len(JUNK)))] if rng.random() < 0.05 else (f"{a:,.2f}" if rng.random() < 0.3 else f"{a:.2f}")
+            rows.append(f'{d.isoformat()},{nar},"{at}"' if "," in at else f"{d.isoformat()},{nar},{at}")
+            if not d.isoformat().startswith(month):
+                continue
+            try:
+                v = bank_amount(at)
+            except ValueError:
+                bad += 1
+                continue
+            k += 1
+            wk += d.weekday() >= 5
+            p = find_policy(nar)
+            if p:
+                by[p] = by.get(p, 0.0) + v
+            else:
+                un += v
+                un_rows.append(f"{d.isoformat()},{v:.2f}")
+        summary = f"{month}: {k} payments, R{sum(by.values()):,.2f} matched, R{un:,.2f} unmatched, {bad} unreadable"
+        cases = [([" 1,234.50 "], 1234.5), (["800"], 800.0), (["0.99"], 0.99)] + [([j], {"raises": "ValueError"}) for j in ("n/a", "", "TBC", "1.250.00")]
+        return ({"files": {"bank.csv": "\n".join(rows) + "\n"}, "month": month},
+                {"bank_amount": cases, "by_policy": by, "bad_rows": bad, "summary": summary, "n_weekend": int(wk),
+                 "big_payers": {p: v for p, v in by.items() if v > 2000}, "unmatched.csv": "\n".join(un_rows) + "\n"})
+    if desk == "recoveries":
+        import pandas as pd
+        ids = _ids(m)
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        start = [(today - _dt.timedelta(days=int(x))).isoformat() for x in rng.integers(400, 3000, m)]
+        pol_csv = "policy_id,product,start_date\n" + "".join(f"{a},{b},{c}\n" for a, b, c in zip(ids, prod, start))
+        k = max(60, m // 6)
+        who = rng.choice(m, k)
+        amt = np.round(rng.lognormal(np.log(60_000), 0.9, k), -2)
+        loss = [today - _dt.timedelta(days=int(x)) for x in rng.integers(20, 3 * 365, k)]
+        raw_id = [ids[i] for i in who]
+        raw_id = [s.lower() if u < 0.3 else (f" {s} " if u < 0.5 else s) for s, u in zip(raw_id, rng.random(k))]
+        amt_txt = ["R" + f"{int(a):,}".replace(",", " ") if u < 0.5 else f"{a:.2f}" for a, u in zip(amt, rng.random(k))]
+        loss_txt = [d.isoformat() if u < 0.6 else d.strftime("%d %b %Y") for d, u in zip(loss, rng.random(k))]
+        cl = pd.DataFrame({"claim_id": [f"C{i:05d}" for i in range(1, k + 1)], "policy_id": raw_id, "amount": amt_txt, "loss_date": loss_txt})
+        dd = max(2, k // 20)
+        cl = pd.concat([cl, cl.iloc[rng.choice(k, dd, replace=False)]]).iloc[rng.permutation(k + dd)].reset_index(drop=True)
+        rec = 0.6 * np.maximum(amt - 50_000, 0)
+        p_of = np.asarray(prod)[who]
+        by = pd.Series(rec).groupby(p_of).sum().reindex(PRODUCTS).fillna(0.0)
+        t = pd.DataFrame({"year": [d.year for d in loss], "product": p_of, "recovery": rec})
+        piv = t.pivot_table(index="year", columns="product", values="recovery", aggfunc="sum", fill_value=0.0)
+        n_big = int((amt > 50_000).sum())
+        return ({"files": {"policies.csv": pol_csv}, "claims": cl},
+                {"recovery_by_product": by, "total_recovery": float(rec.sum()), "by_year": piv,
+                 "summary": f"{n_big} claims over R50 000, R{rec.sum():,.2f} to recover"})
+    if desk == "bookobject":
+        import pandas as pd
+        reg = rng.choice(REGIONS, m, p=[0.36, 0.22, 0.2, 0.12, 0.1])
+        prod = rng.choice(PRODUCTS, m, p=[0.4, 0.3, 0.2, 0.1])
+        prem = np.round(_sa(rng, m) * q[rng.integers(20, 86, m)] * 1.35 + 600, 2)
+        pol = pd.DataFrame({"policy_id": _ids(m), "region": reg, "product": prod, "premium": prem})
+        claims = pd.DataFrame({"region": REGIONS, "claims": np.round(pol.groupby("region")["premium"].sum().reindex(REGIONS).values * rng.uniform(0.4, 1.1, 5), 2)})
+        stress = float(np.round(rng.uniform(1.05, 1.4), 2))
+        g = pol.groupby("region")["premium"].sum()
+        lr = (claims.set_index("region")["claims"] / g.reindex(REGIONS)).to_dict()
+        cases = [([50.0, 100.0], 0.5), ([0.0, 10.0], 0.0), ([1200.0, 800.0], 1.5),
+                 ([30.0, 0.0], {"raises": "ValueError"}), ([5.0, -1.0], {"raises": "ValueError"})]
+        return ({"policies": pol, "claims": claims, "stress": stress},
+                {"portfolio_tools": ["Portfolio", "loss_ratio"], "loss_ratio": cases, "target": "loss_ratio",
+                 "income_by_region": g, "stressed_income": float(prem.sum() * stress), "loss_ratios": lr,
+                 "bars": np.sort(g.values)})
+    if desk == "capital":
+        scale = max(1, n // 300)
+        lam_true = float(np.round(rng.uniform(6, 14), 1)) * scale
+        hist = rng.poisson(lam_true, 24) if rng.random() < 0.6 else rng.negative_binomial(3, 3 / (3 + lam_true), 24)
+        mu_t, sig_t = np.log(rng.uniform(20_000, 50_000)), rng.uniform(0.5, 0.9)
+        past = np.round(rng.lognormal(mu_t, sig_t, 200), 2)
+        lam = float(hist.mean()) if hist.mean() > 0 else 1.0
+        hist = hist if hist.mean() > 0 else hist + 1
+        lam = float(hist.mean())
+        mu, sigma = float(np.log(past).mean()), float(np.log(past).std())
+        size = float(np.exp(mu + sigma ** 2 / 2))
+        premium = float(np.round(lam * size * rng.uniform(1.03, 1.1), -2))
+        start = float(np.round(np.sqrt(12 * lam) * size * rng.uniform(1.0, 1.6), -3))
+        test_seed, seed = int(rng.integers(1000, 10_000)), int(rng.integers(1000, 10_000))
+        sims = 2000
+        stat = float(((hist - lam) ** 2).sum() / lam)
+        H = np.random.default_rng(test_seed).poisson(lam, (sims, 24))
+        hm = H.mean(axis=1)
+        sstat = ((H - hm[:, None]) ** 2).sum(axis=1) / np.where(hm > 0, hm, 1)
+        p_value = float((sstat >= stat).mean())
+        g = np.random.default_rng(seed)
+        counts = g.poisson(lam, (sims, 12))
+        sizes = g.lognormal(mu, sigma, int(counts.sum()))
+        idx = np.repeat(np.arange(sims * 12), counts.ravel())
+        monthly = np.bincount(idx, weights=sizes, minlength=sims * 12).reshape(sims, 12)
+        cash = start + np.cumsum(premium - monthly, axis=1)
+        low = cash.min(axis=1)
+        p = float((low < 0).mean())
+        half = 1.96 * np.sqrt(p * (1 - p) / sims)
+        return ({"history": hist, "past_sizes": past, "start_capital": start, "monthly_premium": premium,
+                 "test_seed": test_seed, "seed": seed, "sims": sims},
+                {"lam": lam, "mu": mu, "sigma": sigma, "p_value": p_value, "verdict": "Poisson fits" if p_value >= 0.05 else "too spread out",
+                 "p_ruin": p, "ruin_ci": np.array([p - half, p + half]), "extra_capital": float(max(0.0, -np.quantile(low, 0.005)))})
     raise KeyError(desk)
 
 
@@ -2135,12 +2389,26 @@ SPEC = {
     "supersim": [("net", "arr"), ("mean_net", "arr"), ("var995", "arr"), ("best", "str")],
     "superpy": [("parse_amount", "func"), ("n_active", "int"), ("active_premium", "num"), ("by_product", "series"),
                 ("n_rejected", "int"), ("n_reinstated", "int")],
+    "closeday": [("parse_line", "func"), ("n_unpaid", "int"), ("outstanding", "num"), ("unknown_total", "num"),
+                 ("counts", "series"), ("held_paid", "int")],
+    "debitday": [("debit_amount", "func"), ("amount", "arr"), ("n_debited", "int"), ("n_manual", "int"), ("collected", "num"),
+                 ("first_week", "num"), ("median_debit", "num"), ("p90_debit", "num"), ("bounce_counts", "series")],
+    "schemequote": [("premium", "arr"), ("total", "num"), ("by_cap", "arr"), ("n_over_cap", "int"), ("grade_mean", "arr"),
+                    ("smoker_share", "num")],
+    "bankclose": [("bank_amount", "func"), ("by_policy", "series"), ("bad_rows", "int"), ("n_weekend", "int"),
+                  ("big_payers", "series"), ("unmatched.csv", "file"), ("summary", "str")],
+    "recoveries": [("recovery_by_product", "series"), ("total_recovery", "num"), ("by_year", "frame"), ("summary", "str")],
+    "bookobject": [("portfolio_tools", "modfile"), ("Portfolio", "portfolio"), ("loss_ratio", "typed"), ("tests", "tests"),
+                   ("income_by_region", "series"), ("stressed_income", "num"), ("loss_ratios", "series"), ("fig", "fig")],
+    "capital": [("lam", "num"), ("mu", "num"), ("sigma", "num"), ("p_value", "num"), ("verdict", "str"),
+                ("p_ruin", "num"), ("ruin_ci", "arr"), ("extra_capital", "num")],
 }
 
 
 # ---------------------------------------------------------------- checks for classes, charts and tests
 
-TEST_TARGETS = {"instalment": (instalment_spec, MUTANTS), "payout": (payout_spec, PAYOUT_MUTANTS)}
+TEST_TARGETS = {"instalment": (instalment_spec, MUTANTS), "payout": (payout_spec, PAYOUT_MUTANTS),
+                "loss_ratio": (lambda claims, premium: loss_ratio_spec(claims, premium), LR_MUTANTS)}
 
 def _guard(fn, *args, cap=200_000):
     """Run a player's function with a line budget, so a stuck test can't freeze the page."""
@@ -2425,6 +2693,10 @@ def check_func(ns, name, exp):
         if isinstance(want, str):
             if str(got) != want:
                 return False, f"`{call}` gave {_fmt(got)}, but it should be {want!r}."
+            continue
+        if isinstance(want, tuple):   # a pair like (reference, amount)
+            if not isinstance(got, (tuple, list)) or len(got) != len(want) or not all(_same(g, w) for g, w in zip(got, want)):
+                return False, f"`{call}` gave {_fmt(got)}, but it should give back {want!r}."
             continue
         if isinstance(want, (list, np.ndarray)):
             try:

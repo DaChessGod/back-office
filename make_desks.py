@@ -1161,57 +1161,195 @@ desk("supersim", "Super boss: The reinsurance treaty", 16.0, "Super boss: compou
  "<p>Work per claim, then add up per year: <code>np.minimum(np.maximum(x - retention, 0), xl_limit)</code> is the XL recovery on every claim, and <code>np.bincount(year, weights=..., minlength=sims)</code> totals anything by year.</p>"
  "<p><code>np.column_stack([a, b, c])</code> puts three columns side by side; <code>np.quantile(net, 0.995, axis=0)</code> does all three at once, and <code>argmin</code> picks the winner.</p>")
 
+# ---- the bosses: every idea in the stage, mixed together, plus something older
+desk("closeday", "Boss: Closing the day's takings", 3.75, "Boss: functions, text, dictionaries, sets, loops and if/elif together",
+ "<p><b>Boss task.</b> Close today's takings. The bank statement is a mess: each line is a policy reference and an amount, typed every which way "
+ "(<code>P00042 812.40</code>, <code>p00042,812.40</code>, <code>  P00042   R812.40 </code>, <code>P00042,R812.40</code>), with blank lines mixed in. "
+ "Some policies paid twice, some paid short, some paid too much, some didn't pay, and some lines are for policies we never billed.</p>"
+ "<ul><li><code>parse_line(line)</code>: your function. It gives back a tuple <code>(\"P00042\", 812.4)</code>, reference in capitals and amount as a number, or <code>None</code> for a blank line. The checker tries it on lines of its own.</li>"
+ "<li><code>n_unpaid</code>: billed policies with no payment at all.</li>"
+ "<li><code>outstanding</code>: for every billed policy, billed minus received (never below 0), added up.</li>"
+ "<li><code>unknown_total</code>: money on lines for policies we didn't bill.</li>"
+ "<li><code>counts</code>: a dict with the keys <code>paid</code>, <code>short</code>, <code>over</code> and <code>unpaid</code>: how many billed policies received exactly the bill, less, more, or nothing. Round each policy's total received to 2 decimals before you compare.</li>"
+ "<li><code>held_paid</code>: Collections put some policies on hold. How many <i>different</i> policies on <code>on_hold</code> show up anywhere on the statement? The hold list has repeats.</li></ul>"
+ "<p>Beat this to open stage 2.</p>",
+ [["billed", "dict: policy reference to the premium billed"], ["statement", "list of text lines from the bank"], ["on_hold", "list of policy references on hold, with repeats"]],
+ [["parse_line", "your function"], ["n_unpaid", "billed policies that paid nothing"], ["outstanding", "total still owed"], ["unknown_total", "money paid against unknown policies"],
+  ["counts", "dict: paid, short, over, unpaid"], ["held_paid", "different held policies on the statement"]],
+ "def parse_line(line):\n    ...\n\nn_unpaid = ...\noutstanding = ...\nunknown_total = ...\ncounts = {\"paid\": 0, \"short\": 0, \"over\": 0, \"unpaid\": 0}\nheld_paid = ...\n",
+ "<p>Build <code>parse_line</code> first and test it in the scratchpad: tidy the line (<code>.strip()</code>, <code>.upper()</code>, commas to spaces, drop the R), <code>.split()</code> it, and <code>return None</code> if nothing's left.</p>"
+ "<p>One loop over the statement can fill a dict of what each billed policy received, <code>unknown_total</code>, and a <code>set</code> of every reference seen. "
+ "One loop over <code>billed</code> with <code>if</code>/<code>elif</code> does the counts. Two sets and <code>&amp;</code> answer <code>held_paid</code>.</p>")
+
+desk("debitday", "Boss: Debit order day", 5.0, "Boss: functions on arrays, NaN, masks, np.where, filtering and statistics",
+ "<p><b>Boss task.</b> Tonight's debit orders go to the bank. For every policy:</p>"
+ "<ul><li>no debit order on file yet means the premium is <code>nan</code>: skip it;</li>"
+ "<li>2 or more earlier bounces means manual collection instead: count it, don't debit it;</li>"
+ "<li>everyone else is debited premium plus arrears, but never more than twice the premium.</li></ul>"
+ "<ul><li><code>debit_amount(premium, arrears)</code>: your function for that capped amount. It must work on whole arrays at once; the checker tries it on arrays of its own.</li>"
+ "<li><code>amount</code>: an array with what each policy is debited, 0 for the ones skipped or sent to manual.</li>"
+ "<li><code>n_debited</code>, <code>n_manual</code>, <code>collected</code> (the total debited) and <code>first_week</code> (the part from debit days 1 to 7).</li>"
+ "<li><code>median_debit</code> and <code>p90_debit</code>: the median and 90th percentile of the amounts actually debited, so only the debited policies.</li>"
+ "<li><code>bounce_counts</code>: a dict from 0, 1, 2 and 3 to how many policies <i>with a debit order</i> have bounced that many times.</li></ul>"
+ "<p>Beat this to open stage 3.</p>",
+ [["premium", "numpy array; nan where there's no debit order"], ["arrears", "numpy array of what each policy owes from before"], ["bounced", "numpy array: earlier bounced debits, 0 to 3"], ["debit_day", "numpy array: day of the month each debit runs, 1 to 28"]],
+ [["debit_amount", "your function"], ["amount", "what each policy is debited"], ["n_debited", "policies debited"], ["n_manual", "policies sent to manual"], ["collected", "total debited"],
+  ["first_week", "total on days 1 to 7"], ["median_debit", "median debit"], ["p90_debit", "90th percentile debit"], ["bounce_counts", "dict: bounces to policies"]],
+ "def debit_amount(premium, arrears):\n    ...\n\namount = ...\nn_debited = ...\nn_manual = ...\ncollected = ...\nfirst_week = ...\nmedian_debit = ...\np90_debit = ...\nbounce_counts = ...\n",
+ "<p><code>np.minimum</code> inside the function caps every policy at once. Build the masks one at a time: <code>ok = ~np.isnan(premium)</code>, then manual, then the ones to debit, and let <code>np.where(go, ..., 0)</code> fill <code>amount</code>.</p>"
+ "<p>Filter with the mask before <code>np.median</code> and <code>np.percentile</code>, or the zeros drag them down. A dict comprehension over <code>range(4)</code> fills <code>bounce_counts</code>.</p>")
+
+desk("schemequote", "Boss: Group scheme quote", 5.0, "Boss: two-way lookups, broadcasting, masks and statistics on a quote",
+ "<p><b>Boss task.</b> A company wants death cover for all its staff, with a quote at different limits on cover, and the usual questions from its finance team.</p>"
+ "<ul><li>Cover is salary times the multiple for the job grade: <code>multiple[grade]</code>.</li>"
+ "<li>The rate per R1 000 of cover is <code>rate[band, s]</code>: <code>s</code> is 0 for non-smokers and 1 for smokers, and <code>band</code> is the decade of age, 0 for teens up to 5 for 60s. Staff over 69 use band 5 too.</li>"
+ "<li>Premium is rate times cover over 1 000.</li></ul>"
+ "<ul><li><code>premium</code> for each employee, and <code>total</code>.</li>"
+ "<li><code>by_cap</code>: the total premium if cover were capped at each limit in <code>caps</code>.</li>"
+ "<li><code>n_over_cap</code>: how many employees have cover above even the highest cap.</li>"
+ "<li><code>grade_mean</code>: an array of 4: the average premium in each grade (0 if a grade has nobody).</li>"
+ "<li><code>smoker_share</code>: the share of the total premium that comes from smokers.</li></ul>"
+ "<p>Beat this to open stage 4.</p>",
+ [["age", "numpy array"], ["grade", "numpy array, 0 to 3"], ["salary", "numpy array, rand a year"], ["smoker", "numpy array of True/False"], ["multiple", "numpy array: cover multiple per grade"], ["rate", "numpy array, 6 bands by 2 smoker columns"], ["caps", "numpy array of 4 cover limits"]],
+ [["premium", "each employee's premium"], ["total", "all premiums"], ["by_cap", "4 totals, one per limit"], ["n_over_cap", "cover above every cap"], ["grade_mean", "average premium per grade"], ["smoker_share", "smokers' share of premium"]],
+ "premium = ...\ntotal = ...\nby_cap = ...\nn_over_cap = ...\ngrade_mean = ...\nsmoker_share = ...\n",
+ "<p><code>rate[band, smoker.astype(int)]</code> picks one cell per employee, and <code>np.minimum(age // 10 - 1, 5)</code> keeps the over-69s on the last band. "
+ "For <code>by_cap</code>, <code>np.minimum(cover[:, None], caps)</code> is a grid with one column per limit.</p>"
+ "<p>A mask per grade works for <code>grade_mean</code>; <code>np.bincount(grade, weights=premium, minlength=4)</code> does all four sums at once. <code>premium[smoker]</code> picks the smokers.</p>")
+
+desk("bankclose", "Boss: Month-end bank close", 5.0, "Boss: files, raise, dates, regex, comprehensions and f-strings, all on one bank file",
+ "<p><b>Boss task.</b> Close last month's books from <code>bank.csv</code> (date, narrative, amount). The file spills into the months on either side, so keep only rows whose date is in <code>month</code> (like <code>2026-02</code>). "
+ "Amounts over 999 sometimes come with a thousands comma, in quotes: <code>\"1,234.50\"</code>.</p>"
+ "<ul><li><code>bank_amount(text)</code>: your function. It reads an amount like <code>\" 1,234.50 \"</code> as <code>1234.5</code>, and <i>raises</i> <code>ValueError</code> for anything it can't read (<code>n/a</code>, <code>TBC</code>, blank). The checker tries it on text of its own.</li>"
+ "<li><code>bad_rows</code>: rows in the month whose amount can't be read. Skip them.</li>"
+ "<li><code>by_policy</code>: find the policy in each narrative (POL, maybe a dash or space, 6 digits, any case) and add each readable amount under <code>POL-</code> and the digits.</li>"
+ "<li><code>n_weekend</code>: readable payments in the month that landed on a Saturday or Sunday.</li>"
+ "<li><code>big_payers</code>: a dict of just the policies that paid more than R2 000 in total.</li>"
+ "<li>Write <code>unmatched.csv</code>: the header <code>date,amount</code>, then one line per readable payment in the month with no policy, in file order, amount to 2 decimals.</li>"
+ "<li><code>summary</code>, exactly like: <code>2026-02: 192 payments, R160,223.01 matched, R55,166.03 unmatched, 12 unreadable</code>, where payments counts the readable rows in the month.</li></ul>"
+ "<p>Beat this to open stage 5.</p>",
+ [["bank.csv", "a file: date,narrative,amount"], ["month", "the month to close, like 2026-02"]],
+ [["bank_amount", "your function"], ["by_policy", "dict: policy to total paid"], ["bad_rows", "unreadable amounts in the month"], ["n_weekend", "weekend payments"],
+  ["big_payers", "dict: policies over R2 000"], ["unmatched.csv", "the file you write"], ["summary", "the one-line summary"]],
+ "import csv, re\nfrom datetime import date\n\ndef bank_amount(text):\n    ...\n\nwith open(\"bank.csv\") as f:\n    for row in csv.DictReader(f):\n        ...\n",
+ "<p><code>csv.DictReader</code> copes with the quoted commas for you. In <code>bank_amount</code>, drop the commas, and turn the <code>float()</code> error into your own with <code>raise ValueError(...)</code>; around the call, <code>except ValueError</code> counts the bad rows.</p>"
+ "<p><code>date.fromisoformat(row[\"date\"]).weekday()</code> is 5 or 6 at the weekend. Keep the unmatched rows in a list and write them after the loop.</p>")
+
+desk("recoveries", "Boss: Recoveries by year", 5.0, "Boss: a CSV file, cleaning text and dates, merge, groupby and a pivot table",
+ "<p><b>Boss task.</b> The reinsurer pays back 60% of every claim above R50 000, and wants it split by the year of the loss. "
+ "The policies are in <code>policies.csv</code> (policy_id, product, start_date). The claims came from a partner system and need tidying:</p>"
+ "<ul><li>some claims appear twice;</li><li>policy ids come in lower case or with spaces round them;</li><li>amounts come as <code>R47 500</code> or <code>47500.00</code>;</li>"
+ "<li>loss dates come as <code>2025-03-14</code> or <code>14 Mar 2025</code>.</li></ul>"
+ "<ul><li><code>recovery_by_product</code>: what the reinsurer owes, by product (every product in the policy file, even if it's 0).</li><li><code>total_recovery</code>: the lot.</li>"
+ "<li><code>by_year</code>: a table with one row per loss year and one column per product, recoveries added up, 0 where there are none.</li>"
+ "<li><code>summary</code>, exactly like: <code>27 claims over R50 000, R1,234,560.00 to recover</code>, counting each claim once.</li></ul>"
+ "<p>Beat this to open stage 6.</p>",
+ [["policies.csv", "a file: policy_id, product, start_date"], ["claims", "DataFrame of text: claim_id, policy_id, amount, loss_date"]],
+ [["recovery_by_product", "Series: recovery per product"], ["total_recovery", "all recoveries"], ["by_year", "pivot: loss year by product"], ["summary", "the one-line summary"]],
+ "policies = pd.read_csv(\"policies.csv\")\nrecovery_by_product = ...\ntotal_recovery = ...\nby_year = ...\nsummary = ...\n",
+ "<p>Tidy before you merge: <code>.drop_duplicates()</code>, <code>.str.strip().str.upper()</code> on the ids, and the R and spaces off the amounts. "
+ "<code>pd.to_datetime(..., format=\"mixed\")</code> reads both date styles, and <code>.dt.year</code> gives the year.</p>"
+ "<p><code>.pivot_table(index=\"year\", columns=\"product\", values=..., aggfunc=\"sum\", fill_value=0)</code> builds <code>by_year</code>.</p>")
+
+desk("bookobject", "Boss: The pricing toolkit", 6.25, "Boss: a module with a class and a typed function, tests, and a chart",
+ "<p><b>Boss task.</b> Give the pricing team one module they can import, <code>portfolio_tools.py</code>, holding:</p>"
+ "<ul><li><code>Portfolio(df)</code>, the class from the Portfolio object task: <code>income()</code>, <code>by(col)</code> and <code>stressed(factor)</code>, which gives back a new <code>Portfolio</code> and raises <code>ValueError</code> for a factor of 0 or less.</li>"
+ "<li><code>loss_ratio(claims, premium)</code>: claims over premium. It raises <code>ValueError</code> when the premium is 0 or less. Give it type hints on both arguments and the return, and a docstring.</li></ul>"
+ "<p>Then, in <code>main.py</code>:</p>"
+ "<ul><li>import from your module, and write pytest tests for <code>loss_ratio</code> (functions starting <code>test_</code>). The checker runs them against broken versions, so test normal ratios <i>and</i> the premiums that must raise.</li>"
+ "<li><code>book = Portfolio(policies)</code>, <code>income_by_region</code> and <code>stressed_income</code> (the income after today's <code>stress</code>).</li>"
+ "<li><code>loss_ratios</code>: a dict from each region to its loss ratio, using <code>claims</code> and your function.</li>"
+ "<li>a bar chart of income by region, with a title.</li></ul>"
+ "<p>Beat this to open stage 7.</p>",
+ [["policies", "DataFrame: policy_id, region, product, premium"], ["claims", "DataFrame: region, claims"], ["stress", "today's stress factor, like 1.2"]],
+ [["portfolio_tools.py", "your module"], ["Portfolio", "your class"], ["loss_ratio", "typed, with a docstring"], ["tests", "your test_ functions"],
+  ["income_by_region", "premium per region"], ["stressed_income", "income after the stress"], ["loss_ratios", "dict: region to loss ratio"], ["fig", "bars with a title"]],
+ "# file: portfolio_tools.py\nclass Portfolio:\n    ...\n\ndef loss_ratio(claims: float, premium: float) -> float:\n    ...\n\n# file: main.py\nimport pytest\nfrom portfolio_tools import Portfolio, loss_ratio\n\ndef test_loss_ratio():\n    ...\n",
+ "<p>A module imports what it needs itself, so <code>import pandas as pd</code> goes in <code>portfolio_tools.py</code> if you use it there. A docstring is a line in triple quotes just under the <code>def</code>.</p>"
+ "<p><code>with pytest.raises(ValueError):</code> wraps a call that must raise. <code>claims.set_index(\"region\")[\"claims\"]</code> lines the claims up by region for a dict comprehension.</p>")
+
+desk("capital", "Boss: Capital for next year", 15.0, "Boss: fitting, testing a model, seeded simulation and a confidence interval",
+ "<p><b>The final boss.</b> Set next year's capital from your own data. You have <code>history</code>, the claim counts of the last 24 months, and <code>past_sizes</code>, 200 past claim sizes.</p>"
+ "<ul><li><b>Fit.</b> <code>lam</code>: the average monthly count. <code>mu</code> and <code>sigma</code>: the mean and standard deviation of the <i>log</i> of the past sizes (numpy's usual <code>.std()</code>).</li>"
+ "<li><b>Test.</b> Is a Poisson good enough for the counts? The statistic is <code>((history - lam) ** 2).sum() / lam</code>. "
+ "Simulate <code>sims</code> fake 24-month histories with <code>np.random.default_rng(test_seed).poisson(lam, (sims, 24))</code>, and work out each one's statistic with its <i>own</i> mean (use 1 where that mean is 0). "
+ "<code>p_value</code> is the share of fake statistics at or above the real one, and <code>verdict</code> is <code>\"Poisson fits\"</code> if it's 0.05 or more, else <code>\"too spread out\"</code>.</li>"
+ "<li><b>Simulate.</b> With <code>rng = np.random.default_rng(seed)</code>, draw <code>rng.poisson(lam, (sims, 12))</code> claim counts, then one lognormal size per claim (<code>mu</code>, <code>sigma</code>), handed out in order: simulation 1's month 1 first, then its month 2, and so on. "
+ "Cash starts at <code>start_capital</code> and moves by <code>monthly_premium</code> less that month's claims.</li>"
+ "<li><code>p_ruin</code>: the share of simulations where cash drops below 0 at some month-end. <code>ruin_ci</code>: its 95% confidence interval, <code>p_ruin</code> plus and minus 1.96 standard errors, as an array of 2. "
+ "<code>extra_capital</code>: minus the 0.5th percentile of each simulation's lowest cash, or 0 if that's already positive.</li></ul>"
+ "<p>Pass this to win the corner office.</p>",
+ [["history", "numpy array: claims in each of the last 24 months"], ["past_sizes", "numpy array: 200 past claim sizes"], ["start_capital", "cash at the start"], ["monthly_premium", "premium each month"],
+  ["test_seed", "seed for the test"], ["seed", "seed for the simulation"], ["sims", "how many to simulate"]],
+ [["lam", "average monthly count"], ["mu", "mean of log sizes"], ["sigma", "std of log sizes"], ["p_value", "the test's p-value"], ["verdict", "Poisson fits or too spread out"],
+  ["p_ruin", "share of simulations ruined"], ["ruin_ci", "95% interval for p_ruin"], ["extra_capital", "extra capital for 1-in-200"]],
+ "lam = ...\nmu = ...\nsigma = ...\np_value = ...\nverdict = ...\nrng = np.random.default_rng(seed)\np_ruin = ...\nruin_ci = ...\nextra_capital = ...\n",
+ "<p>For the test, <code>H.mean(axis=1)</code> is each fake history's mean; broadcast it back with <code>[:, None]</code>. "
+ "For the sizes, <code>np.repeat(np.arange(sims * 12), counts.ravel())</code> says which simulation-month each claim belongs to, and <code>np.bincount(..., weights=sizes, minlength=sims * 12).reshape(sims, 12)</code> adds them up.</p>"
+ "<p>Then it's the solvency boss: <code>np.cumsum(..., axis=1)</code>, the lowest cash per row, and <code>np.quantile</code>.</p>")
+
+# The bosses before these became harder optional tasks: they keep their own problems, minus the boss wording.
+for _d in D:
+    if _d["id"] in ("reconcile", "debitrun", "groupcover", "monthclose", "bordereau", "portfolio", "solvency"):
+        _d["name"] = _d["name"].replace("Boss: ", "")
+        _d["teaches"] = _d["teaches"].replace("Boss task: ", "").replace("Boss: ", "")
+        _d["teaches"] = _d["teaches"][0].upper() + _d["teaches"][1:]
+        for _s in ("<p><b>Boss task.</b> ", "<p><b>The final boss.</b> "):
+            _d["brief"] = _d["brief"].replace(_s, "<p>")
+        _d["brief"] = re.sub(r"<p>(Beat this to open stage \d\.|Pass this to win the corner office\.)</p>", "", _d["brief"])
+
+
 STAGES = [
- {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "reconcile",
+ {"id": "python", "name": "Plain Python", "need": 3, "tools": [], "boss": "closeday",
   "groups": [["Loops and running totals", ["billing", "biggest", "abovavg", "bankbal"]],
              ["if, elif and else", ["overdue", "commission", "agebands", "excess"]],
              ["Loops and conditions together", ["loyalty", "claimq", "monthend"]],
              ["Your own functions", ["premfn", "instalfn", "trimfn", "behindfn", "helpers"]],
              ["Dictionaries", ["prodcount", "ratecard", "brokers"]],
              ["Sets", ["newclients", "territory", "doublepay"]],
-             ["Working with text", ["polcodes", "names", "streaks"]]],
+             ["Working with text", ["polcodes", "names", "streaks", "reconcile"]]],
   "blurb": "Lists, loops, if, functions, dictionaries, sets and text. Every line costs a tick, so loops are slow, but they work."},
- {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "debitrun",
+ {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "debitday",
   "groups": [["Whole arrays and np.where", ["indexation", "discounts", "renewals"]],
              ["Masks: & | ~", ["underwriting", "lapses", "fraudflags"]],
-             ["Filtering with a mask", ["claims", "unclaimed"]],
+             ["Filtering with a mask", ["claims", "unclaimed", "debitrun"]],
              ["Statistics on arrays", ["describe", "zscores", "worstweek"]],
              ["Functions that take whole arrays", ["vecfn", "pvfn"]]],
   "blurb": "numpy opens: whole arrays at once, masks and np.where. Go back and speed up stage 1 too."},
- {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "groupcover",
+ {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "schemequote",
   "groups": [["Looking up by index", ["valuation", "rating", "pensaudit"]],
-             ["Two-way lookups", ["twoway", "ratemoves"]],
+             ["Two-way lookups", ["twoway", "ratemoves", "groupcover"]],
              ["Broadcasting", ["quotes", "scenarios", "fullval"]]],
   "blurb": "Index one array with another, and stretch columns and rows into tables."},
- {"id": "toolkit", "name": "Files, dates, text and errors", "need": 3, "tools": ["numpy", "toolkit"], "boss": "monthclose",
+ {"id": "toolkit", "name": "Files, dates, text and errors", "need": 3, "tools": ["numpy", "toolkit"], "boss": "bankclose",
   "groups": [["Errors: try, except and raise", ["safeparse", "raisefn", "fixscript"]],
-             ["Reading and writing files", ["csvread", "jsonread", "writecsv"]],
+             ["Reading and writing files", ["csvread", "jsonread", "writecsv", "monthclose"]],
              ["Dates", ["datesdue", "agecalc", "graceperiod"]],
              ["Finding text with regex", ["regexids", "regexphone"]],
              ["Reports with f-strings", ["fstring", "statement"]],
              ["Comprehensions", ["compfilter", "dictcomp", "compnest"]]],
   "blurb": "Python's own toolbox opens: try and except, CSV and JSON files, dates, regular expressions, tidy reports and comprehensions."},
- {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "toolkit", "pandas"], "boss": "bordereau",
+ {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "toolkit", "pandas"], "boss": "recoveries",
   "groups": [["Picking rows and making columns", ["bigcover", "newcols"]],
              ["groupby", ["reports", "agents", "multiagg"]],
-             ["merge", ["experience", "joinrates", "boardpack"]],
+             ["merge", ["experience", "joinrates", "boardpack", "bordereau"]],
              ["Cleaning text and dates", ["cleanup", "pdates"]],
              ["Reading files and pivot tables", ["readcsv", "pivot"]]],
   "blurb": "pandas opens: DataFrames, groupby, merge, cleaning text and dates, CSV files and pivot tables."},
- {"id": "oop", "name": "Classes, modules and tests", "need": 3, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "portfolio",
-  "groups": [["Classes", ["products", "office", "policyclass", "launch"]],
+ {"id": "oop", "name": "Classes, modules and tests", "need": 3, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "bookobject",
+  "groups": [["Classes", ["products", "office", "policyclass", "launch", "portfolio"]],
              ["Type hints and docstrings", ["typed1", "typed2"]],
              ["Your own modules", ["modules1", "modules2"]],
              ["Charts", ["wallchart", "linechart"]],
              ["Tests", ["codereview", "testfix"]]],
   "blurb": "Your own classes, type hints and docstrings, module files you import, matplotlib charts and tests that catch bugs."},
- {"id": "sim", "name": "Simulation and statistics", "need": 2, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "solvency",
-  "groups": [["Seeded simulation", ["risk", "seedpractice", "orsa"]],
+ {"id": "sim", "name": "Simulation and statistics", "need": 2, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "capital",
+  "groups": [["Seeded simulation", ["risk", "seedpractice", "orsa", "solvency"]],
              ["Distributions", ["catastrophe", "aggregate"]],
              ["Confidence intervals", ["mcci", "bootstrap"]],
              ["Fitting a model", ["fitmom", "trend"]],
              ["Testing a model", ["chisq"]]],
-  "blurb": "Seeded Monte Carlo, Poisson and lognormal claims, confidence intervals, the bootstrap, fitting and testing a model. Beat the solvency boss to win the corner office."},
+  "blurb": "Seeded Monte Carlo, Poisson and lognormal claims, confidence intervals, the bootstrap, fitting and testing a model. Beat the capital boss to win the corner office."},
 ]
 
 # Each stage's optional super boss: very hard, opens once the stage's boss is beaten, and opens nothing itself.
@@ -1219,7 +1357,7 @@ SUPERS = {"python": "superpy", "numpy": "supernumpy", "lookups": "superlookup", 
           "pandas": "superpandas", "oop": "superoop", "sim": "supersim"}
 # Tasks whose work is one row at a time by nature (parsing text, a ledger in order): their Efficient bar grows with the rows.
 SEQ = {"superpy", "safeparse", "raisefn", "fixscript", "csvread", "jsonread", "writecsv", "agecalc", "graceperiod",
-       "regexids", "regexphone", "statement", "monthclose", "supertoolkit",
+       "regexids", "regexphone", "statement", "monthclose", "bankclose", "supertoolkit",
        "policyclass", "typed2", "modules1", "modules2", "superoop"}
 for st in STAGES:
     if st["id"] in SUPERS:
@@ -1248,9 +1386,11 @@ EVENTS = [
   "fix": "A loop over every row may not finish before closing. Hand whole columns to numpy or pandas."},
 ]
 # Optional tasks that stretch further than the basics, marked "harder" in the list. They pay more.
-HARDER = {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "worstweek", "renewals", "fullval", "boardpack", "launch", "orsa"}
+HARDER = {"multiagg", "joinrates", "pivot", "typed2", "modules2", "orsa", "fitmom", "fixscript", "graceperiod", "regexphone", "fraudflags", "compnest", "brokers", "doublepay", "streaks", "monthend", "worstweek", "renewals", "fullval", "boardpack", "launch", "orsa",
+          "reconcile", "debitrun", "groupcover", "monthclose", "bordereau", "portfolio", "solvency"}
 # These were the bosses before the bosses got their own problems. A save that beat one keeps its stage open.
-OLD_BOSSES = {"toolkit": "monthclose", "python": "monthend", "numpy": "renewals", "lookups": "fullval", "pandas": "boardpack", "oop": "launch", "sim": "orsa"}
+OLD_BOSSES = {"python": ["monthend", "reconcile"], "numpy": ["renewals", "debitrun"], "lookups": ["fullval", "groupcover"], "toolkit": ["monthclose"],
+              "pandas": ["boardpack", "bordereau"], "oop": ["launch", "portfolio"], "sim": ["orsa", "solvency"]}
 
 for ev in EVENTS:
     ev["desks"] = list(engine.EVENT_DESKS[ev["id"]])
@@ -1314,11 +1454,11 @@ ECON = {"wage": 0.10, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
 # Tasks not listed here are general office work: they count for the contracts that cover the whole office.
 LINES = {
  "brokers": ("Brokers", "commission brokers vecfn safeparse multiagg readcsv agents"),
- "group": ("Group schemes", "groupcover products launch typed1 ratecard premfn helpers underwriting quotes"),
+ "group": ("Group schemes", "groupcover schemequote products launch typed1 ratecard premfn helpers underwriting quotes"),
  "pensions": ("Pensions", "pensaudit valuation superlookup fullval agecalc instalfn indexation pvfn"),
- "reinsurance": ("Reinsurance", "bigcover bordereau supersim catastrophe aggregate risk orsa solvency"),
+ "reinsurance": ("Reinsurance", "bigcover bordereau recoveries capital supersim catastrophe aggregate risk orsa solvency"),
  "claims": ("Claims", "excess claimq claims describe worstweek jsonread datesdue pdates experience superpandas trend bootstrap fitmom supertoolkit supernumpy"),
- "collections": ("Collections", "billing overdue behindfn streaks doublepay debitrun csvread regexids monthclose statement policyclass bankbal reconcile lapses"),
+ "collections": ("Collections", "closeday debitday bankclose billing overdue behindfn streaks doublepay debitrun csvread regexids monthclose statement policyclass bankbal reconcile lapses"),
 }
 
 # Acquisitions: buy a portfolio and one line's tasks get more rows (and more fees) for good, and that line
@@ -1329,9 +1469,9 @@ ACQUISITIONS = [
   "An independent broker network moves its new business and commission runs onto your desks."),
  ("pensions", "Pension fund administration", 3, 5, None,
   "You take on the administration of a retirement fund: member records, valuations and benefit statements."),
- ("group", "Corporate group schemes", 3, 6, "groupcover",
+ ("group", "Corporate group schemes", 3, 6, "schemequote",
   "Employers move their staff cover to you, scheme by scheme."),
- ("reinsurance", "Inwards reinsurance", 5, 7, "bordereau",
+ ("reinsurance", "Inwards reinsurance", 5, 7, "recoveries",
   "Smaller insurers cede part of their risk to you, with bordereaux and recoveries to match."),
 ]
 ACQ_DAYS = {1: 150, 2: 250}
@@ -1536,6 +1676,19 @@ for d in D:
     if d["id"] in engine.SHOCKED:
         d["inbox"].append(["shock", "mortality multiplier: 1.0 on a normal day, higher in a pandemic"])
 
+GOLD_HINTS.update({
+ "closeday": ["pandas' .str methods tidy and split every statement line at once, and groupby adds up each reference.", "s = pd.Series(statement).str.upper().str.replace(',', ' ').str.replace('R', '').str.split(); keep s.str.len() == 2, then np.select for the counts and .isin() for the hold list."],
+ "debitday": ["Every output is one mask or one numpy call away; no loop needed.", "amount = np.where(go, debit_amount(premium, arrears), 0); filter amount[go] before the median and percentile."],
+ "schemequote": ["One lookup, one grid and one bincount answer everything.", "np.bincount(grade, weights=premium, minlength=4) / np.bincount(grade, minlength=4) gives the grade means."],
+ "bankclose": ["Keep the work per row to a few lines: one regex, one date, one call to bank_amount.", "Compile nothing per row, and build the summary and the file once, after the loop."],
+ "recoveries": ["Chain the tidying into one .assign(), then merge once.", "pd.to_datetime(..., format='mixed').dt.year, then groupby for the products and pivot_table for the years."],
+ "bookobject": ["Let pandas do the work inside the class: groupby for by(), assign for stressed().", "A dict comprehension over income_by_region.index fills loss_ratios with your own function."],
+ "capital": ["Draw everything in a few big arrays: one grid of fake histories, one grid of counts, one array of sizes.", "np.repeat and np.bincount spread the sizes over simulation-months; cumsum along axis 1 runs the cash."],
+})
+PLAIN_HINTS.update({
+ "closeday": ["One pass over the statement and one over billed is all it takes.", "Call parse_line once per line; fill received, unknown_total and a set of references in the same loop."],
+})
+
 # The Efficient star: about as few ticks as the reference answer (`gold`, with numpy and friends),
 # or, for stage 1 before numpy opens, the plain-Python answer: a + b*rows ticks (`eff_plain`).
 for d in D:
@@ -1566,6 +1719,7 @@ for d in D:
                       else "members" if i in engine.ROWS_MEMBERS else "claims" if i in engine.ROWS_CLAIMS else "all")
 
 here = os.path.dirname(os.path.abspath(__file__))
+
 stage_ids = lambda st: st["tasks"] + [st["boss"]] + ([st["super"]] if st.get("super") else [])
 order = [t for st in STAGES for t in stage_ids(st)]
 assert sorted(order) == sorted(d["id"] for d in D), "every task in exactly one stage"
