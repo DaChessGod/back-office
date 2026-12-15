@@ -3,7 +3,7 @@ import json, math, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests"))
 from solutions import FAST, PLAIN, FIXED
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lessons import LESSONS, INTROS
+from lessons import LESSONS, INTROS, REFERENCE
 import engine
 
 D = []
@@ -396,7 +396,7 @@ desk("abovavg", "Above average", 0.7, "Practice: two passes over one list",
  [["average", "the average premium"], ["n_above", "how many premiums are above the average"]],
  "average = ...\nn_above = ...\n",
  "<p>First pass: a running total, divided by how many premiums there are. Second pass: walk the list again and count every premium bigger than that average.</p>"
- "<p>A list comprehension can do the second pass in one line: <code>[p for p in premiums if ...]</code>, then take its length.</p>")
+ "<p>The second pass is a loop with an <code>if</code> that adds 1 to a count for each premium over the average.</p>")
 desk("bankbal", "Bank balance", 0.7, "Practice: a running balance",
  "<p>Treasury tracks the company's current account. It starts the period at <code>opening</code>, and each number in <code>flows</code> is one day's net cash in (positive) or out (negative), in order.</p>"
  "<ul><li><code>closing</code>: the balance after the last day.</li><li><code>lowest</code>: the lowest balance at the end of any day.</li><li><code>days_negative</code>: how many days ended overdrawn (below 0).</li></ul>",
@@ -1304,48 +1304,48 @@ STAGES = [
   "groups": [["Loops and running totals", ["billing", "biggest", "abovavg", "bankbal"]],
              ["if, elif and else", ["overdue", "commission", "agebands", "excess"]],
              ["Loops and conditions together", ["loyalty", "claimq", "monthend"]],
-             ["Your own functions", ["premfn", "instalfn", "trimfn", "behindfn", "helpers"]],
-             ["Dictionaries", ["prodcount", "ratecard", "brokers"]],
+             ["Your own functions", ["premfn", "instalfn", "helpers"]],
+             ["Dictionaries", ["prodcount", "ratecard", "brokers", "trimfn"]],
              ["Sets", ["newclients", "territory", "doublepay"]],
-             ["Working with text", ["polcodes", "names", "streaks", "reconcile"]]],
+             ["Working with text", ["polcodes", "names", "streaks", "reconcile", "behindfn"]]],
   "blurb": "Lists, loops, if, functions, dictionaries, sets and text. Every line costs a tick, so loops are slow, but they work."},
  {"id": "numpy", "name": "numpy arrays and masks", "need": 3, "tools": ["numpy"], "boss": "debitday",
-  "groups": [["Whole arrays and np.where", ["indexation", "discounts", "renewals"]],
-             ["Masks: & | ~", ["underwriting", "lapses", "fraudflags"]],
-             ["Filtering with a mask", ["claims", "unclaimed", "debitrun"]],
+  "groups": [["Whole arrays and np.where", ["indexation", "discounts"]],
+             ["Masks: & | ~", ["underwriting"]],
+             ["Filtering with a mask", ["claims", "lapses", "unclaimed", "renewals", "fraudflags", "debitrun"]],
              ["Statistics on arrays", ["describe", "zscores", "worstweek"]],
              ["Functions that take whole arrays", ["vecfn", "pvfn"]]],
   "blurb": "numpy opens: whole arrays at once, masks and np.where. Go back and speed up stage 1 too."},
  {"id": "lookups", "name": "Lookups and broadcasting", "need": 2, "tools": ["numpy"], "boss": "schemequote",
   "groups": [["Looking up by index", ["valuation", "rating", "pensaudit"]],
-             ["Two-way lookups", ["twoway", "ratemoves", "groupcover"]],
-             ["Broadcasting", ["quotes", "scenarios", "fullval"]]],
+             ["Two-way lookups", ["twoway", "ratemoves"]],
+             ["Broadcasting", ["quotes", "scenarios", "groupcover", "fullval"]]],
   "blurb": "Index one array with another, and stretch columns and rows into tables."},
  {"id": "toolkit", "name": "Files, dates, text and errors", "need": 3, "tools": ["numpy", "toolkit"], "boss": "bankclose",
   "groups": [["Errors: try, except and raise", ["safeparse", "raisefn", "fixscript"]],
-             ["Reading and writing files", ["csvread", "jsonread", "writecsv", "monthclose"]],
-             ["Dates", ["datesdue", "agecalc", "graceperiod"]],
-             ["Finding text with regex", ["regexids", "regexphone"]],
-             ["Reports with f-strings", ["fstring", "statement"]],
-             ["Comprehensions", ["compfilter", "dictcomp", "compnest"]]],
+             ["Comprehensions", ["compfilter", "dictcomp", "compnest"]],
+             ["Reports with f-strings", ["fstring"]],
+             ["Reading and writing files", ["csvread", "jsonread", "writecsv"]],
+             ["Dates", ["datesdue", "agecalc", "graceperiod", "statement"]],
+             ["Finding text with regex", ["regexids", "regexphone", "monthclose"]]],
   "blurb": "Python's own toolbox opens: try and except, CSV and JSON files, dates, regular expressions, tidy reports and comprehensions."},
  {"id": "pandas", "name": "pandas tables", "need": 3, "tools": ["numpy", "toolkit", "pandas"], "boss": "recoveries",
   "groups": [["Picking rows and making columns", ["bigcover", "newcols"]],
              ["groupby", ["reports", "agents", "multiagg"]],
-             ["merge", ["experience", "joinrates", "boardpack", "bordereau"]],
-             ["Cleaning text and dates", ["cleanup", "pdates"]],
+             ["merge", ["experience", "joinrates", "boardpack"]],
+             ["Cleaning text and dates", ["cleanup", "pdates", "bordereau"]],
              ["Reading files and pivot tables", ["readcsv", "pivot"]]],
   "blurb": "pandas opens: DataFrames, groupby, merge, cleaning text and dates, CSV files and pivot tables."},
  {"id": "oop", "name": "Classes, modules and tests", "need": 3, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "bookobject",
-  "groups": [["Classes", ["products", "office", "policyclass", "launch", "portfolio"]],
+  "groups": [["Classes", ["products", "office", "policyclass"]],
              ["Type hints and docstrings", ["typed1", "typed2"]],
              ["Your own modules", ["modules1", "modules2"]],
-             ["Charts", ["wallchart", "linechart"]],
+             ["Charts", ["wallchart", "linechart", "launch", "portfolio"]],
              ["Tests", ["codereview", "testfix"]]],
   "blurb": "Your own classes, type hints and docstrings, module files you import, matplotlib charts and tests that catch bugs."},
  {"id": "sim", "name": "Simulation and statistics", "need": 2, "tools": ["numpy", "toolkit", "pandas", "matplotlib", "pytest"], "boss": "capital",
-  "groups": [["Seeded simulation", ["risk", "seedpractice", "orsa", "solvency"]],
-             ["Distributions", ["catastrophe", "aggregate"]],
+  "groups": [["Seeded simulation", ["risk", "seedpractice", "solvency"]],
+             ["Distributions", ["catastrophe", "aggregate", "orsa"]],
              ["Confidence intervals", ["mcci", "bootstrap"]],
              ["Fitting a model", ["fitmom", "trend"]],
              ["Testing a model", ["chisq"]]],
@@ -1369,12 +1369,63 @@ for st in STAGES:   # a stage's task list is its groups, in order
         # The rest are optional practice. Stages without groups still open on any `need` tasks.
         st["core"] = [ts[0] for _, ts in st["groups"]]
 
+# A task that mixes ideas stays locked until the tasks that teach each of those ideas work.
+# Every name listed must come earlier in the stage list (same stage or an earlier one).
+# A task you've already staffed never locks, so old saves keep everything they had.
+NEEDS = {
+ # Plain Python
+ "overdue": ["billing"], "biggest": ["billing"], "abovavg": ["billing"], "bankbal": ["billing"],
+ "commission": ["overdue"], "agebands": ["overdue"], "excess": ["overdue"],
+ "loyalty": ["overdue"], "claimq": ["loyalty"], "monthend": ["loyalty"],
+ "premfn": ["overdue", "loyalty"], "instalfn": ["premfn", "loyalty"], "helpers": ["premfn", "loyalty"],
+ "prodcount": ["loyalty"], "ratecard": ["prodcount", "loyalty"], "brokers": ["prodcount", "loyalty"],
+ "trimfn": ["instalfn", "prodcount"],
+ "newclients": ["loyalty"], "territory": ["newclients", "prodcount"], "doublepay": ["newclients", "loyalty"],
+ "polcodes": ["prodcount"], "names": ["polcodes", "prodcount"], "streaks": ["polcodes"],
+ "reconcile": ["polcodes", "prodcount"], "behindfn": ["polcodes", "premfn", "loyalty"],
+ # numpy
+ "discounts": ["indexation"], "underwriting": ["indexation"], "claims": ["underwriting"],
+ "lapses": ["claims"], "unclaimed": ["claims"], "renewals": ["indexation", "claims"],
+ "fraudflags": ["underwriting", "claims"], "debitrun": ["claims"],
+ "describe": ["claims"], "zscores": ["describe"], "worstweek": ["describe"],
+ "vecfn": ["indexation"], "pvfn": ["vecfn"],
+ # Lookups
+ "rating": ["valuation"], "pensaudit": ["valuation"], "twoway": ["valuation"], "ratemoves": ["twoway"],
+ "quotes": ["valuation"], "scenarios": ["quotes"], "groupcover": ["twoway", "quotes"], "fullval": ["quotes", "valuation"],
+ # Toolkit
+ "raisefn": ["safeparse"], "fixscript": ["safeparse"],
+ "dictcomp": ["compfilter"], "compnest": ["compfilter"],
+ "jsonread": ["csvread"], "writecsv": ["csvread", "fstring"],
+ "agecalc": ["datesdue"], "graceperiod": ["datesdue"], "statement": ["fstring", "datesdue"],
+ "regexphone": ["regexids"], "monthclose": ["safeparse", "csvread", "regexids", "fstring"],
+ # pandas
+ "newcols": ["bigcover"], "reports": ["bigcover"], "agents": ["reports"], "multiagg": ["reports", "bigcover"],
+ "experience": ["reports"], "joinrates": ["experience"], "boardpack": ["experience", "reports"],
+ "cleanup": ["bigcover"], "pdates": ["cleanup"], "bordereau": ["experience", "cleanup", "reports"],
+ "readcsv": ["reports"], "pivot": ["readcsv"],
+ # Classes, modules and tests
+ "office": ["products"], "policyclass": ["products"], "typed2": ["typed1"], "modules2": ["modules1"],
+ "linechart": ["wallchart"], "launch": ["products", "wallchart"], "portfolio": ["products", "wallchart"],
+ "testfix": ["codereview"],
+ # Simulation
+ "seedpractice": ["risk"], "solvency": ["risk"], "aggregate": ["catastrophe"], "orsa": ["risk", "catastrophe"],
+ "bootstrap": ["mcci"], "trend": ["fitmom"],
+}
+_order = [t for st in STAGES for t in st.get("tasks", [])]
+for t, ns in NEEDS.items():
+    assert t in _order, t
+    for n in ns:
+        assert n in _order and _order.index(n) < _order.index(t), (t, n)
+for st in STAGES:
+    if "tasks" in st:
+        st["needs"] = {t: NEEDS[t] for t in st["tasks"] if t in NEEDS}
+
 # Office crises: now and then one hits for a few days and changes some tasks' inbox.
 # A script that can't cope jams, so you patch it. A patched script still works on a normal day.
 EVENTS = [
  {"id": "glitch", "name": "The bank's feed is glitching", "days": 6,
   "blurb": "Some numbers in the lists arrive as None instead of a number.",
-  "fix": "Skip the missing ones, for example [p for p in premiums if p is not None]. The books ignore them too."},
+  "fix": "Skip the missing ones: inside your loop, add if p is None: continue (with numpy, keep only the real numbers first). The books ignore them too."},
  {"id": "pandemic", "name": "A pandemic hits", "days": 6,
   "blurb": "Mortality is 50% higher while it lasts, so these tasks get shock = 1.5 (it's 1.0 on a normal day).",
   "fix": "Use np.minimum(qx * shock, 1) wherever your script uses qx."},
@@ -1526,25 +1577,25 @@ PLAIN_HINTS = {
  "dictcomp": ["dict() and zip() together build the first lookup with no loop of your own.", "monthly = dict(zip(policy_ids, premiums)), then one dictionary comprehension with an if for annual_big."],
  "compnest": ["One comprehension per answer, with the if/else chain inside the first.", "rates = [6.0 if s else 2.5 if a >= 50 else 1.2 for a, s in zip(ages, smoker)]."],
  "billing": ["Python's own sum() adds up a whole list in one call, so you don't need a loop of your own.", "total = sum(premiums) does the lot."],
- "overdue": ["One pass to count and one call to find the largest is about as lean as plain Python gets here.", "len([d for d in days_late if d > 30]) counts them, and max(days_late) finds the worst."],
+ "overdue": ["One pass to count and one call to find the largest is about as lean as plain Python gets here.", "One loop with an if counts them, and max(days_late) finds the worst without a loop of your own."],
  "biggest": ["max() finds the biggest premium in one call, and a list's .index() finds where it sits.", "top_premium = max(premiums), then top_index = premiums.index(top_premium)."],
  "commission": ["One loop that adds each policy's commission straight onto a running total is as lean as plain Python gets here.", "Use min(p, 5000) and max(p - 5000, 0) inside the loop instead of an if and else, so each policy costs one line."],
  "brokers": ["One loop that adds each premium onto its broker's total is as lean as it gets; then one max() call.", "by_broker[b] = by_broker.get(b, 0) + p in the loop, then max(by_broker, key=by_broker.get)."],
  "doublepay": ["One loop with a set of what you've seen is as lean as plain Python gets here.", "Inside the loop: if r in seen, add a to refund and add r to a second set. Always add r to seen."],
- "streaks": ["Let the string methods do the inner work, so each policy costs only a few lines.", "Use \"M\" not in h, \"MMM\" in h, and max(map(len, h.replace(\"P\", \" \").split()), default=0) for each policy's longest run."],
+ "streaks": ["Let the string methods do the inner work, so each policy costs only a few lines.", "Use \"M\" not in h, \"MMM\" in h, then a short loop over h.replace(\"P\", \" \").split() keeps the longest run."],
  "reconcile": ["Tidy and split each line in a single expression, so each line of the statement costs only a few ticks.", "parts = line.strip().upper().replace(\",\", \" \").replace(\"R\", \"\").split(), then received.get(ref, 0) + amount. One loop over the statement, one over billed."],
  "monthend": ["Do everything in a single loop over zip(premiums, days_late), not one loop per answer.", "Inside that one loop, add to the total, then use an if to count and add up the overdue ones."],
  "bankbal": ["One loop is all you need: update the balance, then the lowest and the count, each in a line.", "Start lowest at float(\"inf\") and use lowest = min(lowest, balance), and days_negative += balance < 0, so there's no if."],
- "agebands": ["Count two bands with a list comprehension each, and get the third by subtracting.", "n_young = len([a for a in ages if a < 30]); the same for 60+, then n_middle = len(ages) - n_young - n_older."],
+ "agebands": ["One loop with if and elif counts two bands, and the third comes from subtracting.", "Count a < 30 and a >= 60 in the loop, then n_middle = len(ages) - n_young - n_older."],
  "excess": ["min() and max() together replace the whole if/elif/else chain.", "pay = min(max(c - 1000, 0), 50000), and n_paid = n_paid + (c > 1000), since True counts as 1."],
  "loyalty": ["Do it all in one loop with one if/elif, and add the bonus and the count straight away.", "Inside the loop: if y >= 5 and c == 0, add 0.10 * p and 1; elif y >= 3 and c <= 1, add 0.05 * p and 1."],
  "claimq": ["Stop as soon as a claim doesn't fit, so the loop never walks the rest of the queue.", "for c in queue: if c > left: break; then left = left - c and n_paid = n_paid + 1."],
- "premfn": ["The function can return straight from each branch, so there's no rate variable to set.", "if age < 40: return cover / 1000 * 1.2, and so on; then total = sum([premium(a, c) for a, c in zip(ages, covers)])."],
+ "premfn": ["The function can return straight from each branch, so there's no rate variable to set.", "if age < 40: return cover / 1000 * 1.2, and so on; then one loop over zip(ages, covers) adds up premium(a, c)."],
  "prodcount": ["One loop with counts.get() is as lean as plain Python gets here.", "counts[p] = counts.get(p, 0) + 1, then max(counts, key=counts.get)."],
- "ratecard": ["A list comprehension builds every premium in one line.", "premiums = [rates[p] * c / 1000 for p, c in zip(product, cover)], then sum(premiums)."],
+ "ratecard": ["One loop over zip(product, cover) builds every premium and the total together.", "Inside it: premium = rates[p] * c / 1000, append it to premiums and add it to the total."],
  "newclients": ["Set maths answers each question in one line, no loop.", "len(new - old), len(old - new) and len(old & new)."],
  "polcodes": ["One loop that splits each code once and updates both answers.", "region, product, number = c.split(\"-\"), then an if for FUN and by_region.get(region, 0) + 1."],
- "instalfn": ["A list comprehension calls the function once per client in one line.", "instalments = [instalment(a, f) for a, f in zip(annual, frequency)], and monthly_total = sum(annual) / 12 gives the same total."],
+ "instalfn": ["One loop over zip(annual, frequency) appends each instalment, and the total needs no loop at all.", "monthly_total = sum(annual) / 12 gives the same total as calling instalment on each client."],
  "helpers": ["Keep each helper to a single return line.", "loading can be one line too: return 0 if b < 30 else 0.25 if b < 35 else 0.5."],
  "names": ["One loop: tidy, then count in a dictionary.", "clean = \" \".join(n.split()).title(), then counts[clean] = counts.get(clean, 0) + 1."],
 }
@@ -1603,7 +1654,7 @@ GOLD_HINTS = {
  "compfilter": ["numpy can filter and multiply a whole array in a line each.", "p = np.array(premiums), then p[p > 5000] and p * 1.15."],
  "dictcomp": ["dict(zip(...)) builds a dictionary without a loop of your own, and a mask can pick the big ones first.", "k = p >= 1000 on an array of premiums, then dict(zip(ids[k], 12 * p[k]))."],
  "compnest": ["Two np.where calls pick every rate at once, and np.unique can count the bands.", "np.unique(bands, return_counts=True) gives the bands and their counts; zip them into a dict."],
- "superpy": ["The ledger has to be read in order, so it's one loop. Keep the work inside it small.", "Tidy each line once with a comprehension of strip(), look the policy up once with .get(), and let one if/elif chain decide."],
+ "superpy": ["The ledger has to be read in order, so it's one loop. Keep the work inside it small.", "Split each line once and strip each piece, look the policy up once with .get(), and let one if/elif chain decide."],
  "billing": ["numpy can add up a whole list in one call, so there's no loop at all.", "Look at np.sum. It takes the whole list."],
  "overdue": ["Turn days_late into a numpy array once, then ask questions of the whole array.", "A comparison like d > 30 gives True/False for every policy at once, and True counts as 1 when you add. Arrays also have .max()."],
  "biggest": ["You need the position of the biggest premium, and numpy can find it without a loop.", "Look at .argmax() on an array. It gives the index, and the index gives the premium."],
@@ -1655,7 +1706,12 @@ GOLD_HINTS = {
  "orsa": ["Same grid as Risk, plus one Poisson draw for all the catastrophe years.", "Build the deaths grid, add cats * cat_size, then np.quantile for the 99.5% point."],
 }
 
-PLAIN_HINTS.update({'abovavg': ['sum() and len() give the average without a loop; one comprehension counts the rest.', 'average = sum(premiums) / len(premiums), then len([p for p in premiums if p > average]).'], 'trimfn': ['Let sorted() and a slice do the trimming, and sum() the rest.', 'A dict comprehension fills by_branch, and max(by_branch, key=by_branch.get) picks the winner.'], 'behindfn': ['A string method can strip the misses off the end for you.', 'len(history) - len(history.rstrip("M")) is the months behind, with no loop.'], 'territory': ["set().union(...) joins every agent's list in one call.", 'Count each postcode across the agents in a dict, then the shared ones are those counted twice or more.']})
+PLAIN_HINTS.update({
+ "abovavg": ["sum() and len() give the average without a loop; one loop counts the rest.", "average = sum(premiums) / len(premiums), then one loop with an if counts the premiums above it."],
+ "trimfn": ["Let sorted() and a slice do the trimming, and sum() the rest.", "One loop over sales.items() fills by_branch, and max(by_branch, key=by_branch.get) picks the winner."],
+ "behindfn": ["A string method can strip the misses off the end for you.", "len(history) - len(history.rstrip(\"M\")) is the months behind, with no loop."],
+ "territory": ["Count each postcode across all the agents in one dictionary.", "Then the shared ones are those counted twice or more, and set maths finds the uncovered leads."],
+})
 GOLD_HINTS.update({'abovavg': ['numpy knows the mean, and a comparison makes a mask you can add up.', 'a = np.array(premiums), then a.mean() and (a > average).sum().'], 'trimfn': ["One table with a column per branch lets you trim and average them all at once.", 'pd.DataFrame(sales) puts each branch in a column; sort each column, drop the first and last rows, then .mean() and .idxmax().'], 'behindfn': ["pandas' .str methods run a string method on every history at once.", 's = pd.Series(history); s.str.len() - s.str.rstrip("M").str.len()'], 'territory': ['pandas can unpack the dictionary of lists into one column and count every postcode at once.', 'pd.Series(areas).explode().value_counts(), then .isin() for the gaps and counts >= 2 for the shared ones.'], 'worstweek': ['A running total makes every seven-day sum one subtraction.', 'c = np.concatenate([[0], np.cumsum(daily)]), then weekly = c[7:] - c[:-7].'], 'pvfn': ['One return line with ** works on numbers and arrays alike.', 'values = pv(amount, rate, years) on the whole arrays at once.'], 'pensaudit': ['One lookup and one mask answer everything.', 'fair = pension * ax[age]; short = quoted < 0.98 * fair; then gap[short].sum() and gap.argmax().'], 'ratemoves': ['Subtract the grids first, then index the difference.', 'diff = new_rates - old_rates; change = diff[(age - 20) // 10, term // 5 - 1]; np.unravel_index(diff.argmax(), diff.shape).']})
 
 # Starters are kept small on purpose: the player works out the approach. A starter names what the task wants back
@@ -1745,6 +1801,7 @@ stage_ids = lambda st: st["tasks"] + [st["boss"]] + ([st["super"]] if st.get("su
 order = [t for st in STAGES for t in stage_ids(st)]
 assert sorted(order) == sorted(d["id"] for d in D), "every task in exactly one stage"
 D.sort(key=lambda d: order.index(d["id"]))
+REFERENCE.sort(key=lambda sec: order.index(sec["after"]))
 for d in D:
     d["stage"] = next(i for i, st in enumerate(STAGES) if d["id"] in stage_ids(st))
     if any(st.get("super") == d["id"] for st in STAGES):
@@ -1753,6 +1810,23 @@ for d in D:
         d["boss"] = True
     if d["id"] in HARDER:
         d["harder"] = True
+# A sensible beginner's answer must still make money. For tasks that are a loop by nature (all of stage 1,
+# and the row-by-row tasks later on), a script three times as long as the clean answer, run on today's book,
+# still has to clear its wages with a little to spare. Better scripts keep earning more, and stars still pay.
+BEGINNER_X, BEGINNER_MARGIN = 3.0, 1.1
+RATE_FLOOR = {}
+for d in D:
+    if d["stage"] != 0 and d["id"] not in SEQ:
+        continue
+    code = PLAIN[d["id"]] if d["stage"] == 0 else FAST[d["id"]]
+    tl = "" if d["stage"] == 0 else ",".join(STAGES[d["stage"]]["tools"])
+    r = json.loads(engine.run_day(d["id"], 5, 300, code, tl, False))
+    assert r["correct"], d["id"]
+    need = math.ceil(10 * ECON["wage"] * BEGINNER_X * BEGINNER_MARGIN * r["ticks"] / r["rows"]) / 10
+    if need > d["rate"]:
+        RATE_FLOOR[d["id"]] = (d["rate"], need)
+        d["rate"] = need
+print("beginner fee floor raised:", ", ".join(f"{k} {a}->{b}" for k, (a, b) in RATE_FLOOR.items()))
 LINE_OF = {t: k for k, (_, ids) in LINES.items() for t in ids.split()}
 assert set(LINE_OF) <= {d["id"] for d in D}, "every line task exists"
 for d in D:
@@ -1785,5 +1859,5 @@ for line, name, s1, s2, boss, blurb in ACQUISITIONS:
         elif boss:
             it["boss"] = boss
         SHOP.append(it)
-json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "models": MODELS, "lessons": LESSONS, "intros": INTROS, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
+json.dump({"desks": D, "stages": STAGES, "old_bosses": OLD_BOSSES, "refund_perks": REFUND_PERKS, "shop": SHOP, "shop_cats": SHOP_CATS, "econ": ECON, "lines": {k: v[0] for k, v in LINES.items()}, "contracts": CONTRACTS, "models": MODELS, "lessons": LESSONS, "intros": INTROS, "reference": REFERENCE, "events": EVENTS}, open(os.path.join(here, "desks.json"), "w"), indent=1, ensure_ascii=False)
 print("desks.json:", len(D), "desks,", len(SHOP), "shop items")

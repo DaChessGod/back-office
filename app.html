@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#e3e9f2,#0f1622);--ink:light-dark(#0f1a2a,#e6edf7);--soft:light-dark(#4f5d70,#9aa9bd);
@@ -157,6 +158,23 @@ header{background:var(--band);color:var(--band-ink)}
 .task i.on{background:var(--good);border-color:var(--good)}.task i.jam{background:var(--brick);border-color:var(--brick)}
 .task small{margin-left:auto;font-size:11.5px;color:var(--accent);font-weight:700}
 .task small.hard{color:var(--soft);font-weight:600}
+.CodeMirror-hints{z-index:60;font:13px/1.5 "JetBrains Mono",monospace;background:var(--panel);border-color:var(--line);color:var(--ink);max-height:16em}
+li.CodeMirror-hint{color:var(--ink);padding:1px 8px}li.CodeMirror-hint-active{background:var(--accent);color:var(--accent-ink)}
+.CodeMirror-hint small{color:var(--soft);margin-left:10px;font-size:11px}li.CodeMirror-hint-active small{color:inherit}
+.sighelp,.hintdoc{position:fixed;z-index:61;max-width:min(520px,92vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none}
+.sighelp .refn,.hintdoc .refn{display:block;margin-top:4px;opacity:.8}
+#refq{width:100%;box-sizing:border-box;margin:0 0 8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit}
+.sighelp code,.hintdoc code{display:block;background:none;padding:0;white-space:pre-wrap;font-weight:600;margin-bottom:3px}
+.sighelp b{color:var(--accent)}
+.refsec{border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:8px 10px}
+.refsec summary{cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.refsec.off{display:flex;justify-content:space-between;gap:8px;color:var(--soft)}
+.refit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;align-items:start;border-top:1px solid var(--line);padding:8px 0 2px;margin-top:8px}
+.refit pre{margin:0;white-space:pre-wrap;font-size:12.5px}
+.refw p{margin:0 0 6px;font-size:13px}
+@media(max-width:600px){.refit{grid-template-columns:1fr}}
+.task .tl{display:flex;flex-direction:column;line-height:1.25;padding:5px 0;min-width:0}
+.task .tl small{margin-left:0;color:var(--soft);font-weight:500;font-size:11.5px}
 .task small.sup{color:var(--accent-ink);background:var(--accent);padding:0 6px;border-radius:8px}
 @media(max-width:899px){
  .side{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
@@ -248,6 +266,7 @@ canvas{display:block;width:100%;height:auto;border-radius:10px}
 .money-t .tot{font-weight:800;border-top:1.5px solid var(--ink);padding-top:4px}
 .costs{margin:10px 0}
 .costs div{display:grid;grid-template-columns:4.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.costs p.cw{margin:0 0 6px 5.3em;overflow-wrap:anywhere}
 .costs em{font-style:normal;height:10px;border-radius:5px;background:var(--brick);display:block;min-width:3px}
 .costs span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
@@ -314,6 +333,7 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <button role="tab" id="t-lesson" aria-controls="p-lesson" data-tab="lesson">Lesson<span class="bd" id="lbadge"></span></button>
    <button role="tab" id="t-task" aria-controls="p-task" data-tab="task">The task</button>
    <button role="tab" id="t-scratch" aria-controls="p-scratch" data-tab="scratch">Scratchpad</button>
+   <button role="tab" id="t-ref" aria-controls="p-ref" data-tab="ref">Reference</button>
   </div>
 
   <div role="tabpanel" id="p-lesson" aria-labelledby="t-lesson">
@@ -347,6 +367,8 @@ footer{color:var(--soft);font-size:13px;padding:0 18px 30px;max-width:1500px;mar
    <div class="box"><textarea class="code" id="scr" spellcheck="false" aria-label="Scratchpad code"></textarea></div>
    <div class="row"><button id="scrrun" class="slim">Run</button><button id="scrclear" class="slim">Start fresh</button></div>
   </div>
+
+  <div role="tabpanel" id="p-ref" aria-labelledby="t-ref" hidden><input id="refq" type="search" placeholder="Search the Reference, e.g. count, split, groupby" aria-label="Search the Reference" autocomplete="off" spellcheck="false"><div id="refbox"></div></div>
 
  </section>
 
@@ -484,6 +506,7 @@ if (!save.perks2) {
 // When a stage gets core tasks, a save keeps what the old "any N tasks" rule had opened: an open boss stays open
 // and a beaten stage stays beaten, even if some core tasks aren't working yet.
 let coreNew = false; const coreNews = [];
+const lockNews = !save.lockSeen && Object.keys(save.staffed || {}).length > 0; save.lockSeen = true;
 save.coreSeen = save.coreSeen || {}; save.kept = save.kept || {};
 for (const s of STAGES) if (s.core && !save.coreSeen[s.id]) {
   const old = s.tasks.filter(t => save.staffed[t]).length >= s.need;
@@ -529,9 +552,17 @@ const superOpen = k => !!STAGES[k].super && (!!save.staffed[STAGES[k].boss] || !
 function stageOpen(k) { if (k <= 0) return k === 0; if (k >= STAGES.length) return false; return stageOpen(k - 1) && stageDone(k - 1); }
 const openCount = () => STAGES.filter((_, k) => stageOpen(k)).length;
 const toolSet = () => new Set(STAGES.flatMap((s, k) => stageOpen(k) ? s.tools : []));
-const owns = id => DESKS[id] ? stageOpen(DESKS[id].stage) && (!DESKS[id].boss || bossOpen(DESKS[id].stage)) && (!DESKS[id].super || superOpen(DESKS[id].stage)) : TOOLS.includes(id) ? toolSet().has(id) : !!save.owned[id];
+// A task that mixes ideas stays locked until the tasks that teach each of those ideas work.
+// Once a task has worked it never locks again, so older saves keep everything.
+const NEEDS = Object.assign({}, ...STAGES.map(s => s.needs || {}));
+const needsLeft = id => (NEEDS[id] || []).filter(t => !save.staffed[t]);
+const locked = id => !!DESKS[id] && !save.staffed[id] && needsLeft(id).length > 0;
+const openNeed = id => { for (let i = 0; i < 30 && locked(id); i++) id = needsLeft(id)[0]; return id; };
+const andList = n => n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0] || "";
+const owns = id => DESKS[id] ? !locked(id) && stageOpen(DESKS[id].stage) && (!DESKS[id].boss || bossOpen(DESKS[id].stage)) && (!DESKS[id].super || superOpen(DESKS[id].stage)) : TOOLS.includes(id) ? toolSet().has(id) : !!save.owned[id];
 const tools = () => TOOLS.filter(t => toolSet().has(t)).join(",");
 const allDone = () => stageDone(STAGES.length - 1) && stageOpen(STAGES.length - 1);
+if (DESKS[save.cur] && locked(save.cur)) save.cur = openNeed(save.cur);
 if (!owns(save.cur)) save.cur = "billing";
 if (allDone()) save.won = true;
 
@@ -815,7 +846,28 @@ const setCode = v => { if (cm) { cm.setValue(v); cm.clearGutter("costs"); } else
 const D = () => DESKS[save.cur];
 
 /* ------------------------------------------------------------ tabs */
+// The Reference tab: each type's handy methods and properties, opened with the task that teaches the type.
+const REF = G.reference || [];
+const refShown = new Set();
+const refOpen = sec => !!save.staffed[sec.after] || owns(sec.after);
+function renderRef() {
+  const q = ($("refq").value || "").trim().toLowerCase();
+  let h = q ? "" : `<p class="small" style="margin:0 0 8px">Everything you've been shown so far: functions, types, their methods and modules, each with an example, in the order the lessons teach them. Each section opens with the task that teaches it. Try it runs the example in the scratchpad, for free.</p>`;
+  let hits = 0;
+  REF.forEach((sec, i) => {
+    if (!refOpen(sec)) { if (!q) h += `<div class="refsec off"><b>${esc(sec.name)}</b><span class="small">Opens with ${esc(DESKS[sec.after].name)}</span></div>`; return; }
+    const head = (sec.name + " " + sec.intro).toLowerCase().includes(q);
+    const items = sec.items.map((it, j) => [it, j]).filter(([[code, what]]) => !q || head || (code + " " + what).toLowerCase().includes(q));
+    if (!items.length) return;
+    hits += items.length;
+    h += `<details class="refsec" data-ri="${i}"${q || refShown.has(i) ? " open" : ""}><summary><b>${esc(sec.name)}</b><span class="small">${esc(sec.intro)}</span></summary>` +
+      items.map(([[code, what], j]) => `<div class="refit"><pre><code>${esc(code)}</code></pre><div class="refw"><p>${esc(what)}</p><button class="slim" data-ref="${i}:${j}">Try it</button></div></div>`).join("") + `</details>`;
+  });
+  if (q && !hits) h = `<p class="small">Nothing you've opened so far matches "${esc(q)}". Later sections open as you reach their lessons.</p>`;
+  $("refbox").innerHTML = h;
+}
 function showLeft(tab) {
+  if (tab === "ref") renderRef();
   if (tab === "shop" || tab === "events") { openOffice(tab); tab = "task"; }
   if (tab === "lesson" && !lsteps(save.cur).length) tab = "task";
   save.tab = tab; persist();
@@ -893,6 +945,10 @@ function renderSide() {
     html += `<div class="stage ${done ? "done" : ""}" title="${esc(s.blurb)}"><div class="sh"><span class="n">${done ? "&#10003;" : k + 1}</span><span class="nm">${esc(s.name)}</span><span class="pg" title="${s.core ? "Required tasks working" : "Tasks working"}">${got}/${need}${bossDone ? " + boss" : ""}</span></div>`;
     html += `<div class="meter" aria-hidden="true"><i style="width:${(got + (bossDone ? 1 : 0)) / (need + 1) * 100}%"></i></div><div class="tasks">`;
     const taskBtn = (id, gname, idea) => {
+      if (locked(id)) {
+        const left = needsLeft(id).map(t => DESKS[t].name);
+        return `<button class="task lockd lk ${gname ? "ing" : ""}" data-d="${id}" data-lock="1" aria-disabled="true" title="Builds on ideas you haven't got working yet. Opens when ${esc(andList(left))} ${left.length > 1 ? "work" : "works"}."><i aria-hidden="true"></i><span class="tl">${esc(DESKS[id].name)}<small>Needs ${esc(andList(left))}</small></span><span class="sr"> (locked until ${esc(andList(left))} ${left.length > 1 ? "work" : "works"})</span></button>`;
+      }
       const st = taskState(id), lab = st === "jam" ? "jammed" : st === "on" ? "working" : "not working yet";
       const start = INTRO_DESK[s.id] === id && !save.staffed[id] && !Object.keys(save.staffed).some(t => s.tasks.includes(t)) ? `<small>start here</small>`
         : !s.core && isCore(id) && !save.staffed[id] ? `<small class="core" title="Needed to open the boss">core</small>`
@@ -1666,6 +1722,7 @@ function report(res, d, code) {
   } else if (res.correct) {
     const f = fee(d.id, res.rows), w = res.ticks * wage(), prev = save.best[d.id], first = !save.staffed[d.id];
     const k = d.stage, s = STAGES[k], opensBefore = openCount(), bossBefore = bossOpen(k);
+    const lockedBefore = Object.keys(NEEDS).filter(t => locked(t) && stageOpen(DESKS[t].stage));
     save.live[d.id] = code; save.staffed[d.id] = true; delete save.jam[d.id];
     if (first && openCount() >= E.crisis_start_stage && (d.stage >= E.crisis_start_stage - 1 || d.boss)) {
       save.crisisDue = (save.crisisDue || 0) + 1;
@@ -1691,6 +1748,8 @@ function report(res, d, code) {
     html += starHelp(d, res, sturdy);
     if (first && (d.boss || d.super)) (save.beat = save.beat || {})[d.id] = save.day + 1;
     if (res.chart) { save.chart = res.chart; save.chartFrom = `${d.name}, day ${num(save.day + 1)}`; hangChart(res.chart, save.chartFrom); renderWall(); html += `<img class="res-chart" src="${res.chart}" alt="Your chart, now on the office wall">`; }
+    const unlocked = lockedBefore.filter(t => !locked(t));
+    if (unlocked.length) html += `<p><b>Now open: ${andList(unlocked.map(t => esc(DESKS[t].name)))}.</b> ${unlocked.length > 1 ? "They" : "It"} needed this task working first.</p>`;
     // Did this pass open the boss, a stage, or finish the game?
     if (openCount() > opensBefore) {
       const nk = openCount() - 1, ns = STAGES[nk];
@@ -1722,7 +1781,17 @@ function report(res, d, code) {
   const top = res.hist.slice().sort((a, b) => b[1] - a[1]).slice(0, 5);
   if (top.length && res.ticks > 0) {
     const mx = top[0][1];
-    html += `<details><summary>Where the ticks went</summary><div class="costs">${top.map(([ln, c]) => `<div><span>line ${ln}</span><em style="width:${Math.max(1, c / mx * 100)}%"></em><span>${num(c)}</span></div>`).join("")}</div></details>`;
+    // Each line's cost, split into the times it ran (a tick each) and any built-in that walked a list on it.
+    const walks = Object.fromEntries(res.walk || []), lines = code.split("\n"), daily = dayFee(d.id), wages = res.ticks * wage();
+    const why = (ln, c) => {
+      const w = walks[ln] || 0, ran = c - w, bits = [];
+      if (ran) bits.push(`ran ${num(ran)} time${ran === 1 ? "" : "s"}${ran >= res.rows * 0.9 && res.rows > 1 ? ", about once per row" : ""}`);
+      if (w) bits.push(`${num(w)} for a built-in like sum(), max() or sorted() walking a list, a tick per item`);
+      return bits.join(", plus ");
+    };
+    html += `<details${wages > daily ? " open" : ""}><summary>Where the ticks went</summary>`
+      + `<p class="small">Every line that runs costs a tick, so a line inside a loop costs a tick per row. Today that's ${num(res.ticks)} ticks, or ${rand2(wages)} in wages against ${rand(daily)} in fees${wages > daily ? ", a loss, so cut the lines that run once per row" : ""}.</p>`
+      + `<div class="costs">${top.map(([ln, c]) => `<div><span>line ${ln}</span><em style="width:${Math.max(1, c / mx * 100)}%"></em><span>${num(c)}</span></div><p class="small cw"><code>${esc((lines[ln - 1] || "").trim().slice(0, 70))}</code> ${why(ln, c)}</p>`).join("")}</div></details>`;
   }
   if (res.out) html += `<details ${res.out.length < 400 ? "open" : ""}><summary>Printed output</summary><pre class="out">${esc(res.out)}</pre></details>`;
   B.innerHTML = html;
@@ -1936,8 +2005,8 @@ function logEntry(code, out, err, target, img) {
 /* ------------------------------------------------------------ tour */
 const TOUR = [
   {t: "Welcome to the back office", b: "You run the admin of a small life insurer. Each task is a job your Python script does every day, on a fresh, random inbox, so it has to work on any day's data."},
-  {t: "Stages, tasks and bosses", el: "#side", b: "Seven stages, each bringing new tools: plain Python, numpy, lookups, files and dates and text, pandas, classes and charts, then simulation. Get enough of a stage's tasks working to open its boss task, and beat the boss to open the next stage."},
-  {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit."},
+  {t: "Stages, tasks and bosses", el: "#side", b: "Seven stages, each bringing new tools: plain Python, numpy, lookups, files and dates and text, pandas, classes and charts, then simulation. Get every task under Required to progress working to open the stage's boss, and beat the boss to open the next stage. Tasks come in the order you learn things, and one that mixes ideas stays locked until the tasks for each idea work."},
+  {t: "Learn as you go", el: ".pane.left", b: "Every task starts with a short lesson you can run and try. The task tab says what to produce, and the scratchpad is free: poke at today's inbox there before you commit. Reference lists the handy methods of each type you've met, with examples."},
   {t: "Your script", el: "#ed", b: "Write the script here and press Test. A correct script goes onto the floor and pays a bonus the first time. A wrong one doesn't, and on the floor a wrong answer gets fined."},
   {t: "Ticks, wages and stars", el: "#test", b: "Every line that runs costs a tick of wages, so a loop costs a tick per row. Each task also has three stars, each paying a small bonus once: Unaided (no \"Show one way\"), Efficient (about as few ticks as the best answer with the tools you have right now) and Sturdy (it also works on three days you haven't seen)."},
   {t: "The shift", el: "#shift", b: "Start the shift and every working task runs on each new day's inbox and earns its fee. From stage 2, a crisis hits every few new passes, like a glitchy feed, a pandemic, duplicate rows or a month-end rush. The shift pauses so you can read it."},
@@ -1976,6 +2045,118 @@ function placeCard(card, r) {
 addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("tourroot").firstChild) tour(-1); else if (otab) closeOffice(); });
 
 /* ------------------------------------------------------------ editor */
+/* editor help: as you type, offer names and methods, and show what a function expects.
+   The engine looks things up in Python itself (the task's inbox, built-ins, numpy and pandas) and
+   guesses the type of your own variables from how you made them. Ctrl+Space asks for suggestions. */
+let pyAssist = null;
+function assistCall(target, mode) {
+  if (!py || busy) return null;
+  try { pyAssist = pyAssist || py.globals.get("assist"); return JSON.parse(pyAssist(save.cur, save.day + 1, save.book, tools(), cm.getValue(), target, mode)); } catch (e) { return null; }
+}
+const sigCache = new Map();
+function sigFor(name) {
+  // Your own variables can change type as you type, so a cached answer only lasts a couple of seconds.
+  const k = save.cur + "|" + tools() + "|" + name, hit = sigCache.get(k);
+  if (hit && Date.now() - hit.t < 2000) return hit.v;
+  const v = assistCall(name, "sig");
+  sigCache.set(k, {t: Date.now(), v});
+  if (v && !v.note) v.note = refNote(name);
+  return v;
+}
+// The Reference's own explanation for a function or method, when its section is open: one source for both.
+function refNote(name) {
+  const last = name.split(".").pop(), dotted = name.includes(".");
+  const re = new RegExp((dotted ? "\\." : "(?:^|[^\\w.])") + last.replace(/[^\w]/g, "") + "\\(");
+  for (const sec of REF) {
+    if (!refOpen(sec)) continue;
+    for (const [code, what] of sec.items) if (re.test(code)) return what;
+  }
+  return "";
+}
+function floatBox(cls) { let el = document.querySelector("." + cls); if (!el) { el = document.createElement("div"); el.className = cls; el.hidden = true; document.body.appendChild(el); } return el; }
+function editorHelp(c) {
+  const KIND = {f: "method", v: "value", i: "inbox", o: "yours", b: "built-in", k: "keyword"};
+  const hintAt = ed => {
+    const cur = ed.getCursor(), tok = ed.getTokenAt(cur);
+    if (/string|comment/.test(tok.type || "")) return null;
+    const m = /(?:^|[^\w.\])\]])((?:[A-Za-z_]\w*\.)*)([A-Za-z_]\w*)?$/.exec(ed.getLine(cur.line).slice(0, cur.ch));
+    if (!m) return null;
+    const base = m[1].replace(/\.$/, ""), pre = m[2] || "";
+    if (!base && !pre) return null;
+    let items = base ? assistCall(base, "attr") : assistCall(pre, "name");
+    if (!items || !items.length) return null;
+    if (base) items = items.filter(it => it.t.startsWith(pre)).sort((a, b) => (a.t.startsWith("_") - b.t.startsWith("_")) || a.t.localeCompare(b.t));
+    if (!items.length) return null;
+    const data = {
+      list: items.slice(0, 80).map(it => ({text: it.t, full: base ? base + "." + it.t : it.t, kind: it.k,
+        render: (el, _, h) => { el.textContent = h.text; const sm = document.createElement("small"); sm.textContent = KIND[h.kind] || ""; el.appendChild(sm); }})),
+      from: CodeMirror.Pos(cur.line, cur.ch - pre.length), to: cur
+    };
+    const doc = floatBox("hintdoc");
+    CodeMirror.on(data, "select", (h, el) => {
+      const s = (h.kind === "f" || h.kind === "b") ? sigFor(h.full) : null;
+      if (!s || !(s.sig || s.doc)) { doc.hidden = true; return; }
+      doc.innerHTML = (s.sig ? `<code>${esc(s.sig)}</code>` : "") + esc(s.doc || "") + (s.note ? `<i class="refn">Reference: ${esc(s.note)}</i>` : "");
+      const r = el.parentNode.getBoundingClientRect();
+      doc.hidden = false;
+      const left = r.right + 6 + doc.offsetWidth < innerWidth ? r.right + 6 : Math.max(4, r.left - doc.offsetWidth - 6);
+      doc.style.left = left + "px"; doc.style.top = Math.max(4, r.top) + "px";
+    });
+    CodeMirror.on(data, "close", () => { doc.hidden = true; });
+    return data;
+  };
+  const show = ed => ed.showHint({hint: hintAt, completeSingle: false});
+  c.setOption("extraKeys", Object.assign({}, c.getOption("extraKeys"), {"Ctrl-Space": show}));
+  c.on("inputRead", (ed, ch) => {
+    if (ch.origin !== "+input" || ed.state.completionActive) return;
+    const t = ch.text.join(""), cur = ed.getCursor(), before = ed.getLine(cur.line).slice(0, cur.ch);
+    if (t === "." && /[A-Za-z_]\w*\.$/.test(before) && !/\d\.$/.test(before)) show(ed);
+    else if (/^[A-Za-z_]$/.test(t) && /(?:^|[^\w.])[A-Za-z_]\w$/.test(before)) show(ed);
+  });
+  // Signature help: inside a call's brackets, show what the function expects and which argument you're on.
+  const tip = floatBox("sighelp");
+  const callAt = ed => {
+    const cur = ed.getCursor();
+    let depth = 0, commas = 0;
+    for (let ln = cur.line; ln >= Math.max(0, cur.line - 8); ln--) {
+      const text = ln === cur.line ? ed.getLine(ln).slice(0, cur.ch) : ed.getLine(ln);
+      let q = null;
+      const str = [];    // skip brackets and commas inside strings on this line
+      for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === q && text[i - 1] !== "\\") q = null; str.push(true); } else { if (ch === "'" || ch === '"') q = ch; str.push(!!q); } }
+      for (let i = text.length - 1; i >= 0; i--) {
+        if (str[i]) continue;
+        const ch = text[i];
+        if (ch === ")" || ch === "]" || ch === "}") depth++;
+        else if (ch === "[" || ch === "{") { if (depth) depth--; else return null; }
+        else if (ch === "(") {
+          if (depth) { depth--; continue; }
+          const m = /([A-Za-z_][\w.]*)\s*$/.exec(text.slice(0, i));
+          if (!m || /^(if|elif|while|for|in|and|or|not|return|print)$/.test(m[1]) && m[1] !== "print") return null;
+          return {name: m[1], arg: commas, pos: CodeMirror.Pos(ln, i)};
+        } else if (ch === "," && !depth) commas++;
+      }
+      if (ln !== cur.line && /:\s*$/.test(text)) return null;
+    }
+    return null;
+  };
+  const update = ed => {
+    if (!ed.hasFocus()) { tip.hidden = true; return; }
+    const call = callAt(ed);
+    const s = call && sigFor(call.name);
+    if (!s || !s.sig) { tip.hidden = true; return; }
+    tip.innerHTML = `<code>${esc(s.sig)}</code>${call.arg ? `<b>Argument ${call.arg + 1}.</b> ` : ""}${esc(s.doc || "")}${s.note ? `<i class="refn">Reference: ${esc(s.note)}</i>` : ""}`;
+    tip.hidden = false;
+    const at = ed.charCoords(call.pos, "window");
+    tip.style.left = Math.max(4, Math.min(at.left, innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = Math.max(4, at.top - tip.offsetHeight - 6) + "px";
+  };
+  let pend = 0;
+  c.on("cursorActivity", ed => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => update(ed)); });
+  c.on("blur", () => { tip.hidden = true; });
+  c.on("keydown", (ed, e) => { if (e.key === "Escape") tip.hidden = true; });
+  c.getScrollerElement().addEventListener("scroll", () => { tip.hidden = true; });
+}
+
 async function bootEditor() {
   let t;
   const keep = () => { clearTimeout(t); t = setTimeout(() => { save.code[save.cur] = getCode(); persist(); }, 400); };
@@ -1992,6 +2173,7 @@ async function bootEditor() {
       }
     });
     cm.on("change", keep);
+    try { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.js"); editorHelp(cm); } catch (e) {}
   } catch (e) {
     ta = document.createElement("textarea");
     ta.id = "fallback"; ta.className = "code"; ta.spellcheck = false; ta.setAttribute("aria-label", "Your script");
@@ -2091,7 +2273,14 @@ $("reset").onclick = () => { setCode(D().starter); delete save.code[save.cur]; p
 $("side").addEventListener("click", e => {
   const g = e.target.closest("button[data-g]");
   if (g) { save.shut = save.shut || {}; const k = g.dataset.g; if (save.shut[k]) delete save.shut[k]; else save.shut[k] = true; persist(); renderSide(); return; }
-  const b = e.target.closest("button[data-d]"); if (b) switchDesk(b.dataset.d);
+  const b = e.target.closest("button[data-d]"); if (!b) return;
+  if (b.dataset.lock && locked(b.dataset.d) && !busy) {
+    const id = b.dataset.d, left = needsLeft(id), go = openNeed(id);
+    switchDesk(go);
+    say(`${DESKS[id].name} is locked for now`, `<p>It builds on ideas you haven't got working yet, so you meet each idea on its own before you mix them. It opens once ${andList(left.map(t => `<b>${esc(DESKS[t].name)}</b>`))} ${left.length > 1 ? "work" : "works"}.</p><p>I've opened <b>${esc(DESKS[go].name)}</b> for you.</p>`);
+    return;
+  }
+  switchDesk(b.dataset.d);
 });
 $("cdismiss").onclick = () => { const l = (save.eventLog || []).slice(-1)[0]; if (l) { l.seen = true; persist(); } renderCrisis(); };
 $("cmore").onclick = () => openOffice("events");
@@ -2117,6 +2306,13 @@ for (const list of document.querySelectorAll("[role=tablist]")) list.addEventLis
   const t = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; t.focus(); t.click();
 });
 $("scrrun").onclick = scratch;
+$("refq").addEventListener("input", renderRef);
+$("refbox").addEventListener("toggle", e => { const d = e.target.closest("details[data-ri]"); if (d) { const i = +d.dataset.ri; if (d.open) refShown.add(i); else refShown.delete(i); } }, true);
+$("refbox").addEventListener("click", e => {
+  const b = e.target.closest("button[data-ref]"); if (!b) return;
+  const [i, j] = b.dataset.ref.split(":").map(Number);
+  $("scr").value = REF[i].items[j][0]; showLeft("scratch"); scratch();
+});
 $("lrun").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s) lessonRun(s.example, null); };
 $("lcheck").onclick = lessonCheck;
 $("lshow").onclick = () => { const s = lsteps(save.cur)[lcur(save.cur)]; if (s && s.answer) $("lin").value = s.answer; };
@@ -2149,8 +2345,9 @@ new MutationObserver(() => floor.draw()).observe(document.documentElement, {attr
       say("Upgrades come in smaller steps now", `${regrown ? "<p>Each stage also has more tasks now. The ones marked <b>harder</b> are optional, trickier and pay more, and each stage has a new boss. Stages you'd opened stay open.</p>" : ""}<p>Each upgrade is now a few small tiers that grow stage by stage, instead of one big jump. I gave back what you spent on ${list}, so you can buy the new tiers in the Shop.</p>`);
     }
     else if (coreNews.length) say("Practice tasks, grouped by idea", `<p>${(n => n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0])(coreNews.map(s => `<b>${esc(s.name)}</b>`))} now ${coreNews.length > 1 ? "have" : "has"} several tasks for each idea, grouped in the list on the left, so you practise each idea more than once, plus tasks that mix them.</p><p>Each stage lists one task per idea under <b>Required to progress</b>. A new game needs all of those working before the boss opens; everything under Extra practice is optional and still earns.${coreNew ? " Your boss stays open and your stages stay open, so nothing locks again." : ""}</p>`);
+    else if (lockNews) say("Tasks now follow the lessons", `<p>Every task now sits after the lessons it uses, and a task that mixes ideas stays locked until the tasks for each of those ideas work. A locked task says what it needs under its name. Anything you'd already got working stays open.</p><p>The main task for each idea also opens with a short lesson and examples now, including dictionaries, sets and text in stage 1.</p>`);
     else if (regrown) say("New tasks and new bosses", "<p>Each stage now has more tasks to pick from. The ones marked <b>harder</b> are optional: trickier, and they pay more. The old bosses are among them, and each stage has a new boss that takes its ideas to a different problem.</p><p>The stages you'd opened stay open, so the new bosses are there for the stars and the fees.</p>");
-    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Each stage's list has two parts. Get every task under <b>Required to progress</b> working to open the boss, then beat the boss to open stage 2. Everything under <b>Extra practice</b> is optional, grouped by idea, and the ones marked harder pay more. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
+    else if (save.day === 0 && !Object.keys(save.staffed).length) say("Welcome to the back office", "<p>The lesson on the left is four short steps on lists and loops. Then Billing's starter script is ready to test.</p><p>Each stage's list has two parts. Get every task under <b>Required to progress</b> working to open the boss, then beat the boss to open stage 2. Everything under <b>Extra practice</b> is optional, grouped by idea, and the ones marked harder pay more. A task that mixes ideas stays locked, with what it needs written under it, until the tasks for each of those ideas work. Every working task earns money each shift day, and pays a bonus the first time it passes.</p>");
     else say("Ready when you are", "Press Test to try this task's script on today's inbox.");
   } catch (e) { say("The page hit an error", fixme(e.message || e), true); }
   // A new game in another slot skips the tour if any slot has already seen it.

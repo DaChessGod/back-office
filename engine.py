@@ -3157,11 +3157,14 @@ def run_day(desk, day, n, code, tools, want_events=True, event=""):
     """Run one desk's script on one day's inbox. Returns JSON."""
     st = {"t": 0}
     hist = {}
+    walk = {}    # ticks a line spent on built-ins walking a list (sum, max, sorted, ...)
     events = []
 
     def add(ln, k, kind):
         st["t"] += k
         hist[ln] = hist.get(ln, 0) + k
+        if kind == 1:
+            walk[ln] = walk.get(ln, 0) + k
         if want_events and len(events) < EVENT_CAP:
             events.append([ln, k, kind])
         if st["t"] > CLOSING:
@@ -3256,6 +3259,7 @@ def run_day(desk, day, n, code, tools, want_events=True, event=""):
 
     res["ticks"] = st["t"]
     res["hist"] = sorted([[k, v] for k, v in hist.items()])
+    res["walk"] = sorted([[k, v] for k, v in walk.items()])
     res["events"] = events
     text = out.getvalue()
     res["out"] = text if len(text) < 4000 else text[:4000] + "\n... (output cut short)"
@@ -3359,3 +3363,168 @@ def _scratch(desk, day, n, code, tools, fresh=False, slot="pad", event=""):
 def preload(desk, day, n, event=""):
     _get(desk, int(day), int(n), event or "")
     return "ok"
+
+
+# ---------------------------------------------------------------- editor help
+# Autocomplete and signature help for the script editor. It looks names up in the task's own inbox
+# (and Python's built-ins, numpy and pandas), and guesses the type of the script's own variables from
+# how they were made, so `counts.` offers dictionary methods. Nothing here runs the player's code.
+_ASSIST = {}
+_KEYWORDS = ["and", "as", "assert", "break", "class", "continue", "def", "del", "elif", "else", "except",
+             "False", "finally", "for", "from", "if", "import", "in", "is", "lambda", "None", "not", "or",
+             "pass", "raise", "return", "True", "try", "while", "with", "yield"]
+_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$")
+
+
+def _assist_ns(desk, day, n, tools):
+    key = (desk, int(day), int(n), tools)
+    if _ASSIST.get("key") != key:
+        try:
+            ns, _ = _namespace(desk, day, n, tools)
+        except Exception:
+            ns = {}
+        if "numpy" in tools:
+            ns.setdefault("np", np)
+        if "pandas" in tools:
+            try:
+                import pandas as pd
+                ns.setdefault("pd", pd)
+            except Exception:
+                pass
+        _ASSIST.clear()
+        _ASSIST.update(key=key, ns=ns)
+    return _ASSIST["ns"]
+
+
+def _guess(name, code, ns):
+    """A stand-in object of the type the script most likely gave `name`."""
+    pats = [(r"\{\s*\}|dict\(", {}), (r"\{[^}]*:", {}), (r"\{", set()), (r"set\(", set()), (r"\[", []), (r"list\(|sorted\(", []),
+            (r"[\"']|str\(|f[\"']", ""), (r"np\.", np.zeros(1)), (r"pd\.DataFrame\(|pd\.read_", "DF"), (r"pd\.Series\(", "SR"),
+            (r"\d+\.\d*|float\(", 0.0), (r"\d|int\(|len\(", 0)]
+    for m in reversed(list(re.finditer(rf"(?m)^\s*{re.escape(name)}\s*=\s*(.+)$", code))):
+        rhs = m.group(1)
+        if re.match(r"[A-Za-z_][\w.]*$", rhs.strip()):
+            obj = _resolve(rhs.strip(), code, ns, depth=1)
+            if obj is not None:
+                return obj
+        for pat, obj in pats:
+            if re.match(pat, rhs.strip()):
+                if obj in ("DF", "SR"):
+                    try:
+                        import pandas as pd
+                        return pd.DataFrame() if obj == "DF" else pd.Series(dtype=float)
+                    except Exception:
+                        return None
+                return obj
+    # loop variables: `for p in products:` makes p one item of products
+    for m in reversed(list(re.finditer(rf"for\s+(?:[\w\s,]*,\s*)?{re.escape(name)}(?:\s*,[\w\s,]*)?\s+in\s+([A-Za-z_][\w.]*)", code))):
+        src = _resolve(m.group(1), code, ns, depth=1)
+        try:
+            if isinstance(src, dict):
+                return next(iter(src))
+            return src[0] if len(src) else None
+        except Exception:
+            return None
+    m = re.search(rf"(?m)^\s*def\s+{re.escape(name)}\s*\(", code)
+    if m:
+        return None
+    return None
+
+
+def _resolve(expr, code, ns, depth=0):
+    parts = expr.split(".")
+    root = parts[0]
+    if root in ns:
+        obj = ns[root]
+    elif hasattr(_bi, root):
+        obj = getattr(_bi, root)
+    elif depth == 0:
+        obj = _guess(root, code, ns)
+    else:
+        return None
+    for p in parts[1:]:
+        if obj is None:
+            return None
+        try:
+            obj = getattr(obj, p)
+        except Exception:
+            return None
+    return obj
+
+
+def _sig_of(obj, name):
+    import inspect
+    doc = inspect.getdoc(obj) or ""
+    sig = ""
+    try:
+        sig = name + str(inspect.signature(obj))
+    except Exception:
+        lines = []
+        for ln in doc.splitlines():
+            if re.match(rf"\s*{re.escape(name)}\(", ln):
+                lines.append(ln.strip())
+            elif lines or ln.strip():
+                break
+        sig = "\n".join(lines)
+    if sig:
+        sig = sig.replace("/, ", "").replace(", /", "").replace("(/)", "()")
+        sig = re.sub(r": '[^']*'", "", sig).replace(" = ", "=")
+        sig = re.sub(r"(?m)\s*->\s*[^\n]*$", "", sig)
+    body = doc
+    if sig and doc.startswith(name + "("):
+        body = "\n".join(l for l in doc.splitlines() if not re.match(rf"\s*{re.escape(name)}\(", l))
+    body = re.split(r"\n\s*[A-Z][A-Za-z ]+\n\s*-{3,}", body)[0]    # numpy-style docs: stop at "Parameters / ----"
+    paras = [re.sub(r"\s+", " ", p.strip()) for p in re.split(r"\n\s*\n", body.strip()) if p.strip() and not p.strip().startswith("..")]
+    text = " ".join(paras[:2])
+    if len(text) > 420:
+        text = text[:417].rsplit(" ", 1)[0] + "..."
+    return sig, text
+
+
+def assist(desk, day, n, tools, code, target, mode):
+    """mode "attr": the members of `target` (a dotted name); "name": names starting with `target`;
+    "sig": the signature and summary of the function `target`. Returns JSON."""
+    try:
+        ns = _assist_ns(desk, day, n, tools)
+        if mode == "sig":
+            if not _NAME.match(target):
+                return json.dumps(None)
+            obj = _resolve(target, code, ns)
+            if obj is None or not callable(obj):
+                m = re.search(rf"(?m)^\s*def\s+{re.escape(target)}\s*\(([^)]*)\)", code)
+                return json.dumps({"sig": f"{target}({m.group(1)})", "doc": "Your own function."} if m else None)
+            sig, doc = _sig_of(obj, target.split(".")[-1])
+            return json.dumps({"sig": sig, "doc": doc})
+        if mode == "attr":
+            if not _NAME.match(target):
+                return json.dumps([])
+            obj = _resolve(target, code, ns)
+            if obj is None:
+                return json.dumps([])
+            names = [a for a in dir(obj) if not a.startswith("_")]
+            out = []
+            for a in names[:400]:
+                try:
+                    v = getattr(obj, a)
+                except Exception:
+                    continue
+                out.append({"t": a, "k": "f" if callable(v) else "v"})
+            return json.dumps(out)
+        # plain names: the inbox, the script's own names, built-ins and keywords
+        own = set(re.findall(r"(?m)^\s*([A-Za-z_]\w*)\s*=(?!=)", code)) | set(re.findall(r"(?m)^\s*def\s+([A-Za-z_]\w*)", code))
+        own |= set(re.findall(r"for\s+([A-Za-z_]\w*)", code)) | {x.strip() for m in re.findall(r"for\s+([\w\s,]+?)\s+in\b", code) for x in m.split(",")}
+        pool = {}
+        for k in ns:
+            if not k.startswith("_"):
+                pool[k] = "i"
+        for k in own:
+            pool.setdefault(k, "o")
+        for k in dir(_bi):
+            if not k.startswith("_") and not (k[0].isupper() and k.endswith(("Error", "Warning", "Exception"))):
+                pool.setdefault(k, "b")
+        for k in _KEYWORDS:
+            pool.setdefault(k, "k")
+        pre = target
+        return json.dumps([{"t": k, "k": v} for k, v in sorted(pool.items(), key=lambda kv: (kv[1] not in "io", kv[0].lower())) if k.startswith(pre) and k != pre][:60])
+    except Exception:
+        return json.dumps(None if mode == "sig" else [])

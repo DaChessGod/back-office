@@ -2818,3 +2818,103 @@ ruin_ci = np.array([p_ruin - half, p_ruin + half])
 extra_capital = max(0, -np.quantile(low, 0.005))
 '''
 _add("capital", loop=_CAPITAL, fast=_CAPITAL, wrong=_CAPITAL.replace("logs.std()", "logs.std(ddof=1)"))
+
+# Stage 1's plain answers use only what stage 1 teaches: loops, if, functions, dictionaries, sets and
+# string methods. Comprehensions wait for stage 4, so none of these use one.
+PLAIN.update({
+"overdue": """n_overdue = 0
+for d in days_late:
+    if d > 30:
+        n_overdue = n_overdue + 1
+worst = max(days_late)
+""",
+"abovavg": """average = sum(premiums) / len(premiums)
+n_above = 0
+for p in premiums:
+    if p > average:
+        n_above = n_above + 1
+""",
+"agebands": """n_young = 0
+n_older = 0
+for a in ages:
+    if a < 30:
+        n_young = n_young + 1
+    elif a >= 60:
+        n_older = n_older + 1
+n_middle = len(ages) - n_young - n_older
+""",
+"premfn": """def premium(age, cover):
+    if age < 40:
+        return cover / 1000 * 1.2
+    if age < 60:
+        return cover / 1000 * 2.5
+    return cover / 1000 * 6.0
+
+total = 0
+for a, c in zip(ages, covers):
+    total = total + premium(a, c)
+""",
+"instalfn": """def instalment(annual, frequency=12, fee=0):
+    return annual / frequency + fee
+
+instalments = []
+for a, f in zip(annual, frequency):
+    instalments.append(instalment(a, f))
+monthly_total = sum(annual) / 12
+""",
+"trimfn": """def trimmed_mean(values, cut=1):
+    s = sorted(values)[cut:len(values) - cut]
+    return sum(s) / len(s)
+
+by_branch = {}
+for k, v in sales.items():
+    by_branch[k] = trimmed_mean(v)
+best_branch = max(by_branch, key=by_branch.get)
+""",
+"behindfn": """def months_behind(history):
+    return len(history) - len(history.rstrip("M"))
+
+n_behind = 0
+owed = 0
+for h, p in zip(history, premiums):
+    b = months_behind(h)
+    if b > 0:
+        n_behind = n_behind + 1
+        owed = owed + b * p
+""",
+"territory": """counts = {}
+for codes in areas.values():
+    for c in codes:
+        counts[c] = counts.get(c, 0) + 1
+n_uncovered = len(set(leads) - set(counts))
+n_shared = 0
+for n in counts.values():
+    if n >= 2:
+        n_shared = n_shared + 1
+""",
+"streaks": """n_clean = 0
+n_lapsed = 0
+longest = 0
+for h in history:
+    if "M" not in h:
+        n_clean = n_clean + 1
+    if "MMM" in h:
+        n_lapsed = n_lapsed + 1
+    for run in h.replace("P", " ").split():
+        if len(run) > longest:
+            longest = len(run)
+""",
+})
+PLAIN["superpy"] = PLAIN["superpy"].replace(
+    'parts = [x.strip() for x in line.split("|")]',
+    'parts = []\n    for x in line.split("|"):\n        parts.append(x.strip())').replace(
+    'active = [p for p in policies.values() if p["active"]]\nn_active = len(active)\nactive_premium = sum([p["premium"] for p in active])\nby_product = {}\nfor p in active:\n    by_product[p["product"]] = by_product.get(p["product"], 0) + 1',
+    'n_active = 0\nactive_premium = 0\nby_product = {}\nfor p in policies.values():\n    if p["active"]:\n        n_active = n_active + 1\n        active_premium = active_premium + p["premium"]\n        by_product[p["product"]] = by_product.get(p["product"], 0) + 1')
+assert " for x in " not in PLAIN["superpy"].split("parse_amount")[0] and "active = [" not in PLAIN["superpy"]
+PLAIN["ratecard"] = """premiums = []
+total = 0
+for p, c in zip(product, cover):
+    premium = rates[p] * c / 1000
+    premiums.append(premium)
+    total = total + premium
+"""
