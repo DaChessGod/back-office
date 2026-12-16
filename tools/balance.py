@@ -57,7 +57,7 @@ class Office:
         n = int(s.book * s.vol.get(DESK[d].get("line"), 1) * s.f("vol"))
         return ticks_at(d, n, s.staffed[d])
     def cut(s, d):
-        return E.get("train_cut", 0.95) ** sum(1 for sec in REF if sec["id"] in s.trained and d in sec.get("covers", []))
+        return E.get("train_cut", 0.85) ** sum(1 for sec in REF if sec["id"] in s.trained and d in sec.get("covers", []))
     def con_fees(s, c):
         st = s.staffed
         ids = [d for d in st if DESK[d].get("line") == c["line"]] if c.get("line") else [d for d in st if d in RUSH] if c["rule"] == "monthend" else list(st)

@@ -9370,7 +9370,7 @@
  ],
  "econ": {
   "wage": 0.1,
-  "train_cut": 0.95,
+  "train_cut": 0.85,
   "day_ms": 3000,
   "ms_per_tick": 0.15,
   "max_day_ms": 25000,

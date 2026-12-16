@@ -1501,7 +1501,7 @@ SHOP = [
 REFUND_PERKS = {"juniors": 15000, "overtime": 4000000, "express": 60000000, "legal": 250000, "drplan": 400000, "training": 3000, "goldclients": 8000000}
 SHOP_CATS = [["books", "Insurer takeovers"], ["acq", "Acquisitions"], ["staff", "Staff"], ["speed", "Speed"], ["crisis", "Crisis protection"], ["bonus", "Bonuses"], ["office", "The office"]]
 
-ECON = {"wage": 0.10, "train_cut": 0.95, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
+ECON = {"wage": 0.10, "train_cut": 0.85, "day_ms": 3000, "ms_per_tick": 0.15, "max_day_ms": 25000,
         "start_money": 0, "start_book": 300, "peek_days": 15, "peek_min": 200,
         "bonus_days": 5, "star_days": 1.5, "super_bonus_days": 40,
         # a first pass (and each star) pays at least this many real minutes of what the whole office already earns,

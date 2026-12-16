@@ -876,7 +876,7 @@ const perk = (k, start) => SHOP.filter(it => it.effect && it.effect[k] != null &
   .reduce((a, it) => k === "closing" ? Math.max(a, it.effect[k]) : a * it.effect[k], start);
 const wage = () => E.wage * perk("wage", 1);
 // Staff training: finishing a topic's course cuts wages for good on the tasks in the groups that teach it.
-const TRAIN_CUT = E.train_cut || 0.95;
+const TRAIN_CUT = E.train_cut || 0.85;
 const trainCut = id => (G.reference || []).reduce((m, sec) => save.trained[sec.id] && (sec.covers || []).includes(id) ? m * TRAIN_CUT : m, 1);
 const wageFor = id => wage() * trainCut(id);
 const dayBase = () => Math.round(E.day_ms * perk("day", 1) * mfx("day"));
