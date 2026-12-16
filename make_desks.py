@@ -1508,7 +1508,7 @@ ECON = {"wage": 0.10, "train_cut": 0.85, "day_ms": 3000, "ms_per_tick": 0.15, "m
         # so bosses keep up with passive income late in the game
         "first_pass_minutes": {"task": 0.5, "boss": 8, "super": 20, "star": 0.25},
         # crises follow progress: none in stage 1, then one after every few new passes, with a long real-time gap
-        "crisis_start_stage": 2, "crisis_every": 3, "crisis_gap_min": 5,
+        "crisis_start_stage": 2, "crisis_every": 5, "crisis_gap_min": 5,
         # client contracts: a signing fee of so many days of the expected bonus, a wait before signing one
         # you cancelled again, a month-end every so many shift days, and how many you can hold by stage
         "contract_sign_days": 20, "contract_cooldown": 20, "monthend_every": 20, "contract_slots": [[2, 1], [4, 2], [6, 3]],

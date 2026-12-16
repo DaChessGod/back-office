@@ -9388,7 +9388,7 @@
    "star": 0.25
   },
   "crisis_start_stage": 2,
-  "crisis_every": 3,
+  "crisis_every": 5,
   "crisis_gap_min": 5,
   "contract_sign_days": 20,
   "contract_cooldown": 20,
